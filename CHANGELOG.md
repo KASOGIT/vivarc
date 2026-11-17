@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Fix: the hidden sidebar (Cmd+S) slides away as soon as the pointer leaves it. It waited about a second, and after a click on back, reload, Downloads or a profile chip it often stayed open until you moved over it and out again. **Vivarc Settings** > **Sidebar** has an **Auto-hide after** slider (100 to 1500 ms, 150 by default; Vivaldi's own is 800). The sidebar still stays while you type in the address bar or a menu is open (#162).
+- Fix: the hidden sidebar (Cmd+S) slides away as soon as the pointer leaves it. It waited about a second, and after a click on back, reload, Downloads or a profile chip it often stayed open until you moved over it and out again. **Vivarc Settings** > **Sidebar** has an **Auto-hide after** slider (100 to 1500 ms, 150 by default; Vivaldi's own is 800). Vivaldi uses the same delay for every bar that auto-hides, the panel bar included, and uninstalling Vivarc puts back the delay you had. The sidebar still stays while you type in the address bar or a menu is open (#162).
 
 ## 0.1.42 - 2026-11-30
 - **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide (#234).
