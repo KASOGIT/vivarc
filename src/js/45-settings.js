@@ -14,7 +14,7 @@
   };
 
   const forget = () => { unsubs.forEach((off) => off()); unsubs = []; };
-  const close = () => { overlay?.remove(); overlay = null; forget(); };
+  const close = () => { window.__vm.leave(overlay); overlay = null; forget(); };
 
   const textOf = (item) => {
     const text = el("div", "vm-set-text");
@@ -84,6 +84,10 @@
     return section;
   });
 
+  const versionLink = (version) => (/^\d+(\.\d+)*$/.test(version)
+    ? { label: `Vivarc ${version}`, url: `https://github.com/KASOGIT/vivarc/releases/tag/v${version}` }
+    : null);
+
   const open = () => {
     if (!window.__vm.cssLoaded) return;
     if (overlay) return close();
@@ -98,12 +102,20 @@
     const reset = el("button", "vm-set-reset", "Reset to defaults");
     reset.addEventListener("click", () => { settings.reset(); forget(); body.replaceChildren(...sections()); });
     const foot = el("div", "vm-set-foot");
+    const link = versionLink(window.__vm.config.version);
+    if (link) {
+      const version = el("button", "vm-set-version", link.label);
+      version.addEventListener("click", () => { close(); chrome.tabs.create({ url: link.url }); });
+      foot.append(version);
+    }
     foot.append(el("div", "vm-set-note", "Saved for this profile."), reset);
     card.append(head, body, foot);
     overlay.append(card);
     overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) close(); });
     (document.querySelector("#browser") || document.body).append(overlay);
   };
+
+  window.__vm.settingsPanel = { versionLink };
 
   window.__vm.onShortcut((key) => { if (key === "esc") close(); });
   window.addEventListener("vm-open-settings", open);

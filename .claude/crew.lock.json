@@ -1,5 +1,5 @@
 {
-  "revision": "d5a22ab85038082efa0aa525c8fdbf6d5f504bbe",
+  "revision": "e2e70617bade29bc59ac2d40bbf374c0e7887acf",
   "files": {
     ".claude/agents/architecture-planner.md": "9fe84b27bbf54531fb9e0e7307e46e5445d8da19113397613ba321e4e929baa2",
     ".claude/agents/code-reviewer.md": "cf11a46cda95643df1e3db24eab88b80495f3e7e1f4bfabe9441a0193b53ba6e",
@@ -14,7 +14,7 @@
     ".claude/hooks/crew/crew.schema.json": "a11036e25ac25ea298b081d53692544663b1dc8c5f1c8c37663dddacf673b7bc",
     ".claude/hooks/crew/guard-destructive.sh": "787bd2ab7bf64ac02856537545374fe1e2be1029d5ec681f82f219104908f222",
     ".claude/hooks/crew/require-spec-first.sh": "05fb3eb0f360154e94085bf6db9cb092dbcb5d7145e47d78f6716aea1c1b582c",
-    ".claude/skills/audit/SKILL.md": "f91dd2f1eb9e99f532801d6e884f17c58fd95f18cb857f4bcfebf8489bdcfcce",
+    ".claude/skills/audit/SKILL.md": "aaf3b61c280cc70ac13bf0f48a0e65d3eefe28cc2839589ab7f2387d5f2c1fac",
     ".claude/skills/crew-update/SKILL.md": "e1c63cffdd62d0479e37bcb6358deaa4628fe0ad8216c7472fbb7b037e5860e6",
     ".claude/skills/debug/SKILL.md": "84e2c45b8e2c3d14df66bd4841b1a8aa6b446b8a14d8a37fc6948f8cf47ee318",
     ".claude/skills/feature/SKILL.md": "9128d02436eba2d7231ceb2fda29aa205a3158599697bab02fd9eecb5f86260b",

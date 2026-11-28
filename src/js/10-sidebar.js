@@ -23,7 +23,7 @@
   const animateSpaceChange = () => {
     spaceAnimations.forEach((animation) => animation.cancel());
     spaceAnimations = [];
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.querySelector("#browser")?.classList.contains("vm-reduce-motion")) return;
     const page = document.querySelector("#webpage-stack");
     if (panel?.animate) spaceAnimations.push(panel.animate(
       [{ opacity: 0.72, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }],
@@ -236,7 +236,7 @@
   // click anywhere closes the menu.
   let menu = null;
   let shield = null;
-  const closeMenu = () => { menu?.remove(); menu = null; shield?.remove(); shield = null; };
+  const closeMenu = () => { window.__vm.leave(menu); menu = null; shield?.remove(); shield = null; };
   const showMenu = (event, items) => {
     event.preventDefault();
     event.stopPropagation();
@@ -252,7 +252,7 @@
     shield.addEventListener("mousedown", (e) => { e.preventDefault(); closeMenu(); });
     shield.addEventListener("contextmenu", (e) => { e.preventDefault(); closeMenu(); });
     (document.querySelector("#browser") || document.body).append(shield, menu);
-    const { width, height } = menu.getBoundingClientRect();
+    const width = menu.offsetWidth, height = menu.offsetHeight;
     menu.style.left = `${Math.min(event.clientX, window.innerWidth - width - 8)}px`;
     menu.style.top = `${Math.min(event.clientY, window.innerHeight - height - 8)}px`;
   };
@@ -559,9 +559,9 @@
   const collapsedStacks = new Set();
   const selected = new Set();
   let selectAnchor = null;
-  const visibleTabIds = () => [...(panel?.querySelectorAll(".vm-tab[data-tab-id]") ?? [])]
+  const visibleTabIds = () => [...(panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)") ?? [])]
     .filter((r) => r.offsetParent).map((r) => Number(r.dataset.tabId));
-  const paintSelection = () => panel?.querySelectorAll(".vm-tab[data-tab-id]")
+  const paintSelection = () => panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)")
     .forEach((r) => r.classList.toggle("vm-selected", selected.has(Number(r.dataset.tabId))));
   const clearSelection = () => { if (!selected.size) return; selected.clear(); selectAnchor = null; paintSelection(); };
   const picks = (e) => (window.__vm.platform === "win" ? e.ctrlKey : e.metaKey);
@@ -608,7 +608,7 @@
   // A stack's row is its title, not a tab: clicking it folds and unfolds the stack without leaving the tab you are
   // on. The title is the stack's name (Vivaldi's own) or else its first tab's. Its tabs are listed under it alike,
   // along a guide line. A folded stack holding the tab you are on opens, so no open tab is out of sight.
-  const tabStack = (id, tabs) => {
+  const tabStack = (id, tabs, animateOpen) => {
     const wrap = el("div", "vm-folder vm-tab-stack");
     const name = stacksOf.nameOf(tabs);
     const title = name || tabs[0].title || tabs[0].url || "Tab stack";
@@ -638,13 +638,23 @@
       [],
       ["Close Stack", () => chrome.tabs.remove(tabs.map((t) => t.id))],
     ]));
-    if (tabs.some((t) => t.active)) collapsedStacks.delete(id);
+    if (tabs.some((t) => t.active) && window.__vm.keyed.autoOpens(collapsedStacks.delete(id), !animateOpen)) {
+      // The class only seeds the unfold: dropped once it is done, a node moved later does not replay it.
+      wrap.classList.add("vm-auto-open");
+      const done = () => wrap.classList.remove("vm-auto-open");
+      body.addEventListener("transitionend", (e) => { if (e.target === body && e.propertyName === "grid-template-rows") done(); });
+      setTimeout(done, 400);
+    }
     sync();
     wrap.append(head, body);
     return wrap;
   };
 
-  const tabRow = (tab) => {
+  // Rows are reused across renders while their sig is unchanged (see syncTabs), so a handler never trusts the tab
+  // object the row was built from: whatever is not in the sig (index, window, space, vivExtData) is read live.
+  const liveTab = (tab) => state.tabs.find((t) => t.id === tab.id) || tab;
+  const tabRow = (built) => {
+    const tab = built;
     const row = el("div", "vm-row vm-tab");
     row.dataset.tabId = String(tab.id);
     row.style.paddingLeft = "8px";
@@ -661,14 +671,15 @@
       chrome.tabs.update(tab.id, { active: true });
     });
     row.addEventListener("auxclick", (e) => { if (e.button === 1) chrome.tabs.remove(tab.id); });
-    wireDrag(row, { type: "tab", tab, url: tab.url });
+    wireDrag(row, { type: "tab", get tab() { return liveTab(built); }, get url() { return liveTab(built).url; } });
     wireDrop(row, {
       onDrop: async (zone, data) => {
         if (data.type === "bm") return unpin(data);
         if (data.tab.id === tab.id) return;
+        const { index: at } = liveTab(built);
         // the list shows the highest tab index first, so "before" means a higher index
-        const below = data.tab.index < tab.index;
-        const index = zone === "before" ? (below ? tab.index : tab.index + 1) : (below ? tab.index - 1 : tab.index);
+        const below = data.tab.index < at;
+        const index = zone === "before" ? (below ? at : at + 1) : (below ? at - 1 : at);
         await chrome.tabs.move(data.tab.id, { index });
       },
     });
@@ -676,6 +687,7 @@
     row.addEventListener("contextmenu", async (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const tab = liveTab(built);
       if (selected.size > 1 && selected.has(tab.id)) { showMenu(e, selectionMenu()); return; }
       const windows = (await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] }).catch(() => []))
         .filter((w) => w.id !== tab.windowId);
@@ -1024,10 +1036,106 @@
     chrome.tabs.remove(loose.map((t) => t.id));
   };
 
+  // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
+  // and swaps the grid, update pill and space bar around the body. Detaching the body would reset its scroll.
+  // The divider and the New Tab row hold no data (they only call clearTabs, unpin and the command bar), so their
+  // listeners are bound once here.
+  let view = null;
+  // The indicator only transitions while .vm-sliding is on (an active change between two top-level rows): any other
+  // movement of its anchor (a row above collapsing, a stack expanding) must follow the row at once.
+  let slideTimer = 0;
+  const stopSliding = () => {
+    clearTimeout(slideTimer);
+    view?.indicator.classList.remove("vm-sliding");
+  };
+  const startSliding = () => {
+    stopSliding();
+    view.indicator.classList.add("vm-sliding");
+    slideTimer = setTimeout(stopSliding, 400);
+  };
+  let lastActiveTop = null;
+  const buildView = () => {
+    const zone = () => el("div", "vm-zone");
+    const body = el("div", "vm-scroll");
+    const head = zone(), pinned = zone(), tabs = zone();
+    tabs.classList.add("vm-zone-tabs");
+    const divider = el("div", "vm-divider");
+    const clear = el("span", "vm-clear", "Clear");
+    clear.addEventListener("click", clearTabs);
+    divider.append(clear);
+    wireDrop(divider, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
+    const fresh = el("div", "vm-row vm-newtab");
+    fresh.style.paddingLeft = "8px";
+    fresh.append(el("span", "vm-plus", "+"), el("span", "vm-title", "New Tab"));
+    fresh.addEventListener("click", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar")));
+    wireDrop(fresh, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
+    const indicator = el("div", "vm-tab-indicator");
+    indicator.setAttribute("aria-hidden", "true");
+    indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });
+    body.append(head, pinned, divider, fresh, tabs, indicator);
+    return { body, head, pinned, tabs, indicator, grid: null, pill: null, bar: null };
+  };
+  const swapNode = (old, next, place) => {
+    if (old && next) old.replaceWith(next);
+    else if (next) place(next);
+    else old?.remove();
+    return next;
+  };
+
+  // The open-tab rows keep their node while their sig (every value the builders read) is unchanged: tabRows is the
+  // list rendered last ({key, sig}), tabNodes holds each row's node by key. The keyed planner says which nodes to touch.
+  let tabRows = [];
+  const tabNodes = new Map();
+  const tabSig = (tab) => window.__vm.keyed.tabSig(tab, { muted: isMuted(tab), tiled: !!window.__vm.tilingOf(tab),
+    selected: selected.has(tab.id), hasIcon: !!icons[originOf(tab.url)] });
+  const stackSig = (id, tabs) => window.__vm.keyed.stackSig(stacksOf.nameOf(tabs), tabs.some((t) => t.active), collapsedStacks.has(id), tabs.map(tabSig));
+  // Ids of tabs the user closed (chrome.tabs.onRemoved): their top-level row collapses before it goes.
+  const closedIds = new Set();
+  const collapseRows = (nodes) => {
+    if (!nodes.length) return;
+    const heights = nodes.map((n) => n.offsetHeight); // rows only have a min-height: pin the current one so it can transition
+    nodes.forEach((n, i) => { n.style.height = `${heights[i]}px`; });
+    view.tabs.getBoundingClientRect(); // flush the style once so every transition starts from it
+    nodes.forEach((n) => { n.classList.remove("active"); window.__vm.leave(n); n.style.height = ""; });
+  };
+  const syncTabs = (reset, ops, next, built) => {
+    if (reset) { view.tabs.replaceChildren(); tabNodes.clear(); }
+    const closing = [];
+    for (const { op, key, before } of ops) {
+      if (op === "remove") {
+        const node = tabNodes.get(key);
+        tabNodes.delete(key);
+        if (window.__vm.keyed.exitOf(key, [...closedIds]) === "collapse") { closedIds.delete(Number(key.slice(1))); closing.push(node); }
+        else node.remove();
+        continue;
+      }
+      if (op === "replace") { tabNodes.get(key).replaceWith(built.get(key)); tabNodes.set(key, built.get(key)); continue; }
+      const node = op === "insert" ? built.get(key) : tabNodes.get(key);
+      view.tabs.insertBefore(node, before === null ? null : tabNodes.get(before));
+      tabNodes.set(key, node);
+    }
+    collapseRows(closing);
+    // A stack's builder unfolds it when a member is active, so its sig is read again once built.
+    tabRows = next.map(({ key, sig, resig }) => ({ key, sig: resig ? resig() : sig }));
+    for (const id of closedIds) if (!tabNodes.has(`t${id}`)) closedIds.delete(id);
+  };
+
+  // Pinned rows are rebuilt on every render: for a moment a row under the cursor is not :hover, so its button would blink.
+  let settleTimer = 0;
+  const settle = () => {
+    view.body.classList.add("vm-settling");
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => view.body.classList.remove("vm-settling"), 120);
+  };
+
   const render = () => {
     if (!panel) return;
-    const scroll = panel.querySelector(".vm-scroll")?.scrollTop ?? 0;
-    const body = el("div", "vm-scroll");
+    let fresh = false;
+    if (!view || view.body.parentNode !== panel) {
+      fresh = true;
+      view = buildView();
+      panel.replaceChildren(view.body);
+    }
     const favLeaves = state.favs ? state.favs.children.filter((c) => !c.children) : [];
     let grid = null;
     if (state.defaultSpace) {
@@ -1047,6 +1155,7 @@
         },
       });
     }
+    const head = [];
     if (state.space) {
       const label = el("div", "vm-space");
       label.append(el("span", "vm-space-name", spacesOf.label(state.space)));
@@ -1054,30 +1163,37 @@
       wireDrop(label, {
         onDrop: async (_zone, data) => insertPinned(data, (state.pinned || await ensureFolder("Pinned")).id, 0),
       });
-      body.append(label);
+      head.push(label);
     }
-    if (state.pinned) state.pinned.children.forEach((c) => body.append(pinnedNode(c, 0)));
-
+    const pinned = state.pinned ? state.pinned.children.map((c) => pinnedNode(c, 0)) : [];
     const open = state.tabs.filter(isLoose);
-    const divider = el("div", "vm-divider");
-    const clear = el("span", "vm-clear", "Clear");
-    clear.addEventListener("click", clearTabs);
-    divider.append(clear);
-    wireDrop(divider, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
-    body.append(divider);
-    const fresh = el("div", "vm-row vm-newtab");
-    fresh.style.paddingLeft = "8px";
-    fresh.append(el("span", "vm-plus", "+"), el("span", "vm-title", "New Tab"));
-    fresh.addEventListener("click", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar")));
-    wireDrop(fresh, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
-    body.append(fresh);
-    stacksOf.layout(open).forEach((entry) => body.append(entry.type === "stack" ? tabStack(entry.id, entry.tabs) : tabRow(entry.tab)));
-    for (const id of selected) if (!open.some((t) => t.id === id)) selected.delete(id);
-
+    const reset = fresh || (renderedSpace !== null && renderedSpace !== state.active);
+    const next = stacksOf.layout(open).map((entry) => (entry.type === "stack"
+      ? { key: `s${entry.id}`, sig: stackSig(entry.id, entry.tabs), resig: () => stackSig(entry.id, entry.tabs), build: () => tabStack(entry.id, entry.tabs, !reset) }
+      : { key: `t${entry.tab.id}`, sig: tabSig(entry.tab), build: () => tabRow(entry.tab) }));
+    const ops = window.__vm.keyed.plan(reset ? [] : tabRows, next);
+    const built = new Map(ops.filter((o) => o.op === "replace" || o.op === "insert")
+      .map((o) => [o.key, next.find((r) => r.key === o.key).build()]));
     const pill = updatePill();
     const bar = spaceBar();
-    panel.replaceChildren(...(grid ? [grid] : []), body, ...(pill ? [pill] : []), ...(bar ? [bar] : []));
-    body.scrollTop = scroll;
+
+    // Everything is built: only now touch the DOM, so a throw above leaves the previous sidebar intact.
+    for (const id of selected) if (!open.some((t) => t.id === id)) selected.delete(id);
+    view.head.replaceChildren(...head);
+    view.pinned.replaceChildren(...pinned);
+    syncTabs(reset, ops, next, built);
+    view.grid = swapNode(view.grid, grid, (node) => panel.insertBefore(node, view.body));
+    view.pill = swapNode(view.pill, pill, (node) => panel.insertBefore(node, view.bar));
+    view.bar = swapNode(view.bar, bar, (node) => panel.append(node));
+    const activeTab = open.find((t) => t.active);
+    const activeTop = activeTab && tabNodes.has(`t${activeTab.id}`) ? activeTab.id : null;
+    // A previous active row that is gone (closed, collapsing) is not a slide origin: the indicator follows the new row at once.
+    const from = lastActiveTop === null ? null : { id: lastActiveTop, topLevel: tabNodes.has(`t${lastActiveTop}`) };
+    const to = activeTop === null ? null : { id: activeTop, topLevel: true };
+    if (window.__vm.keyed.slides(from, to, reset)) startSliding();
+    else if (reset) stopSliding();
+    lastActiveTop = activeTop;
+    settle();
     fitHeight();
     if (renderedSpace !== null && renderedSpace !== state.active) animateSpaceChange();
     renderedSpace = state.active;
@@ -1327,7 +1443,7 @@
   window.addEventListener("vm-update", render);
   window.addEventListener("vm-command-bar-opened", () => {
     const scroller = panel?.querySelector(".vm-scroll");
-    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: document.querySelector("#browser")?.classList.contains("vm-reduce-motion") ? "auto" : "smooth" });
   });
 
   const start = () => {
@@ -1388,6 +1504,7 @@
       }, 150);
     };
     chrome.tabs.onRemoved.addListener((id, info) => {
+      if (info?.windowId === window.vivaldiWindowId && !info.isWindowClosing) closedIds.add(id);
       if (info?.windowId === window.vivaldiWindowId && !info.isWindowClosing) leftSpace(id);
     });
     chrome.tabs.onDetached.addListener((id, info) => { if (info?.oldWindowId === window.vivaldiWindowId) leftSpace(id); });

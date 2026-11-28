@@ -3,8 +3,47 @@
   --vm-surface: color-mix(in srgb, var(--colorBg, #1c1c20) 90%, black);
   --vm-css: 1; /* read by the JS to confirm this stylesheet is loaded */
   --vm-text: var(--colorFg, #f2f2f5);
-  --vm-sel: color-mix(in srgb, var(--colorHighlightBg, #6b63a0) 40%, var(--vm-surface));
+  --vm-sel: color-mix(in srgb, var(--vm-accent) 40%, var(--vm-surface));
+  --vm-r-1: 6px;
+  --vm-r-2: 8px;
+  --vm-r-3: 12px;
+  --vm-r-4: 14px;
+  --vm-r-5: 18px;
+  --vm-row-h: 34px;
+  --vm-fav-h: 44px;
+  --vm-fav-ico: 24px;
+  --vm-fav-gap: 8px;
+  --vm-r-full: 999px;
+  --vm-dur-1: 120ms;
+  --vm-dur-2: 180ms;
+  --vm-dur-3: 240ms;
+  --vm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --vm-ease-spring: linear(0, 0.001 0.6%, 0.009 1.9%, 0.032 3.6%, 0.074 5.7%, 0.137 8.1%, 0.221 10.9%, 0.322 13.9%, 0.434 17.2%, 0.549 20.8%, 0.661 24.6%, 0.763 28.7%, 0.851 33.0%, 0.921 37.5%, 0.974 42.2%, 1.009 47.1%, 1.029 52.3%, 1.037 57.6%, 1.038 63.1%, 1.033 68.8%, 1.026 74.7%, 1.018 80.8%, 1.011 87.0%, 1.006 93.4%, 1);
+  --vm-fill-1: color-mix(in srgb, var(--colorFg, #fff) 8%, transparent);
+  --vm-fill-2: color-mix(in srgb, var(--colorFg, #fff) 14%, transparent);
+  --vm-fill-3: color-mix(in srgb, var(--colorFg, #fff) 24%, transparent);
+  --vm-accent: var(--colorHighlightBg, #7b8cff);
 }
+/* Lets the tint interpolate during a space switch. */
+@property --vm-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
+#browser.vm-on.vm-tint-fade { transition: --vm-tint var(--vm-dur-3) var(--vm-ease-out); }
+/* The accent follows the space theme (40-theme.js), a step that sits far from the tint's lightness so rings and markers stay visible; near-gray themes keep Vivaldi's own. */
+#browser.vm-on.vm-themed { --vm-accent: oklch(from var(--vm-tint) clamp(0.4, calc((0.62 - l) * 1000), 0.82) max(c, 0.1) h); }
+#browser.vm-on.vm-themed.vm-tint-neutral { --vm-accent: var(--colorHighlightBg, #7b8cff); }
+/* The themed sidebar overrides --colorFg on this element, and a custom property resolves var() where it is declared. */
+#browser.vm-on #tabs-tabbar-container {
+  --vm-fill-1: color-mix(in srgb, var(--colorFg, #fff) 8%, transparent);
+  --vm-fill-2: color-mix(in srgb, var(--colorFg, #fff) 14%, transparent);
+  --vm-fill-3: color-mix(in srgb, var(--colorFg, #fff) 24%, transparent);
+}
+
+/* Keyboard focus only (not mouse focus, not text fields: they show a caret or field border). */
+#browser.vm-on :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card) :is(button, [role="button"], [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="range"], select):focus-visible {
+  outline: 2px solid var(--vm-accent);
+  outline-offset: 2px;
+}
+#browser.vm-on :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, .vm-rename-float, .vm-space-input) ::selection,
+#browser.vm-on :is(.vm-rename-float, .vm-space-input)::selection { background: color-mix(in srgb, var(--vm-accent) 45%, transparent); }
 
 #browser.vm-hide-workspaces #tabs-tabbar-container .button-toolbar.workspace-popup { display: none; }
 #browser.vm-no-space-bar #vm-panel .vm-space-bar { display: none; }
@@ -82,31 +121,36 @@
   padding: 0 4px;
   overflow-x: hidden;
   overflow-y: auto;
+  overflow-anchor: none;
   scrollbar-width: none;
+  position: relative;
+  isolation: isolate;
 }
+/* The zones inside the scroll body only group nodes for render(): they must not take part in the layout. */
+#vm-panel .vm-zone { display: contents; }
 #vm-panel .vm-favs {
   flex: none;
   display: grid;
   /* Tiles shrink down to 72px before the grid drops a column */
   grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
+  gap: var(--vm-fav-gap);
   margin: 0;
-  padding: 3px 0 8px;
+  padding: 3px 0 var(--vm-fav-gap);
 }
 #vm-panel .vm-fav {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
-  border-radius: 14px;
+  height: var(--vm-fav-h);
+  border-radius: var(--vm-r-4);
   cursor: pointer;
   background-color: color-mix(in srgb, var(--colorFg) 10%, transparent);
-  transition: background-color 120ms, transform 120ms;
+  transition: background-color var(--vm-dur-1), transform var(--vm-dur-1);
 }
 #vm-panel .vm-fav:hover { background-color: color-mix(in srgb, var(--colorFg) 17%, transparent); }
 #vm-panel .vm-fav:active { transform: scale(0.96); }
-#vm-panel .vm-fav.active { background-color: color-mix(in srgb, var(--colorFg) 24%, transparent); }
-#vm-panel .vm-fav .vm-ico { width: 24px; height: 24px; border-radius: 6px; }
+#vm-panel .vm-fav.active { background-color: var(--vm-fill-3); }
+#vm-panel .vm-fav .vm-ico { width: var(--vm-fav-ico); height: var(--vm-fav-ico); border-radius: var(--vm-r-1); }
 
 #vm-panel .vm-space-bar {
   flex: none;
@@ -121,12 +165,12 @@
   justify-content: center;
   width: 30px;
   height: 28px;
-  border-radius: 9px;
+  border-radius: var(--vm-r-2);
   font-size: 15px;
   cursor: pointer;
   opacity: 0.7;
   background-color: color-mix(in srgb, var(--colorFg) 9%, transparent);
-  transition: background-color 120ms, opacity 120ms;
+  transition: background-color var(--vm-dur-1), opacity var(--vm-dur-1);
 }
 #vm-panel .vm-space-pill:hover { opacity: 1; background-color: color-mix(in srgb, var(--colorFg) 16%, transparent); }
 #vm-panel .vm-space-pill.active { opacity: 1; cursor: default; background-color: color-mix(in srgb, var(--colorFg) 26%, transparent); }
@@ -137,11 +181,12 @@
   text-align: center;
   font-size: 12px;
   font-weight: 600;
-  border-radius: 9px;
+  border-radius: var(--vm-r-2);
   cursor: pointer;
-  background-color: color-mix(in srgb, var(--colorHighlightBg, var(--colorFg)) 85%, transparent);
+  /* Stays on Vivaldi's highlight: --colorHighlightFg is the foreground made for that colour. */
+  background-color: color-mix(in srgb, var(--colorHighlightBg, #7b8cff) 85%, transparent);
   color: var(--colorHighlightFg, var(--colorBg));
-  transition: filter 120ms;
+  transition: filter var(--vm-dur-1);
 }
 #vm-panel .vm-update:hover { filter: brightness(1.1); }
 #vm-panel .vm-space-plus { font-size: 17px; line-height: 1; opacity: 0.5; }
@@ -156,15 +201,35 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 34px;
+  min-height: var(--vm-row-h);
   padding-right: 6px;
-  border-radius: 10px;
+  border-radius: var(--vm-r-3);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
 }
-#vm-panel .vm-row:hover { background-color: color-mix(in srgb, var(--colorFg) 8%, transparent); }
+#vm-panel .vm-row:hover { background-color: var(--vm-fill-1); }
 #vm-panel .vm-row.active { background-color: color-mix(in srgb, var(--colorFg) 15%, transparent); }
+/* The active top-level tab is highlighted by one indicator that slides between rows (anchor positioning); the row
+   itself stays clear. It sits last in .vm-scroll, behind the rows (z-index -1 inside the scroll's isolated context). */
+#vm-panel .vm-zone-tabs > .vm-tab.active { anchor-name: --vm-active-tab; background-color: transparent; }
+#vm-panel .vm-zone-tabs > .vm-tab.active.vm-selected { background-color: color-mix(in srgb, var(--vm-accent) 14%, transparent); }
+#vm-panel .vm-tab-indicator {
+  position: absolute;
+  position-anchor: --vm-active-tab;
+  top: anchor(top);
+  left: anchor(left);
+  right: anchor(right);
+  height: anchor-size(height);
+  z-index: -1;
+  pointer-events: none;
+  border-radius: var(--vm-r-3);
+  background-color: color-mix(in srgb, var(--colorFg) 15%, transparent);
+}
+/* No top-level active row means no anchor, so hide the indicator. */
+#vm-panel .vm-scroll:not(:has(> .vm-zone-tabs > .vm-tab.active)) > .vm-tab-indicator { display: none; }
+/* Only an active change between two top-level rows slides (10-sidebar.js adds the class); other moves follow at once. */
+#vm-panel .vm-tab-indicator.vm-sliding { transition: top var(--vm-dur-3) var(--vm-ease-spring), height var(--vm-dur-3) var(--vm-ease-spring); }
 #vm-panel .vm-row.discarded { opacity: 0.6; }
 #vm-panel .vm-folder-head { font-weight: 600; }
 #vm-panel .vm-glyph { display: flex; flex: none; opacity: 0.8; }
@@ -174,7 +239,7 @@
 #vm-panel .vm-folder-body {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-rows var(--vm-dur-3) var(--vm-ease-out);
 }
 #vm-panel .vm-folder.open > .vm-folder-body { grid-template-rows: 1fr; }
 #vm-panel .vm-folder-content { min-height: 0; overflow: hidden; }
@@ -185,8 +250,15 @@
 #vm-panel .vm-stack-head { padding-left: 8px; }
 #vm-panel .vm-stack-glyph svg { width: 18px; height: 18px; }
 #vm-panel .vm-stack-count { flex: none; margin-left: auto; font-size: 11px; font-weight: 600; opacity: 0.55; font-variant-numeric: tabular-nums; }
-#vm-panel .vm-stack-chevron { flex: none; display: flex; margin: 0 4px 0 2px; opacity: 0.55; transition: transform 160ms; }
+#vm-panel .vm-stack-chevron { flex: none; display: flex; margin: 0 4px 0 2px; opacity: 0.55; transition: transform var(--vm-dur-2); }
 #vm-panel .vm-tab-stack.open > .vm-stack-head .vm-stack-chevron { transform: rotate(90deg); }
+/* A folded stack that opens by itself (one of its tabs became active) is a fresh node built already open: start it folded so it unfolds like a click. */
+#vm-panel .vm-tab-stack.vm-auto-open.open > .vm-folder-body {
+  @starting-style { grid-template-rows: 0fr; }
+}
+#vm-panel .vm-tab-stack.vm-auto-open.open > .vm-stack-head .vm-stack-chevron {
+  @starting-style { transform: none; }
+}
 #vm-panel .vm-stack-content { position: relative; }
 #vm-panel .vm-stack-content > .vm-tab { padding-left: 30px !important; }
 #vm-panel .vm-stack-content::before {
@@ -199,14 +271,10 @@
   border-radius: 1px;
   background-color: color-mix(in srgb, currentColor 18%, transparent);
 }
-@media (prefers-reduced-motion: reduce) { #vm-panel .vm-stack-chevron { transition: none; } }
 /* Picked tabs (Cmd+click, Shift+click): an outlined, lightly filled row. */
 #vm-panel .vm-tab.vm-selected {
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--colorHighlightBg, #5d7aee) 70%, transparent);
-  background-color: color-mix(in srgb, var(--colorHighlightBg, #5d7aee) 14%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  #vm-panel .vm-folder-body { transition: none; }
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vm-accent) 70%, transparent);
+  background-color: color-mix(in srgb, var(--vm-accent) 14%, transparent);
 }
 
 #vm-panel .vm-ico {
@@ -216,7 +284,7 @@
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--vm-r-1);
   overflow: hidden;
 }
 #vm-panel .vm-ico img { width: 100%; height: 100%; object-fit: contain; }
@@ -232,19 +300,25 @@
 }
 
 #vm-panel .vm-act {
-  display: none;
+  display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  width: 0;
   height: 20px;
-  border-radius: 6px;
+  margin-left: -10px;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--vm-r-1);
   font-size: 15px;
   line-height: 1;
-  opacity: 0.75;
+  opacity: 0;
+  transition: width var(--vm-dur-1) var(--vm-ease-out), margin-left var(--vm-dur-1) var(--vm-ease-out), opacity var(--vm-dur-1) var(--vm-ease-out);
 }
-#vm-panel .vm-row:hover .vm-act { display: flex; }
-#vm-panel .vm-act:hover { opacity: 1; background-color: color-mix(in srgb, var(--colorFg) 18%, transparent); }
+#vm-panel .vm-row:is(:hover, :focus-within) .vm-act { width: 20px; margin-left: 0; opacity: 0.75; pointer-events: auto; }
+#vm-panel .vm-row .vm-act:hover { opacity: 1; background-color: color-mix(in srgb, var(--colorFg) 18%, transparent); }
+/* Rows rebuilt under the cursor show their button at once (render adds .vm-settling for a moment); the id and !important beat the reduce-motion rule. */
+#browser #vm-panel .vm-scroll.vm-settling .vm-act { transition: none !important; }
 
 #vm-panel .vm-divider {
   display: flex;
@@ -258,19 +332,19 @@
   content: "";
   flex: 1;
   height: 1px;
-  background-color: color-mix(in srgb, var(--colorFg) 14%, transparent);
+  background-color: var(--vm-fill-2);
 }
 #vm-panel .vm-clear {
   order: 2;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--vm-r-1);
   font-weight: 600;
   cursor: pointer;
   opacity: 0.5;
-  transition: opacity 120ms;
+  transition: opacity var(--vm-dur-1);
 }
 #vm-panel .vm-divider:hover .vm-clear { opacity: 0.7; }
-#vm-panel .vm-clear:hover { opacity: 1; background-color: color-mix(in srgb, var(--colorFg) 14%, transparent); }
+#vm-panel .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
 #vm-panel .vm-newtab { opacity: 0.6; }
 #vm-panel .vm-plus { display: flex; justify-content: center; width: 18px; font-size: 18px; line-height: 1; }
 
@@ -279,17 +353,17 @@
   z-index: 100000;
   min-width: 220px;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: var(--vm-r-4);
   font-size: 14px;
   color: var(--vm-text);
   background: var(--vm-surface);
-  border: 1px solid color-mix(in srgb, var(--colorFg, #fff) 14%, transparent);
+  border: 1px solid var(--vm-fill-2);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
-.vm-menu-item { padding: 7px 12px; border-radius: 8px; cursor: pointer; }
-.vm-menu-item:hover { background-color: color-mix(in srgb, var(--colorFg, #fff) 14%, transparent); }
+.vm-menu-item { padding: 7px 12px; border-radius: var(--vm-r-2); cursor: pointer; }
+.vm-menu-item:hover { background-color: var(--vm-fill-2); }
 .vm-menu-item.danger { color: #ff6b6b; }
-.vm-menu-sep { height: 1px; margin: 5px 8px; background-color: color-mix(in srgb, var(--colorFg, #fff) 14%, transparent); }
+.vm-menu-sep { height: 1px; margin: 5px 8px; background-color: var(--vm-fill-2); }
 
 /* Command bar (js/30-command-bar.js). Its sizes grow with the window past 1920 x 1080, by half as much as the
    window, up to 1.2x: clamp(base, base / 2 + base / 2 scaled by the window, base x 1.2) (#70). */
@@ -306,7 +380,7 @@
 #vm-cmd .vm-cmd-box {
   width: min(clamp(680px, calc(340px + min(17.708vw, 31.481vh)), 816px), 92vw);
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--vm-r-4);
   color: var(--vm-text);
   background: var(--vm-surface);
   border: 1px solid color-mix(in srgb, var(--vm-text) 10%, transparent);
@@ -323,7 +397,7 @@
 #vm-cmd .vm-cmd-chips { display: flex; flex: none; }
 #vm-cmd .vm-cmd-chip {
   padding: 2px clamp(12px, calc(6px + min(0.312vw, 0.556vh)), 14.4px);
-  border-radius: 999px;
+  border-radius: var(--vm-r-full);
   font-size: clamp(14px, calc(7px + min(0.365vw, 0.648vh)), 16.8px);
   font-weight: 600;
   color: #fff;
@@ -340,26 +414,31 @@
 }
 #vm-cmd input::placeholder { color: color-mix(in srgb, var(--vm-text) 40%, transparent); }
 #vm-cmd .vm-cmd-list { max-height: 58vh; overflow-y: auto; padding: clamp(6px, calc(3px + min(0.156vw, 0.278vh)), 7.2px); scrollbar-width: none; }
+#vm-cmd .vm-cmd-foot { display: flex; gap: 14px; justify-content: flex-end; padding: 7px 14px; border-top: 1px solid var(--vm-fill-1); font-size: 11.5px; opacity: 0.7; }
+#vm-cmd .vm-cmd-hint-item { display: inline-flex; align-items: center; gap: 5px; }
+#vm-cmd .vm-cmd-key { font: inherit; font-size: 11px; min-width: 18px; padding: 1px 5px; border-radius: var(--vm-r-1); background: var(--vm-fill-2); text-align: center; }
+#vm-cmd .vm-cmd-empty { padding: 14px 12px; opacity: 0.6; text-align: center; }
 #vm-cmd .vm-cmd-row {
   display: flex;
   align-items: center;
   gap: clamp(12px, calc(6px + min(0.312vw, 0.556vh)), 14.4px);
   height: clamp(40px, calc(20px + min(1.042vw, 1.852vh)), 48px);
   padding: 0 clamp(10px, calc(5px + min(0.26vw, 0.463vh)), 12px);
-  border-radius: 9px;
+  border-radius: var(--vm-r-2);
   font-size: clamp(14px, calc(7px + min(0.365vw, 0.648vh)), 16.8px);
   cursor: pointer;
   white-space: nowrap;
 }
 #vm-cmd .vm-cmd-row.sel { background: var(--vm-sel); }
-#vm-cmd .vm-cmd-ico { display: flex; flex: none; align-items: center; justify-content: center; width: clamp(20px, calc(10px + min(0.521vw, 0.926vh)), 24px); height: clamp(20px, calc(10px + min(0.521vw, 0.926vh)), 24px); border-radius: 5px; overflow: hidden; }
+#vm-cmd .vm-cmd-ico { display: flex; flex: none; align-items: center; justify-content: center; width: clamp(20px, calc(10px + min(0.521vw, 0.926vh)), 24px); height: clamp(20px, calc(10px + min(0.521vw, 0.926vh)), 24px); border-radius: var(--vm-r-1); overflow: hidden; }
 #vm-cmd .vm-cmd-ico img { width: 100%; height: 100%; object-fit: contain; }
 #vm-cmd .vm-cmd-letter { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: clamp(11px, calc(5.5px + min(0.286vw, 0.509vh)), 13.2px); font-weight: 700; color: #fff; }
 #vm-cmd .vm-cmd-title { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+#vm-cmd .vm-cmd-match { background: none; color: inherit; font-weight: 650; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--vm-accent) 70%, transparent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 #vm-cmd .vm-cmd-sub { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--vm-text) 40%, transparent); }
 #vm-cmd .vm-cmd-hint { display: flex; align-items: center; gap: 10px; margin-left: auto; color: color-mix(in srgb, var(--vm-text) 40%, transparent); font-weight: 600; }
 #vm-cmd .vm-cmd-row.sel .vm-cmd-hint { color: #fff; }
-#vm-cmd .vm-cmd-arrow { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, var(--vm-text) 8%, transparent); }
+#vm-cmd .vm-cmd-arrow { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--vm-r-1); background: color-mix(in srgb, var(--vm-text) 8%, transparent); }
 #vm-cmd .vm-cmd-glyph svg { width: clamp(16px, calc(8px + min(0.417vw, 0.741vh)), 19.2px); height: clamp(16px, calc(8px + min(0.417vw, 0.741vh)), 19.2px); }
 #vm-cmd .vm-cmd-arrow svg { width: 14px; height: 14px; }
 #vm-cmd .vm-cmd-row.sel .vm-cmd-arrow { background: var(--vm-text); color: var(--vm-surface); }
@@ -376,18 +455,18 @@
   opacity: 0;
   pointer-events: none;
 }
-#vm-switch.in { opacity: 1; pointer-events: auto; transition: opacity 90ms; }
+#vm-switch.in { opacity: 1; pointer-events: auto; transition: opacity var(--vm-dur-1); }
 #vm-switch .vm-sw-panel {
   max-width: 92vw;
   padding: 8px;
-  border-radius: 18px;
+  border-radius: var(--vm-r-5);
   color: var(--vm-text);
   background: var(--vm-surface);
   border: 1px solid color-mix(in srgb, var(--vm-text) 10%, transparent);
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
 }
 #vm-switch .vm-sw-strip { display: flex; gap: 4px; }
-#vm-switch .vm-sw-card { flex: none; width: 168px; padding: 8px; border-radius: 12px; cursor: pointer; }
+#vm-switch .vm-sw-card { flex: none; width: 168px; padding: 8px; border-radius: var(--vm-r-3); cursor: pointer; }
 #vm-switch .vm-sw-card.sel { background: var(--vm-sel); }
 #vm-switch .vm-sw-thumb {
   display: flex;
@@ -395,7 +474,7 @@
   justify-content: center;
   height: 112px;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--vm-r-2);
   background: color-mix(in srgb, var(--vm-text) 7%, transparent);
 }
 #vm-switch .vm-sw-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -410,9 +489,9 @@
   min-width: 0;
   padding: 2px 6px;
   border: 1px solid color-mix(in srgb, var(--colorFg) 30%, transparent);
-  border-radius: 6px;
+  border-radius: var(--vm-r-1);
   outline: 0;
-  background: color-mix(in srgb, var(--colorFg) 8%, transparent);
+  background: var(--vm-fill-1);
   color: inherit;
   font: inherit;
   font-weight: 600;
@@ -424,7 +503,7 @@
   box-sizing: border-box;
   padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--vm-text) 30%, transparent);
-  border-radius: 8px;
+  border-radius: var(--vm-r-2);
   outline: 0;
   background: var(--vm-surface);
   color: var(--vm-text);
@@ -453,7 +532,7 @@
   align-items: center;
   gap: 12px;
   padding: 8px 8px 8px 16px;
-  border-radius: 14px;
+  border-radius: var(--vm-r-4);
   font-size: 14px;
   font-weight: 600;
   color: var(--vm-text);
@@ -462,7 +541,7 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   opacity: 0;
   transform: translateY(-6px);
-  transition: opacity 180ms, transform 180ms;
+  transition: opacity var(--vm-dur-2), transform var(--vm-dur-2);
   pointer-events: none;
 }
 #vm-copied.in { opacity: 1; transform: none; }
@@ -472,31 +551,31 @@
   justify-content: center;
   width: 36px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--vm-r-2);
   background: color-mix(in srgb, var(--vm-text) 10%, transparent);
 }
 #vm-copied .vm-copied-icon svg { width: 18px; height: 18px; }
 
 /* Drag and drop */
 #vm-panel .dragging { opacity: 0.4; }
-#vm-panel .drop-before { box-shadow: inset 0 2px 0 0 var(--colorHighlightBg, #7b8cff); }
-#vm-panel .drop-after { box-shadow: inset 0 -2px 0 0 var(--colorHighlightBg, #7b8cff); }
-#vm-panel .vm-fav.drop-before { box-shadow: inset 2px 0 0 0 var(--colorHighlightBg, #7b8cff); }
-#vm-panel .vm-fav.drop-after { box-shadow: inset -2px 0 0 0 var(--colorHighlightBg, #7b8cff); }
-#vm-panel .drop-into { background-color: color-mix(in srgb, var(--colorHighlightBg, #7b8cff) 35%, transparent); }
+#vm-panel .drop-before { box-shadow: inset 0 2px 0 0 var(--vm-accent); }
+#vm-panel .drop-after { box-shadow: inset 0 -2px 0 0 var(--vm-accent); }
+#vm-panel .vm-fav.drop-before { box-shadow: inset 2px 0 0 0 var(--vm-accent); }
+#vm-panel .vm-fav.drop-after { box-shadow: inset -2px 0 0 0 var(--vm-accent); }
+#vm-panel .drop-into { background-color: color-mix(in srgb, var(--vm-accent) 35%, transparent); }
 #vm-panel .vm-favs:empty { display: none; }
 #browser.vm-dragging #vm-panel .vm-favs:empty {
   display: grid;
-  min-height: 44px;
-  margin-bottom: 8px;
+  min-height: var(--vm-fav-h);
+  margin-bottom: var(--vm-fav-gap);
   border: 1px dashed color-mix(in srgb, var(--colorFg) 30%, transparent);
-  border-radius: 14px;
+  border-radius: var(--vm-r-4);
 }
 #vm-panel .vm-favs.drop-before, #vm-panel .vm-favs.drop-after {
   box-shadow: none;
-  outline: 2px dashed var(--colorHighlightBg, #7b8cff);
+  outline: 2px dashed var(--vm-accent);
   outline-offset: -2px;
-  border-radius: 14px;
+  border-radius: var(--vm-r-4);
 }
 
 /* Theme editor (40-theme.js) */
@@ -510,6 +589,12 @@
 /* isolation makes the bar its own stacking context, painted under the page: lift it while the address bar or
    one of its popups (site permission requests) is open, or they are cut off at the sidebar's edge */
 #browser.vm-themed #tabs-tabbar-container:is(:focus-within, :has(.addressfield-popup-container)) { z-index: 1; }
+#browser.vm-themed.vm-gradient #tabs-tabbar-container {
+  background-image: var(--vm-grad, linear-gradient(160deg, var(--vm-tint), oklch(from var(--vm-tint) calc(l * 0.86) c calc(h + 30))));
+}
+#browser.vm-themed.vm-gradient.vm-tint-neutral #tabs-tabbar-container {
+  background-image: var(--vm-grad, linear-gradient(160deg, var(--vm-tint), oklch(from var(--vm-tint) calc(l * 0.86) c h)));
+}
 #browser.vm-themed #tabs-tabbar-container::after {
   content: "";
   position: absolute;
@@ -528,7 +613,7 @@
   bottom: 46px;
   width: 290px;
   padding: 12px;
-  border-radius: 16px;
+  border-radius: var(--vm-r-4);
   color: var(--vm-text);
   background: var(--vm-surface);
   border: 1px solid color-mix(in srgb, var(--vm-text) 14%, transparent);
@@ -536,17 +621,22 @@
   font-size: 13px;
 }
 .vm-theme-pop button { font: inherit; color: inherit; cursor: pointer; }
-.vm-theme-heading { font-weight: 600; margin-bottom: 10px; }
+.vm-theme-heading { font-weight: 600; margin-bottom: 10px; text-wrap: balance; }
 .vm-theme-modes { display: flex; gap: 6px; margin-bottom: 10px; }
 .vm-theme-mode {
   flex: 1;
   padding: 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--vm-r-2);
   background: color-mix(in srgb, var(--vm-text) 10%, transparent);
 }
 .vm-theme-mode:hover { background: color-mix(in srgb, var(--vm-text) 18%, transparent); }
-.vm-theme-pad { position: relative; height: 130px; border-radius: 12px; cursor: crosshair; touch-action: none; }
+.vm-theme-grad { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; }
+.vm-theme-grad-label { flex: 1; opacity: 0.7; }
+.vm-theme-grad .vm-theme-mode { flex: none; padding: 6px 10px; }
+.vm-theme-grad .vm-theme-mode[hidden] { display: none; }
+.vm-theme-mode[aria-pressed="true"] { background: color-mix(in srgb, var(--vm-text) 26%, transparent); }
+.vm-theme-pad { position: relative; height: 130px; border-radius: var(--vm-r-3); cursor: crosshair; touch-action: none; }
 .vm-theme-dot {
   position: absolute;
   width: 18px;
@@ -557,8 +647,16 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
   pointer-events: none;
 }
-.vm-theme-swatches { display: flex; justify-content: space-between; margin: 12px 2px; }
-.vm-theme-swatch { width: 22px; height: 22px; border: 0; border-radius: 50%; }
+.vm-theme-dot-stop { border-width: 2px; border-color: var(--vm-accent); }
+.vm-theme-dot[hidden] { display: none; }
+.vm-theme-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; justify-items: center; margin: 12px 2px; }
+.vm-theme-swatch {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--colorFg) 14%, transparent);
+}
 .vm-theme-slider { display: flex; align-items: center; gap: 10px; margin: 8px 2px; }
 .vm-theme-slider span { width: 62px; opacity: 0.7; }
 .vm-theme-slider input { flex: 1; accent-color: var(--vm-text); }
@@ -567,14 +665,14 @@
   margin-top: 6px;
   padding: 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--vm-r-2);
   background: transparent;
   opacity: 0.6;
 }
 .vm-theme-reset:hover { opacity: 1; background: color-mix(in srgb, var(--vm-text) 10%, transparent); }
 
 #vm-panel .vm-space { display: flex; align-items: center; justify-content: space-between; }
-#vm-panel .vm-space .vm-act { display: flex; opacity: 1; filter: brightness(1.25); }
+#vm-panel .vm-space .vm-act { width: 20px; margin-left: 0; opacity: 1; pointer-events: auto; filter: brightness(1.25); }
 #vm-panel .vm-away-mark { flex: none; opacity: 0.5; margin: 0 -2px 0 -4px; }
 #vm-panel .vm-fav { position: relative; }
 #vm-panel .vm-fav.away::after {
@@ -585,7 +683,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background-color: var(--colorHighlightBg, #7b8cff);
+  background-color: var(--vm-accent);
 }
 #vm-panel .vm-split-mark { flex: none; opacity: 0.55; font-size: 14px; }
 #vm-panel .vm-sound {
@@ -595,7 +693,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: var(--vm-r-1);
   opacity: 0.75;
   cursor: pointer;
 }
@@ -641,21 +739,21 @@
   overflow: hidden;
   cursor: pointer;
   opacity: 0.72;
-  transition: opacity 120ms, transform 120ms;
+  transition: opacity var(--vm-dur-1), transform var(--vm-dur-1);
 }
 #browser.vm-on .vm-space-chip:hover { opacity: 1; transform: scale(1.08); }
-#browser.vm-on .vm-space-chip.active { opacity: 1; cursor: default; box-shadow: 0 0 0 2px var(--colorHighlightBg, #7b8cff); transform: none; }
+#browser.vm-on .vm-space-chip.active { opacity: 1; cursor: default; box-shadow: 0 0 0 2px var(--vm-accent); transform: none; }
 #browser.vm-on .vm-space-chip img { width: 100%; height: 100%; object-fit: cover; }
 #browser.vm-on .vm-space-letter { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #fff; font-weight: 600; font-size: 12px; }
-#browser.vm-on .vm-space-plus { background-color: color-mix(in srgb, var(--colorFg) 14%, transparent); font-size: 16px; line-height: 1; }
+#browser.vm-on .vm-space-plus { background-color: var(--vm-fill-2); font-size: 16px; line-height: 1; }
 #browser.vm-on .vm-space-input {
   width: 120px;
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--vm-r-3);
   outline: 0;
-  background: color-mix(in srgb, var(--colorFg) 14%, transparent);
+  background: var(--vm-fill-2);
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -678,7 +776,7 @@
   flex-direction: column;
   width: min(520px, 92vw);
   max-height: 84vh;
-  border-radius: 18px;
+  border-radius: var(--vm-r-5);
   color: var(--vm-text);
   background: var(--vm-surface);
   border: 1px solid color-mix(in srgb, var(--vm-text) 12%, transparent);
@@ -686,18 +784,45 @@
   font-size: 13.5px;
   overflow: hidden;
 }
+/* Overlays ease in when they open and fade out when they close (window.__vm.leave adds .vm-leaving). */
+:is(.vm-menu, #vm-cmd .vm-cmd-box, .vm-theme-pop, .vm-set-card) {
+  transition: opacity var(--vm-dur-2) var(--vm-ease-out), transform var(--vm-dur-3) var(--vm-ease-spring);
+  @starting-style { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+#browser.vm-on .vm-leaving { opacity: 0; pointer-events: none; transition: opacity var(--vm-dur-2) var(--vm-ease-out); }
+/* A closed tab row collapses (JS pins its height first, rows only have a min-height) and fades; the rows below slide up.
+   Every property shares one duration: window.__vm.leave removes the row on the first transitionend. */
+#browser.vm-on #vm-panel .vm-row.vm-tab.vm-leaving {
+  height: 0;
+  min-height: 0;
+  padding-block: 0;
+  margin-block: 0;
+  overflow: hidden;
+  transition: height var(--vm-dur-2) var(--vm-ease-out), min-height var(--vm-dur-2) var(--vm-ease-out),
+    padding-block var(--vm-dur-2) var(--vm-ease-out), margin-block var(--vm-dur-2) var(--vm-ease-out),
+    opacity var(--vm-dur-2) var(--vm-ease-out);
+}
+/* A wrapper keeps opacity 1 so it is no backdrop root: its box fades instead and keeps blurring (Liquid glass). */
+#browser.vm-on :is(#vm-cmd, .vm-set-overlay).vm-leaving { opacity: 1; background-color: transparent; transition: background-color var(--vm-dur-2) var(--vm-ease-out); }
+#browser.vm-on :is(.vm-leaving.vm-menu, .vm-leaving.vm-theme-pop, .vm-leaving .vm-cmd-box, .vm-leaving .vm-set-card) {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transition: transform var(--vm-dur-2) var(--vm-ease-out), opacity var(--vm-dur-2) var(--vm-ease-out);
+}
 .vm-set-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 10px 18px; }
-.vm-set-title { font-size: 16px; font-weight: 650; }
+.vm-set-title { font-size: 16px; font-weight: 650; text-wrap: balance; }
 .vm-set-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vm-fill-3) transparent;
   padding: 0 14px 6px;
   border-block: 1px solid color-mix(in srgb, var(--vm-text) 8%, transparent);
 }
 .vm-set-section-title { margin: 16px 4px 6px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.5; }
-.vm-set-group { border-radius: 12px; background: color-mix(in srgb, var(--vm-text) 5%, transparent); overflow: hidden; }
-.vm-set-close, .vm-set-reset { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent; opacity: 0.6; border-radius: 8px; padding: 4px 8px; }
+.vm-set-group { border-radius: var(--vm-r-3); background: color-mix(in srgb, var(--vm-text) 5%, transparent); overflow: hidden; }
+.vm-set-close, .vm-set-reset { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent; opacity: 0.6; border-radius: var(--vm-r-2); padding: 4px 8px; }
 .vm-set-close:hover, .vm-set-reset:hover { opacity: 1; background: color-mix(in srgb, var(--vm-text) 10%, transparent); }
 .vm-set-row { display: flex; align-items: center; gap: 16px; padding: 10px 12px; cursor: pointer; }
 .vm-set-row[hidden] { display: none; }
@@ -716,11 +841,12 @@
   height: 22px;
   margin: 0;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--vm-r-full);
   cursor: pointer;
   background: color-mix(in srgb, var(--vm-text) 22%, transparent);
-  transition: background 150ms;
+  transition: background var(--vm-dur-2);
 }
+#browser.vm-on .vm-set-switch::before { content: none; }
 #browser.vm-on .vm-set-switch::after {
   content: "";
   position: absolute;
@@ -731,15 +857,15 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  transition: transform 150ms;
+  transition: transform var(--vm-dur-2);
 }
-#browser.vm-on .vm-set-switch:checked { background: var(--colorHighlightBg, #6b63a0); }
+#browser.vm-on .vm-set-switch:checked { background: var(--vm-accent); }
 #browser.vm-on .vm-set-switch:checked::after { transform: translateX(16px); }
 .vm-set-range { display: block; cursor: default; }
 .vm-set-range:hover { background: none; }
 .vm-set-range-top { display: flex; justify-content: space-between; }
 .vm-set-value { font-weight: 500; opacity: 0.6; font-variant-numeric: tabular-nums; }
-.vm-set-slider { width: 100%; margin: 8px 0 0; accent-color: var(--colorHighlightBg, #6b63a0); }
+.vm-set-slider { width: 100%; margin: 8px 0 0; accent-color: var(--vm-accent); }
 .vm-set-ends { display: flex; justify-content: space-between; margin-top: 2px; opacity: 0.5; font-size: 12px; }
 #browser.vm-on .vm-set-select {
   flex: none;
@@ -747,12 +873,14 @@
   font: inherit;
   color: inherit;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--vm-r-2);
   border: 1px solid color-mix(in srgb, var(--vm-text) 18%, transparent);
   background: color-mix(in srgb, var(--vm-text) 7%, transparent);
 }
 .vm-set-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 12px 18px; }
-.vm-set-note { opacity: 0.5; font-size: 12.5px; }
+.vm-set-note { opacity: 0.5; font-size: 12.5px; margin-right: auto; }
+.vm-set-version { opacity: 0.5; font-size: 12.5px; margin-right: 8px; background: none; border: 0; padding: 0; color: inherit; font-family: inherit; cursor: pointer; }
+.vm-set-version:hover { opacity: 1; text-decoration: underline; }
 
 /* Liquid glass (setting "glass"), after Apple's Human Interface Guidelines, Materials: glass is for the layer of controls
    and navigation (sidebar, menus, command bar, dialogs), never for the content layer, and never stacked on itself, so the
@@ -767,13 +895,28 @@
   --vm-lozenge: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
   --vm-lozenge-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.15));
   --vm-lozenge-rim: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  --vm-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 #browser.vm-on.vm-glass :is(.vm-menu, #vm-cmd .vm-cmd-box, #vm-switch .vm-sw-panel, .vm-theme-pop, .vm-set-card, #vm-copied) {
   background: var(--vm-glass-sheen), var(--vm-glass-fill);
   backdrop-filter: var(--vm-glass-blur);
   border-color: transparent;
   box-shadow: var(--vm-glass-rim), 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+/* Under Liquid glass any opacity below 1 on a backdrop-filter element, or on an ancestor, kills its blur. A leaving
+   glass surface stays at opacity 1: its fill, rim, shadow and blur ease out and its children fade. The doubled
+   #browser outranks the glass rule above (an id inside its :is list). */
+#browser#browser.vm-on.vm-glass :is(.vm-leaving.vm-menu, .vm-leaving.vm-theme-pop, .vm-leaving .vm-cmd-box, .vm-leaving .vm-set-card) {
+  opacity: 1;
+  background-color: transparent;
+  background-image: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: blur(0) saturate(1);
+  transition: background-color var(--vm-dur-2) var(--vm-ease-out), border-color var(--vm-dur-2) var(--vm-ease-out), box-shadow var(--vm-dur-2) var(--vm-ease-out), backdrop-filter var(--vm-dur-2) var(--vm-ease-out), transform var(--vm-dur-2) var(--vm-ease-out);
+}
+#browser#browser.vm-on.vm-glass :is(.vm-leaving.vm-menu, .vm-leaving.vm-theme-pop, .vm-leaving .vm-cmd-box, .vm-leaving .vm-set-card) > * {
+  opacity: 0;
+  transition: opacity var(--vm-dur-2) var(--vm-ease-out);
 }
 #browser.vm-on.vm-glass #tabs-tabbar-container {
   background-color: color-mix(in srgb, var(--colorBg, #1c1c20) var(--vm-glass-opacity, 55%), transparent) !important;
@@ -783,16 +926,30 @@
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 26%),
     radial-gradient(120% 45% at 0% 0%, rgba(255, 255, 255, 0.14), transparent 70%),
-    radial-gradient(90% 40% at 100% 100%, color-mix(in srgb, var(--colorHighlightBg, #7b8cff) 28%, transparent), transparent 70%);
+    radial-gradient(90% 40% at 100% 100%, color-mix(in srgb, var(--vm-accent) 28%, transparent), transparent 70%);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 #browser.vm-on.vm-glass.vm-themed #tabs-tabbar-container { background-color: color-mix(in srgb, var(--vm-tint) var(--vm-glass-opacity, 55%), transparent) !important; }
+#browser.vm-on.vm-glass.vm-themed.vm-gradient #tabs-tabbar-container {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 26%),
+    radial-gradient(120% 45% at 0% 0%, rgba(255, 255, 255, 0.14), transparent 70%),
+    radial-gradient(90% 40% at 100% 100%, color-mix(in srgb, var(--vm-accent) 28%, transparent), transparent 70%),
+    var(--vm-grad-glass, linear-gradient(160deg, color-mix(in srgb, var(--vm-tint) var(--vm-glass-opacity, 55%), transparent), color-mix(in srgb, oklch(from var(--vm-tint) calc(l * 0.86) c calc(h + 30)) var(--vm-glass-opacity, 55%), transparent)));
+}
+#browser.vm-on.vm-glass.vm-themed.vm-gradient.vm-tint-neutral #tabs-tabbar-container {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 26%),
+    radial-gradient(120% 45% at 0% 0%, rgba(255, 255, 255, 0.14), transparent 70%),
+    radial-gradient(90% 40% at 100% 100%, color-mix(in srgb, var(--vm-accent) 28%, transparent), transparent 70%),
+    var(--vm-grad-glass, linear-gradient(160deg, color-mix(in srgb, var(--vm-tint) var(--vm-glass-opacity, 55%), transparent), color-mix(in srgb, oklch(from var(--vm-tint) calc(l * 0.86) c h) var(--vm-glass-opacity, 55%), transparent)));
+}
 
 /* Items inside a glass surface are luminous capsules, not more glass: a lit fill and a rim, no blur of their own. */
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill) {
   background: var(--vm-lozenge-soft);
   box-shadow: var(--vm-lozenge-rim), 0 2px 8px rgba(0, 0, 0, 0.16);
-  transition: transform 260ms var(--vm-spring), background 160ms, box-shadow 160ms, opacity 120ms;
+  transition: transform var(--vm-dur-3) var(--vm-ease-spring), background var(--vm-dur-2), box-shadow var(--vm-dur-2), opacity var(--vm-dur-1);
 }
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill):hover { background: var(--vm-lozenge); transform: translateY(-1px) scale(1.04); }
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill):active { transform: scale(0.96); }
@@ -800,14 +957,17 @@
 /* While a favorite is dragged, tiles stay put (a tile that grows under the pointer moves the drop zones) and the drop
    marker shows over the glass rim. */
 #browser.vm-on.vm-dragging #vm-panel .vm-fav:is(:hover, :active) { transform: none; }
-#browser.vm-on.vm-glass #vm-panel .vm-fav.drop-before { box-shadow: var(--vm-lozenge-rim), inset 3px 0 0 0 var(--colorHighlightBg, #7b8cff); }
-#browser.vm-on.vm-glass #vm-panel .vm-fav.drop-after { box-shadow: var(--vm-lozenge-rim), inset -3px 0 0 0 var(--colorHighlightBg, #7b8cff); }
+#browser.vm-on.vm-glass #vm-panel .vm-fav.drop-before { box-shadow: var(--vm-lozenge-rim), inset 3px 0 0 0 var(--vm-accent); }
+#browser.vm-on.vm-glass #vm-panel .vm-fav.drop-after { box-shadow: var(--vm-lozenge-rim), inset -3px 0 0 0 var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-panel .vm-update { box-shadow: var(--vm-lozenge-rim), 0 2px 8px rgba(0, 0, 0, 0.16); }
-#browser.vm-on.vm-glass #vm-panel .vm-row { transition: background 160ms, box-shadow 160ms; }
+#browser.vm-on.vm-glass #vm-panel .vm-row { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2); }
 #browser.vm-on.vm-glass #vm-panel .vm-row:hover { background: var(--vm-lozenge-soft); }
 #browser.vm-on.vm-glass #vm-panel .vm-row.active { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
+#browser.vm-on.vm-glass #vm-panel .vm-zone-tabs > .vm-tab.active { background: transparent; box-shadow: none; }
+#browser.vm-on.vm-glass #vm-panel .vm-zone-tabs > .vm-tab.active.vm-selected { background: color-mix(in srgb, var(--vm-accent) 14%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vm-accent) 70%, transparent); }
+#browser.vm-on.vm-glass #vm-panel .vm-tab-indicator { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass .vm-space-chip { box-shadow: var(--vm-lozenge-rim); }
-#browser.vm-on.vm-glass .vm-space-chip.active { box-shadow: var(--vm-lozenge-rim), 0 0 0 2px var(--colorHighlightBg, #7b8cff); }
+#browser.vm-on.vm-glass .vm-space-chip.active { box-shadow: var(--vm-lozenge-rim), 0 0 0 2px var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-cmd .vm-cmd-row.sel { background: var(--vm-lozenge-strong), var(--vm-sel); box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass :is(.vm-menu-item:hover, .vm-set-row:not(.vm-set-range):hover, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 
@@ -819,12 +979,27 @@
   }
   #browser.vm-on.vm-glass #tabs-tabbar-container { background-color: var(--colorBg, #1c1c20) !important; backdrop-filter: none; }
   #browser.vm-on.vm-glass.vm-themed #tabs-tabbar-container { background-color: var(--vm-tint) !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #browser.vm-on.vm-glass :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, #vm-copied),
-  #browser.vm-on.vm-glass :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, #vm-copied) * { transition: none !important; }
-  #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill):hover { transform: none; }
+  #browser.vm-on.vm-glass.vm-themed.vm-gradient #tabs-tabbar-container { background-image: var(--vm-grad, linear-gradient(160deg, var(--vm-tint), oklch(from var(--vm-tint) calc(l * 0.86) c calc(h + 30)))); }
+  #browser.vm-on.vm-glass.vm-themed.vm-gradient.vm-tint-neutral #tabs-tabbar-container { background-image: var(--vm-grad, linear-gradient(160deg, var(--vm-tint), oklch(from var(--vm-tint) calc(l * 0.86) c h))); }
 }
 
 /* Peek: keep Arc's controls (close, open in a tab, split view, copy link) and drop the extra menus. */
 #browser.vm-on .peek-sidebar-controls :is(.peek-open-actions-menu, .peek-navigation-actions, .peek-translate-actions) { display: none !important; }
+
+/* Reduced motion, for all of Vivarc: nothing moves, fades stay but short. The class follows both the system
+   setting and the Motion setting. */
+#browser.vm-on.vm-reduce-motion { --vm-dur-2: var(--vm-dur-1); --vm-dur-3: var(--vm-dur-1); }
+#browser.vm-on.vm-reduce-motion :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, #vm-copied),
+#browser.vm-on.vm-reduce-motion :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, #vm-copied) * { transition-property: opacity, background-color, color, box-shadow, border-color !important; transition-duration: var(--vm-dur-1) !important; transition-timing-function: ease !important; }
+#browser.vm-on.vm-reduce-motion :is(.vm-fav, .vm-space-pill, .vm-space-chip):is(:hover, :active) { transform: none !important; }
+#browser.vm-on.vm-reduce-motion #vm-copied { transform: none; }
+#browser.vm-on.vm-reduce-motion :is(.vm-leaving.vm-menu, .vm-leaving.vm-theme-pop, .vm-leaving .vm-cmd-box, .vm-leaving .vm-set-card) { transform: none !important; }
+#browser.vm-on.vm-reduce-motion .vm-set-switch::after { transition: none; }
+#browser.vm-on.vm-reduce-motion.vm-tint-fade { transition: none; }
+#browser.vm-on.vm-motion-off { --vm-dur-1: 0ms; }
+
+/* Density and corners: after the token block, same specificity. */
+#browser.vm-on.vm-density-compact { --vm-row-h: 30px; --vm-fav-h: 36px; --vm-fav-ico: 20px; --vm-fav-gap: 6px; }
+#browser.vm-on.vm-density-comfortable { --vm-row-h: 38px; --vm-fav-h: 50px; --vm-fav-ico: 26px; --vm-fav-gap: 10px; }
+#browser.vm-on.vm-corners-sharp { --vm-r-1: 3px; --vm-r-2: 4px; --vm-r-3: 6px; --vm-r-4: 7px; --vm-r-5: 9px; }
+#browser.vm-on.vm-corners-round { --vm-r-1: 8px; --vm-r-2: 11px; --vm-r-3: 17px; --vm-r-4: 20px; --vm-r-5: 25px; }

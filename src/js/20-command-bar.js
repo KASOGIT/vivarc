@@ -172,6 +172,7 @@
   let bar = null;
   let input = null;
   let list = null;
+  let foot = null;
   let chipHolder = null;
   let targetTab = null;
   let mode = null;
@@ -182,6 +183,51 @@
   let arrowed = false;
   let pick = null;
   let computedFor = null;
+  let typed = "";
+
+  // Splits a label into segments, marking every occurrence of each word of the query.
+  const highlight = (label, query) => {
+    const words = query.trim().split(/\s+/).filter(Boolean);
+    const marked = new Array(label.length).fill(false);
+    for (const word of words) {
+      const re = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      for (let m = re.exec(label); m; m = re.exec(label)) marked.fill(true, m.index, m.index + m[0].length);
+    }
+    const out = [];
+    for (let i = 0; i < label.length; i++) {
+      const last = out[out.length - 1];
+      if (last && last.match === marked[i]) last.text += label[i];
+      else out.push({ text: label[i], match: marked[i] });
+    }
+    return out.length ? out : [{ text: label, match: false }];
+  };
+  const ENTER_LABEL = {
+    tab: "Switch to Tab", action: "Run", engine: "Search with", search: "Search", suggest: "Search",
+    bookmark: "Open", history: "Open", url: "Open",
+  };
+  const footerHints = (row, platform) => {
+    const mac = platform === "mac";
+    return [
+      ...(row && !(row.type === "search" && !row.query) ? [{ keys: mac ? "↵" : "Enter", label: ENTER_LABEL[row.type] ?? "Open" }] : []),
+      { keys: "↑↓", label: "Select" },
+      { keys: mac ? "esc" : "Esc", label: "Close" },
+    ];
+  };
+  const renderFoot = () => {
+    foot?.replaceChildren(...footerHints(rows[selected] ?? null, window.__vm.platform).map((h) => {
+      const item = el("span", "vm-cmd-hint-item");
+      item.append(el("kbd", "vm-cmd-key", h.keys), document.createTextNode(h.label));
+      return item;
+    }));
+  };
+  const titleOf = (row, query) => {
+    const title = el("span", "vm-cmd-title");
+    const typedRow = row.label.toLowerCase() === query.trim().toLowerCase();
+    title.append(...highlight(row.label, row.type === "engine" || typedRow ? "" : query).map((s) => (s.match
+      ? el("mark", "vm-cmd-match", s.text)
+      : document.createTextNode(s.text))));
+    return title;
+  };
 
   const iconFor = (url, favicon) => {
     const wrap = el("span", "vm-cmd-ico");
@@ -206,8 +252,8 @@
 
   const close = (removeBlank) => {
     const blank = targetTab;
-    bar?.remove();
-    bar = input = list = chipHolder = targetTab = mode = null;
+    window.__vm.leave(bar);
+    bar = input = list = foot = chipHolder = targetTab = mode = null;
     rows = [];
     seq++;
     computedFor = null;
@@ -264,18 +310,23 @@
 
   const render = () => {
     if (!list) return;
+    renderFoot();
+    if (!rows.length && !input.value.trim()) {
+      list.replaceChildren(el("div", "vm-cmd-empty", "Type to search tabs, bookmarks and history, or enter an address."));
+      return;
+    }
     list.replaceChildren(...rows.map((row, i) => {
       const item = el("div", `vm-cmd-row${i === selected ? " sel" : ""}`);
       if (row.type === "action" || row.type === "engine") {
         const glyph = el("span", "vm-cmd-ico vm-cmd-glyph");
         glyph.innerHTML = ACTION_SVG;
-        item.append(glyph, el("span", "vm-cmd-title", row.label));
+        item.append(glyph, titleOf(row, typed));
       } else if (row.type === "search" || row.type === "suggest") {
         const glyph = el("span", "vm-cmd-ico vm-cmd-glyph");
         glyph.innerHTML = SEARCH_SVG;
         item.append(glyph, el("span", "vm-cmd-title", row.label));
       } else {
-        item.append(iconFor(row.url, row.favicon), el("span", "vm-cmd-title", row.label));
+        item.append(iconFor(row.url, row.favicon), titleOf(row, typed));
         if (row.sub) item.append(el("span", "vm-cmd-sub", `— ${row.sub}`));
       }
       if (row.type === "tab" || row.type === "action" || row.type === "engine") {
@@ -291,6 +342,7 @@
         selected = i;
         list.querySelector(".sel")?.classList.remove("sel");
         item.classList.add("sel");
+        renderFoot();
       });
       item.addEventListener("click", () => run(row));
       return item;
@@ -367,6 +419,7 @@
       pick = null;
       arrowed = false;
       computedFor = value;
+      typed = value;
       render();
 
       const suggest = window.__vm.settings.get("searchSuggestions") && !looksLikeUrl(text) && text.length > 1
@@ -394,6 +447,7 @@
     selected = Math.max(0, rows.findIndex(isPick));
     arrowed = false;
     computedFor = value;
+    typed = value;
     render();
   };
 
@@ -510,7 +564,8 @@
     input.autocomplete = "off";
     head.append(glyph, chipHolder, input);
     list = el("div", "vm-cmd-list");
-    box.append(head, list);
+    foot = el("div", "vm-cmd-foot");
+    box.append(head, list, foot);
     bar.append(box);
     // A click outside the box closes the bar and still reaches what it was on in the sidebar (a space, a tab),
     // instead of taking two clicks.
@@ -544,7 +599,7 @@
     return true;
   };
 
-  window.__vm.commandBar = { suggestionRow, splitView, closeSplitView };
+  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView };
   if (!window.addEventListener || !window.__vm?.onShortcut) return;
 
   window.addEventListener("vm-open-command-bar", () => open(null));
