@@ -18,7 +18,8 @@
   const pillState = (release, current, dismissedTag) =>
     release && isNewer(release.tag, current) && release.tag !== dismissedTag ? { show: true, tag: release.tag, url: release.url } : { show: false };
 
-  const api = { isNewer, shouldCheck, pillState };
+  const releaseNotesUrl = () => undefined;
+  const api = { isNewer, shouldCheck, pillState, releaseNotesUrl };
   window.__vm.update = api;
   if (!window.__vm.store) return;
 

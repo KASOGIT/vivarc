@@ -259,6 +259,13 @@ class Sections(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class ReleaseNotesSetting(unittest.TestCase):
+    def test_the_release_notes_setting_is_a_general_toggle_on_by_default(self):
+        out = js("settings.SCHEMA.filter((s) => s.key === 'releaseNotes').map((s) => [s.section, s.label, s.default])")
+        self.assertEqual(out, [["General", "Show release notes after an update", True]])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class Hints(unittest.TestCase):
     SAME = {
         "glassOpacity": None,
