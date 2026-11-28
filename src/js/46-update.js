@@ -28,9 +28,11 @@
   if (!window.__vm.store) return;
 
   const { store, config, settings } = window.__vm;
-  // Both reads start now: 05-bootstrap writes "bootstrap" once it has set up a fresh profile, and that must not look like an existing one.
+  // All reads start now: 05-bootstrap writes "bootstrap" once it has set up a fresh profile, and that must not look like an existing one.
+  // A profile with autoConfigureProfiles off never writes "bootstrap", but it stores "update" after its first check.
   const seenRead = store.get("seenVersion", null);
   const bootstrapRead = store.get("bootstrap", 0);
+  const updateRead = store.get("update", null);
   const channel = new BroadcastChannel("vivarc-update");
   let cache = {};
 
@@ -51,18 +53,28 @@
   api.dismiss = () => { if (cache.tag) save({ ...cache, dismissedTag: cache.tag }); };
 
   const openReleaseNotes = async () => {
-    const seen = await store.get("seenVersion", null);
-    if (seen === config.version) return;
-    const url = releaseNotesUrl(config.version, seen ?? (await seenRead), Boolean(await bootstrapRead));
-    await store.set("seenVersion", config.version);
-    const wanted = settings.resolve(settings.SCHEMA, config, await store.get("settings", {})).releaseNotes;
-    if (url && wanted) await chrome.tabs.create({ url, active: true });
+    if (!(await window.__vm.ready)) return;
+    const win = await chrome.windows.getCurrent();
+    const kind = win.vivExtData ? JSON.parse(win.vivExtData).windowType : null;
+    if (win.type !== "normal" || (kind && kind !== "normal")) return;
+    const run = async () => {
+      const seen = await store.get("seenVersion", null);
+      if (seen === config.version) return;
+      const existing = Boolean(await bootstrapRead) || Object.keys((await updateRead) || {}).length > 0;
+      const url = releaseNotesUrl(config.version, seen ?? (await seenRead), existing);
+      const wanted = settings.resolve(settings.SCHEMA, config, await store.get("settings", {})).releaseNotes;
+      if (url && wanted) {
+        const [activeTab] = await chrome.tabs.query({ active: true, windowId: win.id });
+        const created = await chrome.tabs.create({ url, active: true, windowId: win.id });
+        const data = window.__vm.workspaces?.stamp(created, window.__vm.workspaces.of(activeTab), win.id);
+        if (data) await chrome.tabs.update(created.id, { vivExtData: data });
+      }
+      await store.set("seenVersion", config.version);
+    };
+    if (navigator.locks) await navigator.locks.request("vivarc-release-notes", run);
+    else await run();
   };
-  if (config.version) {
-    const run = () => openReleaseNotes().catch((e) => console.warn("[vivarc] release notes:", e));
-    if (navigator.locks) navigator.locks.request("vivarc-release-notes", run);
-    else run();
-  }
+  if (config.version) openReleaseNotes().catch((e) => console.warn("[vivarc] release notes:", e));
 
   channel.onmessage = (e) => { cache = e.data || {}; changed(); };
   settings.onChange(() => { changed(); check(); });
