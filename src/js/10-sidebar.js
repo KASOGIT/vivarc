@@ -638,7 +638,7 @@
       [],
       ["Close Stack", () => chrome.tabs.remove(tabs.map((t) => t.id))],
     ]));
-    if (tabs.some((t) => t.active) && collapsedStacks.delete(id) && animateOpen) {
+    if (tabs.some((t) => t.active) && window.__vm.keyed.autoOpens(collapsedStacks.delete(id), !animateOpen)) {
       // The class only seeds the unfold: dropped once it is done, a node moved later does not replay it.
       wrap.classList.add("vm-auto-open");
       const done = () => wrap.classList.remove("vm-auto-open");
@@ -1086,9 +1086,9 @@
   // list rendered last ({key, sig}), tabNodes holds each row's node by key. The keyed planner says which nodes to touch.
   let tabRows = [];
   const tabNodes = new Map();
-  const tabSig = (tab) => JSON.stringify([tab.id, tab.title, tab.url, tab.favIconUrl, !!tab.active, !!tab.discarded, tab.audible,
-    isMuted(tab), !!window.__vm.tilingOf(tab), selected.has(tab.id), !!icons[originOf(tab.url)]]);
-  const stackSig = (id, tabs) => JSON.stringify([stacksOf.nameOf(tabs), tabs.some((t) => t.active), collapsedStacks.has(id), tabs.map(tabSig)]);
+  const tabSig = (tab) => window.__vm.keyed.tabSig(tab, { muted: isMuted(tab), tiled: !!window.__vm.tilingOf(tab),
+    selected: selected.has(tab.id), hasIcon: !!icons[originOf(tab.url)] });
+  const stackSig = (id, tabs) => window.__vm.keyed.stackSig(stacksOf.nameOf(tabs), tabs.some((t) => t.active), collapsedStacks.has(id), tabs.map(tabSig));
   // Ids of tabs the user closed (chrome.tabs.onRemoved): their top-level row collapses before it goes.
   const closedIds = new Set();
   const collapseRows = (nodes) => {
@@ -1105,7 +1105,7 @@
       if (op === "remove") {
         const node = tabNodes.get(key);
         tabNodes.delete(key);
-        if (key[0] === "t" && closedIds.delete(Number(key.slice(1)))) closing.push(node);
+        if (window.__vm.keyed.exitOf(key, [...closedIds]) === "collapse") { closedIds.delete(Number(key.slice(1))); closing.push(node); }
         else node.remove();
         continue;
       }
@@ -1188,8 +1188,10 @@
     const activeTab = open.find((t) => t.active);
     const activeTop = activeTab && tabNodes.has(`t${activeTab.id}`) ? activeTab.id : null;
     // A previous active row that is gone (closed, collapsing) is not a slide origin: the indicator follows the new row at once.
-    if (reset) stopSliding();
-    else if (lastActiveTop !== null && activeTop !== null && activeTop !== lastActiveTop && tabNodes.has(`t${lastActiveTop}`)) startSliding();
+    const from = lastActiveTop === null ? null : { id: lastActiveTop, topLevel: tabNodes.has(`t${lastActiveTop}`) };
+    const to = activeTop === null ? null : { id: activeTop, topLevel: true };
+    if (window.__vm.keyed.slides(from, to, reset)) startSliding();
+    else if (reset) stopSliding();
     lastActiveTop = activeTop;
     settle();
     fitHeight();
