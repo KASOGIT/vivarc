@@ -23,6 +23,7 @@ const hasClass = (node, name) => String(node.className).split(/\s+/).includes(na
 function load({ version } = {}) {
   const body = element('body');
   const created = [];
+  const left = [];
   const listeners = {};
   const window = {
     __vm: {
@@ -30,14 +31,14 @@ function load({ version } = {}) {
       config: version === undefined ? {} : { version },
       cssLoaded: true,
       onShortcut() {},
-      leave() {},
+      leave: (node) => { left.push(node); },
     },
     addEventListener: (type, fn) => { listeners[type] = fn; },
   };
   const document = { createElement: element, querySelector: () => null, body };
   const chrome = { tabs: { create: (options) => { created.push(options); } } };
   vm.runInNewContext(source, { window, document, chrome });
-  return { panel: window.__vm.settingsPanel, open: () => listeners['vm-open-settings'](), body, created };
+  return { window, left, panel: window.__vm.settingsPanel, open: () => listeners['vm-open-settings'](), body, created };
 }
 
 test('the version link points to the release notes of that version', () => {
@@ -79,4 +80,15 @@ test('the open panel shows no version element when the version is unknown', () =
   const nodes = walk(body);
   assert.equal(nodes.some((n) => hasClass(n, 'vm-set-version')), false);
   assert.equal(nodes.find((n) => hasClass(n, 'vm-set-note')).textContent, 'Saved for this profile.');
+});
+
+test('clicking the version closes the settings panel so the release notes are not hidden behind it', () => {
+  const { open, body, window, left } = load({ version: '0.1.36' });
+  open();
+  assert.equal(window.__vm.settings.isOpen(), true);
+  const overlay = body.children[0];
+  assert.ok(hasClass(overlay, 'vm-set-overlay'));
+  walk(body).find((n) => hasClass(n, 'vm-set-version')).click();
+  assert.equal(window.__vm.settings.isOpen(), false);
+  assert.deepEqual(left, [overlay]);
 });
