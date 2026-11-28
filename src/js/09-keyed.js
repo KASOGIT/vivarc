@@ -49,5 +49,27 @@
     return ops;
   };
 
-  window.__vm.keyed = { plan, tabSig: () => "", stackSig: () => "", exitOf: () => "remove", slides: () => false, autoOpens: () => false };
+  // Every value a tab row's builder reads (not its index or window), as one string. `extras` is what the sidebar
+  // derives: muted, tiled (in a split view), selected, hasIcon (the icon cache knows the site).
+  const tabSig = (tab, extras) => JSON.stringify([tab.id, tab.title, tab.url, tab.favIconUrl, !!tab.active, !!tab.discarded, !!tab.audible,
+    extras.muted, extras.tiled, extras.selected, extras.hasIcon]);
+
+  // The same for a stack row: its name, whether a member is active, whether it is folded, and its members' sigs in order.
+  const stackSig = (name, anyActive, collapsed, memberSigs) => JSON.stringify([name, anyActive, collapsed, memberSigs]);
+
+  // How a row leaves: a tab row the user just closed (`closed` lists the tab ids) collapses, any other row is removed.
+  const exitOf = (key, closed) => {
+    const id = /^t(\d+)$/.exec(key);
+    return id && closed.includes(Number(id[1])) ? "collapse" : "remove";
+  };
+
+  // Whether the active-row highlight slides from `prev` to `next` ({id, topLevel} or null): between two different
+  // top-level tabs, not from a closed one, and not after a reset (first render or space switch).
+  const slides = (prev, next, closed, reset) => !reset && !!prev && !!next && prev.topLevel && next.topLevel
+    && prev.id !== next.id && !closed.includes(prev.id);
+
+  // A stack that was folded and holds the active tab unfolds with a transition, except on a reset.
+  const autoOpens = (wasCollapsed, reset) => !!wasCollapsed && !reset;
+
+  window.__vm.keyed = { plan, tabSig, stackSig, exitOf, slides, autoOpens };
 })();
