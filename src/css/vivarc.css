@@ -10,6 +10,9 @@
   --vm-r-4: 14px;
   --vm-r-5: 18px;
   --vm-row-h: 34px;
+  --vm-fav-h: 44px;
+  --vm-fav-ico: 24px;
+  --vm-fav-gap: 8px;
   --vm-r-full: 999px;
   --vm-dur-1: 120ms;
   --vm-dur-2: 180ms;
@@ -130,15 +133,15 @@
   display: grid;
   /* Tiles shrink down to 72px before the grid drops a column */
   grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
+  gap: var(--vm-fav-gap);
   margin: 0;
-  padding: 3px 0 8px;
+  padding: 3px 0 var(--vm-fav-gap);
 }
 #vm-panel .vm-fav {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  height: var(--vm-fav-h);
   border-radius: var(--vm-r-4);
   cursor: pointer;
   background-color: color-mix(in srgb, var(--colorFg) 10%, transparent);
@@ -147,7 +150,7 @@
 #vm-panel .vm-fav:hover { background-color: color-mix(in srgb, var(--colorFg) 17%, transparent); }
 #vm-panel .vm-fav:active { transform: scale(0.96); }
 #vm-panel .vm-fav.active { background-color: var(--vm-fill-3); }
-#vm-panel .vm-fav .vm-ico { width: 24px; height: 24px; border-radius: var(--vm-r-1); }
+#vm-panel .vm-fav .vm-ico { width: var(--vm-fav-ico); height: var(--vm-fav-ico); border-radius: var(--vm-r-1); }
 
 #vm-panel .vm-space-bar {
   flex: none;
@@ -563,8 +566,8 @@
 #vm-panel .vm-favs:empty { display: none; }
 #browser.vm-dragging #vm-panel .vm-favs:empty {
   display: grid;
-  min-height: 44px;
-  margin-bottom: 8px;
+  min-height: var(--vm-fav-h);
+  margin-bottom: var(--vm-fav-gap);
   border: 1px dashed color-mix(in srgb, var(--colorFg) 30%, transparent);
   border-radius: var(--vm-r-4);
 }
@@ -994,7 +997,7 @@
 #browser.vm-on.vm-motion-off { --vm-dur-1: 0ms; }
 
 /* Density and corners: after the token block, same specificity. */
-#browser.vm-on.vm-density-compact { --vm-row-h: 30px; }
-#browser.vm-on.vm-density-comfortable { --vm-row-h: 38px; }
+#browser.vm-on.vm-density-compact { --vm-row-h: 30px; --vm-fav-h: 36px; --vm-fav-ico: 20px; --vm-fav-gap: 6px; }
+#browser.vm-on.vm-density-comfortable { --vm-row-h: 38px; --vm-fav-h: 50px; --vm-fav-ico: 26px; --vm-fav-gap: 10px; }
 #browser.vm-on.vm-corners-sharp { --vm-r-1: 3px; --vm-r-2: 4px; --vm-r-3: 6px; --vm-r-4: 7px; --vm-r-5: 9px; }
 #browser.vm-on.vm-corners-round { --vm-r-1: 8px; --vm-r-2: 11px; --vm-r-3: 17px; --vm-r-4: 20px; --vm-r-5: 25px; }
