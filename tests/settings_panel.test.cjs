@@ -41,7 +41,7 @@ function load({ version } = {}) {
 }
 
 test('the version link points to the release notes of that version', () => {
-  assert.deepEqual(load().panel.versionLink('0.1.36'), {
+  assert.deepEqual(JSON.parse(JSON.stringify(load().panel.versionLink('0.1.36'))), {
     label: 'Vivarc 0.1.36',
     url: 'https://github.com/KASOGIT/vivarc/releases/tag/v0.1.36',
   });
@@ -70,7 +70,7 @@ test('the open panel shows the version before the saved note, and a click opens 
   assert.equal(note.textContent, 'Saved for this profile.');
   assert.ok(nodes.indexOf(link) < nodes.indexOf(note), 'the version comes before the note');
   link.click();
-  assert.deepEqual(created, [{ url: 'https://github.com/KASOGIT/vivarc/releases/tag/v0.1.36' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ url: 'https://github.com/KASOGIT/vivarc/releases/tag/v0.1.36' }]);
 });
 
 test('the open panel shows no version element when the version is unknown', () => {
