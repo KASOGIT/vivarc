@@ -1190,7 +1190,7 @@
     // A previous active row that is gone (closed, collapsing) is not a slide origin: the indicator follows the new row at once.
     const from = lastActiveTop === null ? null : { id: lastActiveTop, topLevel: tabNodes.has(`t${lastActiveTop}`) };
     const to = activeTop === null ? null : { id: activeTop, topLevel: true };
-    if (window.__vm.keyed.slides(from, to, [], reset)) startSliding();
+    if (window.__vm.keyed.slides(from, to, reset)) startSliding();
     else if (reset) stopSliding();
     lastActiveTop = activeTop;
     settle();

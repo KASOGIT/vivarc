@@ -64,9 +64,9 @@
   };
 
   // Whether the active-row highlight slides from `prev` to `next` ({id, topLevel} or null): between two different
-  // top-level tabs, not from a closed one, and not after a reset (first render or space switch).
-  const slides = (prev, next, closed, reset) => !reset && !!prev && !!next && prev.topLevel && next.topLevel
-    && prev.id !== next.id && !closed.includes(prev.id);
+  // top-level tabs, and not after a reset (first render or space switch).
+  const slides = (prev, next, reset) => !reset && !!prev && !!next && prev.topLevel && next.topLevel
+    && prev.id !== next.id;
 
   // A stack that was folded and holds the active tab unfolds with a transition, except on a reset.
   const autoOpens = (wasCollapsed, reset) => !!wasCollapsed && !reset;
