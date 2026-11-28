@@ -1,24 +1,24 @@
 # Changelog
 
-## Unreleased
-- **A folded stack unfolds smoothly** when one of its tabs becomes active, the same way it does when you click it.
-- **The active tab's highlight slides** to the tab you switch to in the open tabs list.
-- **A closed tab folds away**: its row shrinks and fades while the tabs below slide up, instead of vanishing.
-- **Open tabs stay put when the sidebar updates**: a title or page change redraws only that tab's row, so the tab you hover keeps its close button instead of blinking.
-- **Spaces can follow your system's light or dark mode**: pick Auto in the theme pop-up and the space colour flips with it.
-- **Twelve new space colours**, picked in OKLCH so each row matches in brightness: six soft tones and six deep ones.
-- **Tab buttons fade in** on hover instead of popping in, and the title no longer jumps.
-- **The space colour cross-fades** when you switch between themed spaces. Custom gradients switch at once.
-- **Pick your own gradient** for each space: in the theme pop-up, switch Gradient to Custom and drag the extra colours on the pad.
-- **Density, corners and motion** in Settings, Appearance: tighter or roomier rows and favourites, sharper or rounder corners, and full, reduced or no motion. Your system's Reduce Motion still applies.
-- **The guide page matches Vivarc's look**: neutral surfaces, the same corners and motion, a soft accent glow, light and dark.
-- **The command bar marks what you typed** in each result's title, in bold with an accent underline.
-- **The command bar shows its keys** in a footer (Enter for the picked row's action, arrows, Esc), and an empty bar says what you can search.
-- **Each space's colour now drives the accent and a soft gradient.** Selected tabs, focus rings, switches and drop markers take an accent derived from the space theme, and the sidebar blends the colour into a gradient. Turn the gradient off with **Space gradient** in Vivarc Settings. Near-gray themes keep Vivaldi's accent.
-- **Keyboard focus shows an accent ring** on Vivarc's buttons, switches, sliders and pickers, selected text uses the accent colour, and the Vivarc Settings list gets a thin scrollbar. Fix: the settings switches no longer show a dark notch when on.
-- **Menus, the command bar, the theme editor and Vivarc Settings ease in** when they open, with a light spring, instead of appearing at once. Reduce Motion keeps a short fade.
-- **Menus and pop-ups fade out** when they close instead of vanishing.
-- **Reduce Motion applies to all of Vivarc**, not only with Liquid glass on: with the macOS or Windows setting on, nothing slides, scales or bounces (tiles, space chips, the copied toast, folders, the settings switch) and fades stay short. Corner radii and animation timings now follow one scale, so a few corners and durations shift slightly.
+## 0.1.36 - 2026-11-28
+- **A folded stack unfolds smoothly** when one of its tabs becomes active, the same way it does when you click it (#214).
+- **The active tab's highlight slides** to the tab you switch to in the open tabs list (#213).
+- **A closed tab folds away**: its row shrinks and fades while the tabs below slide up, instead of vanishing (#212).
+- **Open tabs stay put when the sidebar updates**: a title or page change redraws only that tab's row, so the tab you hover keeps its close button instead of blinking (#210, #211, #215, #216).
+- **Spaces can follow your system's light or dark mode**: pick Auto in the theme pop-up and the space colour flips with it (#209).
+- **Twelve new space colours**, picked in OKLCH so each row matches in brightness: six soft tones and six deep ones (#208).
+- **Tab buttons fade in** on hover instead of popping in, and the title no longer jumps (#207).
+- **The space colour cross-fades** when you switch between themed spaces. Custom gradients switch at once (#206).
+- **Pick your own gradient** for each space: in the theme pop-up, switch Gradient to Custom and drag the extra colours on the pad (#205).
+- **Density, corners and motion** in Settings, Appearance: tighter or roomier rows and favourites, sharper or rounder corners, and full, reduced or no motion. Your system's Reduce Motion still applies (#204, #217).
+- **The guide page matches Vivarc's look**: neutral surfaces, the same corners and motion, a soft accent glow, light and dark (#202).
+- **The command bar marks what you typed** in each result's title, in bold with an accent underline (#200).
+- **The command bar shows its keys** in a footer (Enter for the picked row's action, arrows, Esc), and an empty bar says what you can search (#201).
+- **Each space's colour now drives the accent and a soft gradient.** Selected tabs, focus rings, switches and drop markers take an accent derived from the space theme, and the sidebar blends the colour into a gradient. Turn the gradient off with **Space gradient** in Vivarc Settings. Near-gray themes keep Vivaldi's accent (#199).
+- **Keyboard focus shows an accent ring** on Vivarc's buttons, switches, sliders and pickers, selected text uses the accent colour, and the Vivarc Settings list gets a thin scrollbar. Fix: the settings switches no longer show a dark notch when on (#198).
+- **Menus, the command bar, the theme editor and Vivarc Settings ease in** when they open, with a light spring, instead of appearing at once. Reduce Motion keeps a short fade (#197).
+- **Menus and pop-ups fade out** when they close instead of vanishing (#203).
+- **Reduce Motion applies to all of Vivarc**, not only with Liquid glass on: with the macOS or Windows setting on, nothing slides, scales or bounces (tiles, space chips, the copied toast, folders, the settings switch) and fades stay short. Corner radii and animation timings now follow one scale, so a few corners and durations shift slightly (#196).
 
 ## 0.1.35 - 2026-11-27
 - **Tab completes in the command bar**, like Arc: it accepts the address completed inline, or fills in the row picked with the arrow keys (a suggestion's text, a tab's, bookmark's or history entry's address), and Enter then runs that row. Search shortcuts (`yt` then Tab) keep working, also when an address is completed inline (#192).
