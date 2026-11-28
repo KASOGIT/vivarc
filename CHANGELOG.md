@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Release notes open after an update**: the first time Vivaldi starts after a Vivarc update, what changed opens in a new tab. Switch it off with **Show release notes after an update** in Vivarc Settings.
+- **The Settings panel shows the Vivarc version**: click it to open its release notes.
 
 ## 0.1.36 - 2026-11-28
 - **A folded stack unfolds smoothly** when one of its tabs becomes active, the same way it does when you click it (#214).
