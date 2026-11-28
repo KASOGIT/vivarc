@@ -115,9 +115,9 @@ class TabSig(unittest.TestCase):
         self.assertEqual(tab_sig({"index": 9}), base)
         self.assertEqual(tab_sig({"windowId": 2}), base)
 
-    def test_an_unset_active_or_discarded_is_the_same_as_false(self):
+    def test_an_unset_active_discarded_or_audible_is_the_same_as_false(self):
         base = tab_sig()
-        for field in ("active", "discarded"):
+        for field in ("active", "discarded", "audible"):
             with self.subTest(field=field):
                 tab = {k: v for k, v in BASE_TAB.items() if k != field}
                 self.assertEqual(run_js("09-keyed.js", "window.__vm.keyed.tabSig(tab, extras)", tab=tab, extras=BASE_EXTRAS), base)
@@ -162,8 +162,8 @@ class ExitOf(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the keyed planner's JavaScript")
 class Slides(unittest.TestCase):
-    def slides(self, prev, next, closed=(), reset=False):
-        return run_js("09-keyed.js", "window.__vm.keyed.slides(prev, next, closed, reset)", prev=prev, next=next, closed=list(closed), reset=reset)
+    def slides(self, prev, next, reset=False):
+        return run_js("09-keyed.js", "window.__vm.keyed.slides(prev, next, reset)", prev=prev, next=next, reset=reset)
 
     def test_the_highlight_slides_between_two_top_level_tabs(self):
         self.assertIs(self.slides({"id": 1, "topLevel": True}, {"id": 2, "topLevel": True}), True)
@@ -173,15 +173,12 @@ class Slides(unittest.TestCase):
         self.assertIs(self.slides(None, {"id": 2, "topLevel": True}), False)
         self.assertIs(self.slides({"id": 1, "topLevel": True}, None), False)
 
-    def test_it_does_not_slide_from_or_to_a_tab_that_is_not_top_level(self):
+    def test_it_does_not_slide_when_the_previous_row_was_closed_or_either_row_is_not_top_level(self):
         self.assertIs(self.slides({"id": 1, "topLevel": False}, {"id": 2, "topLevel": True}), False)
         self.assertIs(self.slides({"id": 1, "topLevel": True}, {"id": 2, "topLevel": False}), False)
 
-    def test_it_does_not_slide_from_a_tab_that_was_closed(self):
-        self.assertIs(self.slides({"id": 1, "topLevel": True}, {"id": 2, "topLevel": True}, closed=[1]), False)
-
     def test_it_does_not_slide_on_a_reset(self):
-        self.assertIs(self.slides({"id": 1, "topLevel": True}, {"id": 2, "topLevel": True}, reset=True), False)
+        self.assertIs(self.slides({"id": 1, "topLevel": True}, {"id": 2, "topLevel": True}, True), False)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the keyed planner's JavaScript")
