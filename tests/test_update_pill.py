@@ -61,5 +61,39 @@ class PillState(unittest.TestCase):
         self.assertTrue(self.state(newer, dismissed="v0.1.26")["show"])
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class ReleaseNotesUrl(unittest.TestCase):
+    TAG = "https://github.com/KASOGIT/vivarc/releases/tag/"
+
+    def url(self, current, last_seen, existing):
+        return js("update.releaseNotesUrl(current, lastSeen, existing)", current=current, lastSeen=last_seen, existing=existing)
+
+    def test_an_update_opens_the_notes_of_the_new_version(self):
+        self.assertEqual(self.url("0.1.37", "0.1.36", True), self.TAG + "v0.1.37")
+
+    def test_a_stored_last_seen_version_alone_means_it_is_an_update(self):
+        self.assertEqual(self.url("0.1.37", "0.1.36", False), self.TAG + "v0.1.37")
+
+    def test_versions_compare_numerically(self):
+        self.assertEqual(self.url("0.1.10", "0.1.9", True), self.TAG + "v0.1.10")
+
+    def test_the_same_version_opens_nothing(self):
+        self.assertIsNone(self.url("0.1.37", "0.1.37", True))
+
+    def test_a_downgrade_opens_nothing(self):
+        self.assertIsNone(self.url("0.1.36", "0.1.37", True))
+
+    def test_an_existing_profile_with_no_last_seen_version_opens_the_notes(self):
+        self.assertEqual(js("update.releaseNotesUrl('0.1.37', undefined, true)"), self.TAG + "v0.1.37")
+
+    def test_a_fresh_install_opens_nothing(self):
+        self.assertIsNone(js("update.releaseNotesUrl('0.1.37', undefined, false)"))
+
+    def test_an_unknown_current_version_opens_nothing(self):
+        for current in (None, "", "dev", "1.x"):
+            self.assertIsNone(self.url(current, "0.1.36", True), repr(current))
+        self.assertIsNone(js("update.releaseNotesUrl(undefined, '0.1.36', true)"))
+
+
 if __name__ == "__main__":
     unittest.main()
