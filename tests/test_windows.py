@@ -283,6 +283,33 @@ class SilentReapply(WinCase):
         self.assertEqual(len(asked), 1)
 
 
+class ReleaseNotice(WinCase):
+    """The background task tells about a new Vivarc release. It must reach the user on Windows too: the sidebar's
+    own update button only exists in builds that already have the update check."""
+
+    def setUp(self):
+        super().setUp()
+        self.app = os.path.join(self.tmp, "Application")
+        res = self.version(self.app, "8.4.0.1")
+        with open(os.path.join(res, "window.html"), "w", encoding="utf8") as f:
+            f.write(vivarc.inject_window_html("<html><body>\n</body></html>\n"))
+        open(os.path.join(res, "vivarc.js"), "w").close()
+        p = mock.patch.object(vivarc, "HOME_DIR", os.path.join(self.tmp, "home"))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_a_new_release_shows_a_windows_notice_once(self):
+        newer = "v" + ".".join(str(int(n) + (1 if k == 2 else 0)) for k, n in enumerate(vivarc.VERSION.split(".")))
+        with mock.patch.object(vivarc, "latest_release_tag", return_value=newer), \
+                mock.patch.object(vivarc, "message_box", return_value=1) as box:
+            vivarc.cmd_remind(mock.Mock(app=self.app, data_dir="/data"))
+            vivarc.cmd_remind(mock.Mock(app=self.app, data_dir="/data"))
+        self.assertEqual(box.call_count, 1)
+        message, flags = box.call_args.args[:2]
+        self.assertIn(newer.lstrip("v"), message)
+        self.assertEqual(flags & vivarc.MB_YESNO, 0)  # a notice, not a question
+
+
 class Preflight(WinCase):
     def test_a_writable_vivaldi_folder_needs_nothing(self):
         vivarc.preflight(self.tmp, ask=lambda p: self.fail("asked"), open_settings=lambda: self.fail("opened"))
