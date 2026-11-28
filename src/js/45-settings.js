@@ -105,6 +105,8 @@
     (document.querySelector("#browser") || document.body).append(overlay);
   };
 
+  window.__vm.settingsPanel = { versionLink: () => undefined };
+
   window.__vm.onShortcut((key) => { if (key === "esc") close(); });
   window.addEventListener("vm-open-settings", open);
 })();
