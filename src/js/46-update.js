@@ -66,8 +66,12 @@
       if (url && wanted) {
         const [activeTab] = await chrome.tabs.query({ active: true, windowId: win.id });
         const created = await chrome.tabs.create({ url, active: true, windowId: win.id });
-        const data = window.__vm.workspaces?.stamp(created, window.__vm.workspaces.of(activeTab), win.id);
-        if (data) await chrome.tabs.update(created.id, { vivExtData: data });
+        await store.set("seenVersion", config.version);
+        try {
+          const data = window.__vm.workspaces?.stamp(created, window.__vm.workspaces.of(activeTab), win.id);
+          if (data) await chrome.tabs.update(created.id, { vivExtData: data });
+        } catch (e) { console.warn("[vivarc] release notes:", e); }
+        return;
       }
       await store.set("seenVersion", config.version);
     };
