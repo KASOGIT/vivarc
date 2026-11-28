@@ -1,8 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Fix: on Windows, the background task now shows a notice when a new Vivarc release is out. It recorded the release as announced but showed nothing, so a PC whose Vivarc was too old to have the sidebar's update button never heard about it.
+- Fix: **Update Vivarc** run from a git checkout on a PC without git (common on Windows) downloads the latest release instead of re-applying the same code every time, which kept that PC on its old version.
 - **Release notes open after an update**: the first time Vivaldi starts after a Vivarc update, what changed opens in a new tab. Switch it off with **Show release notes after an update** in Vivarc Settings.
 - **The Settings panel shows the Vivarc version**: click it to open its release notes.
+- **Update Vivarc works from the sidebar on Windows**: the button used to open a blank tab in the background and nothing happened. It now opens in front, where Vivaldi asks to open Update Vivarc, and the blank tab closes once you switch to another tab.
 
 ## 0.1.36 - 2026-11-28
 - **A folded stack unfolds smoothly** when one of its tabs becomes active, the same way it does when you click it (#214).

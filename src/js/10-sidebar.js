@@ -993,11 +993,23 @@
     mac: "python3 ~/.vivarc/app/vivarc.py update",
     win: "irm https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.ps1 | iex",
   };
+  // On Windows the link opens in a tab in front so Vivaldi's "Open Update Vivarc?" question shows. That tab stays
+  // blank after the answer, so it is closed as soon as another tab of its window is picked.
+  const openUpdate = async () => {
+    const tab = await chrome.tabs.create(window.__vm.update.updateTab(window.__vm.platform));
+    if (!tab.active) return;
+    const leave = ({ tabId, windowId }) => {
+      if (windowId !== tab.windowId || tabId === tab.id) return;
+      chrome.tabs.onActivated.removeListener(leave);
+      chrome.tabs.remove(tab.id).catch(() => {});
+    };
+    chrome.tabs.onActivated.addListener(leave);
+  };
   const updatePill = () => {
     const note = window.__vm.update?.state?.();
     if (!note?.show) return null;
     const pill = el("div", "vm-update", "Update Vivarc");
-    pill.addEventListener("click", () => chrome.tabs.create({ url: "vivarc://update", active: false }));
+    pill.addEventListener("click", openUpdate);
     pill.addEventListener("contextmenu", (event) => showMenu(event, [
       ["Copy Update Command", () => {
         copy(UPDATE_COMMANDS[window.__vm.platform] || UPDATE_COMMANDS.mac);

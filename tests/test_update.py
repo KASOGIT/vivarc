@@ -177,6 +177,8 @@ class Update(unittest.TestCase):
 
         def fake_git(cmd, **kwargs):
             calls["git"].append(cmd)
+            if git_ok == "missing":
+                raise FileNotFoundError(2, "No such file or directory", "git")
             return mock.Mock(returncode=0 if git_ok else 1, stdout="", stderr="not a fast-forward")
 
         with mock.patch.object(vivarc, "HERE", here), \
@@ -260,6 +262,26 @@ class Update(unittest.TestCase):
         self.assertEqual(calls["execve"], [])
         self.assertEqual(calls["install"], [self.args])
         self.assertIn("git pull", out)
+
+    def test_a_git_checkout_without_git_installed_updates_from_the_latest_release(self):
+        # Common on Windows: the checkout came from a GUI client and git is not on PATH. Re-applying the same code
+        # would leave the user on that version forever.
+        checkout = os.path.join(self.tmp, "checkout")
+        os.makedirs(os.path.join(checkout, ".git"))
+        calls, out = self.run_update(checkout, "v9.0.0", git_ok="missing")
+        self.assertEqual(calls["install"], [])
+        (program, argv, env), = calls["execve"]
+        self.assertEqual(program, "powershell" if WIN else "/bin/bash")
+        self.assertIn(os.path.join(checkout, "install.ps1" if WIN else "install.sh"), argv)
+        self.assertIn("9.0.0", out)
+
+    def test_a_git_checkout_without_git_that_is_up_to_date_reapplies_in_place(self):
+        checkout = os.path.join(self.tmp, "checkout")
+        os.makedirs(os.path.join(checkout, ".git"))
+        calls, out = self.run_update(checkout, "v" + vivarc.VERSION, git_ok="missing")
+        self.assertEqual(calls["execve"], [])
+        self.assertEqual(calls["install"], [self.args])
+        self.assertIn("up to date", out.lower())
 
 
 if __name__ == "__main__":
