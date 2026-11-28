@@ -785,8 +785,11 @@ def prompt_update(message):
 
 
 def notify_quiet(message):
-    if not IS_WIN:
-        subprocess.run(["osascript", "-e", f'display notification "{message}" with title "Vivarc"'], capture_output=True)
+    if IS_WIN:
+        # No notification centre call in the standard library: a plain notice that closes itself after a while.
+        message_box(message, MB_OK | MB_ICONINFORMATION)
+        return
+    subprocess.run(["osascript", "-e", f'display notification "{message}" with title "Vivarc"'], capture_output=True)
 
 
 def notify(message):
@@ -962,11 +965,15 @@ def cmd_update(args):
         if vivaldi_running():
             die(f"Vivaldi did not close. Quit it yourself ({QUIT_KEYS}), then run this again. Nothing was changed.")
     extra = ["--no-peek"] if args.no_peek else []
+    pulled = None
     if os.path.isdir(os.path.join(HERE, ".git")):
         try:
             pulled = subprocess.run(["git", "-C", HERE, "pull", "--ff-only"], capture_output=True, text=True)
-        except FileNotFoundError:  # no git on PATH (common on Windows)
-            pulled = subprocess.CompletedProcess([], 1, "", "git is not installed")
+        except FileNotFoundError:
+            # No git on PATH (common on Windows, where the checkout may come from a GUI client): re-applying this
+            # code would keep the user on it forever, so update from the latest release like a normal install.
+            say("git is not installed, so this copy cannot pull: updating from the latest release instead.")
+    if pulled is not None:
         if pulled.returncode == 0:
             argv = [sys.executable, os.path.join(HERE, "vivarc.py"), "--app", args.app, "--data-dir", args.data_dir, "install", *extra]
             run_instead(sys.executable, argv, os.environ)

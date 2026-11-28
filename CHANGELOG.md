@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Fix: on Windows, the background task now shows a notice when a new Vivarc release is out. It recorded the release as announced but showed nothing, so a PC whose Vivarc was too old to have the sidebar's update button never heard about it.
+- Fix: **Update Vivarc** run from a git checkout on a PC without git (common on Windows) downloads the latest release instead of re-applying the same code every time, which kept that PC on its old version.
+
 ## 0.1.35 - 2026-11-27
 - **Tab completes in the command bar**, like Arc: it accepts the address completed inline, or fills in the row picked with the arrow keys (a suggestion's text, a tab's, bookmark's or history entry's address), and Enter then runs that row. Search shortcuts (`yt` then Tab) keep working, also when an address is completed inline (#192).
 - Fix: **Import from Arc** puts each space's pinned tabs and folders in **Pinned** again. They landed in **Unpinned (today)**, and that day's tabs in **Pinned**, because the importer assumed Arc lists the pinned container first, and it can list the unpinned one first; it now reads Arc's own pinned and unpinned markers. Thanks @Deimokle (#182).
