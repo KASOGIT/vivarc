@@ -26,7 +26,7 @@ function locks() {
   };
 }
 
-async function openWindow({ store, lock, win = { id: 1, type: 'normal', focused: true }, activeTab = { id: 5, vivExtData: '{}' }, ready = true, createFails = false }) {
+async function openWindow({ store, lock, win = { id: 1, type: 'normal', focused: true }, activeTab = { id: 5, vivExtData: '{}' }, ready = true, createFails = false, updateFails = false, noActiveTab = false }) {
   const calls = { create: [], update: [] };
   const browser = { classList: { toggle() { return false; } }, style: { setProperty() {} } };
   const context = vm.createContext({
@@ -43,13 +43,13 @@ async function openWindow({ store, lock, win = { id: 1, type: 'normal', focused:
     chrome: {
       windows: { getCurrent: async () => ({ ...win }) },
       tabs: {
-        query: async () => [{ ...activeTab, active: true, windowId: win.id }],
+        query: async () => noActiveTab ? [] : [{ ...activeTab, active: true, windowId: win.id }],
         create: async opts => {
           calls.create.push({ ...opts });
           if (createFails) throw new Error('cannot create tab');
           return { id: 99, windowId: opts.windowId, vivExtData: '{}' };
         },
-        update: async (id, opts) => { calls.update.push({ id, ...opts }); },
+        update: async (id, opts) => { calls.update.push({ id, ...opts }); if (updateFails) throw new Error('cannot update tab'); },
       },
     },
     window: { __vm: { store, config: { version: '0.1.37' }, ready: Promise.resolve(ready), onMark() {} }, dispatchEvent() {} },
@@ -169,3 +169,19 @@ test('Vivarc not ready: no notes, version stays unseen', async () => {
   assert.equal(calls.create.length, 0);
   assert.equal(seen(store), '0.1.36');
 });
+
+for (const [name, extra] of [
+  ['stamping the notes tab fails', { updateFails: true, activeTab: { id: 5, vivExtData: '{"workspaceId": 7}' } }],
+  ['no active tab to read the space from', { noActiveTab: true }],
+]) {
+  test(`${name} after the tab opened: two windows still open the notes once and the version is seen`, async () => {
+    const store = profile({ seenVersion: '0.1.36' });
+    const lock = locks();
+    const [first, second] = await Promise.all([
+      openWindow({ store, lock, win: { id: 1, type: 'normal', focused: true }, ...extra }),
+      openWindow({ store, lock, win: { id: 2, type: 'normal', focused: true }, ...extra }),
+    ]);
+    assert.equal(first.create.length + second.create.length, 1);
+    assert.equal(seen(store), '0.1.37');
+  });
+}
