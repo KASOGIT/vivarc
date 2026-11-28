@@ -105,7 +105,7 @@
     const link = versionLink(window.__vm.config.version);
     if (link) {
       const version = el("button", "vm-set-version", link.label);
-      version.addEventListener("click", () => chrome.tabs.create({ url: link.url }));
+      version.addEventListener("click", () => { close(); chrome.tabs.create({ url: link.url }); });
       foot.append(version);
     }
     foot.append(el("div", "vm-set-note", "Saved for this profile."), reset);
