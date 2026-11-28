@@ -45,6 +45,8 @@
       default: true, fromConfig: (c) => (c.suggestions === undefined ? undefined : c.suggestions !== "off" && c.suggestions !== false) },
     { key: "updateCheck", section: "General", label: "Check for updates", hint: "Ask GitHub now and then for a new Vivarc release. Off, nothing is requested.",
       default: true },
+    { key: "releaseNotes", section: "General", label: "Show release notes after an update", hint: "Opens what changed in a new tab the first time Vivaldi starts after a Vivarc update.",
+      default: true },
   ];
 
   const resolve = (schema, config, saved) => Object.fromEntries(schema.map((s) => {

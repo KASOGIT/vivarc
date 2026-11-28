@@ -18,12 +18,19 @@
   const pillState = (release, current, dismissedTag) =>
     release && isNewer(release.tag, current) && release.tag !== dismissedTag ? { show: true, tag: release.tag, url: release.url } : { show: false };
 
-  const releaseNotesUrl = () => undefined;
+  const releaseNotesUrl = (current, lastSeen, existingProfile) => {
+    if (!parse(String(current ?? ""))) return null;
+    const update = lastSeen ? isNewer(current, lastSeen) : Boolean(existingProfile);
+    return update ? `https://github.com/KASOGIT/vivarc/releases/tag/v${current}` : null;
+  };
   const api = { isNewer, shouldCheck, pillState, releaseNotesUrl };
   window.__vm.update = api;
   if (!window.__vm.store) return;
 
   const { store, config, settings } = window.__vm;
+  // Both reads start now: 05-bootstrap writes "bootstrap" once it has set up a fresh profile, and that must not look like an existing one.
+  const seenRead = store.get("seenVersion", null);
+  const bootstrapRead = store.get("bootstrap", 0);
   const channel = new BroadcastChannel("vivarc-update");
   let cache = {};
 
@@ -42,6 +49,20 @@
     ? pillState(cache.tag && { tag: cache.tag, url: cache.url }, config.version, cache.dismissedTag)
     : { show: false });
   api.dismiss = () => { if (cache.tag) save({ ...cache, dismissedTag: cache.tag }); };
+
+  const openReleaseNotes = async () => {
+    const seen = await store.get("seenVersion", null);
+    if (seen === config.version) return;
+    const url = releaseNotesUrl(config.version, seen ?? (await seenRead), Boolean(await bootstrapRead));
+    await store.set("seenVersion", config.version);
+    const wanted = settings.resolve(settings.SCHEMA, config, await store.get("settings", {})).releaseNotes;
+    if (url && wanted) await chrome.tabs.create({ url, active: true });
+  };
+  if (config.version) {
+    const run = () => openReleaseNotes().catch((e) => console.warn("[vivarc] release notes:", e));
+    if (navigator.locks) navigator.locks.request("vivarc-release-notes", run);
+    else run();
+  }
 
   channel.onmessage = (e) => { cache = e.data || {}; changed(); };
   settings.onChange(() => { changed(); check(); });

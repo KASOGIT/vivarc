@@ -16,7 +16,7 @@ def resolve(config=None, saved=None):
 class Resolve(unittest.TestCase):
     def test_without_anything_saved_the_defaults_apply(self):
         self.assertEqual(resolve(), {"glass": False, "glassOpacity": 55, "spaceGradient": True, "density": "default", "corners": "default", "motion": "full", "urlBar": False, "commandBarAddress": False, "spaceBar": True, "compactBottomBar": True, "searchSuggestions": True,
-                                    "archive": False, "archiveHours": 12, "updateCheck": True,
+                                    "archive": False, "archiveHours": 12, "updateCheck": True, "releaseNotes": True,
                                     "peek": True, "peekPinned": True, "peekShortcut": "alt", "peekDim": True})
 
     def test_the_install_config_sets_the_starting_point(self):
@@ -282,6 +282,7 @@ class Hints(unittest.TestCase):
         "peekDim": None,
         "searchSuggestions": "From your default search engine, in the command bar.",
         "updateCheck": "Ask GitHub now and then for a new Vivarc release. Off, nothing is requested.",
+        "releaseNotes": "Opens what changed in a new tab the first time Vivaldi starts after a Vivarc update.",
     }
     BY_PLATFORM = {
         "commandBarAddress": {
