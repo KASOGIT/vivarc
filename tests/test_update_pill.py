@@ -95,5 +95,20 @@ class ReleaseNotesUrl(unittest.TestCase):
         self.assertIsNone(js("update.releaseNotesUrl(undefined, '0.1.36', true)"))
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class UpdateLink(unittest.TestCase):
+    """The pill opens vivarc://update in a tab. On Windows Vivaldi asks before handing the link to Update Vivarc,
+    and shows that question only in the tab in front: a background tab just stays blank and nothing runs."""
+
+    def tab(self, platform):
+        return js("update.updateTab(platform)", platform=platform)
+
+    def test_windows_opens_the_link_in_front_so_vivaldis_question_shows(self):
+        self.assertEqual(self.tab("win"), {"url": "vivarc://update", "active": True})
+
+    def test_macos_keeps_the_page_in_front(self):
+        self.assertEqual(self.tab("mac"), {"url": "vivarc://update", "active": False})
+
+
 if __name__ == "__main__":
     unittest.main()
