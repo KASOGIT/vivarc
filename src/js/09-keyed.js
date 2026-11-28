@@ -49,5 +49,5 @@
     return ops;
   };
 
-  window.__vm.keyed = { plan };
+  window.__vm.keyed = { plan, tabSig: () => "", stackSig: () => "", exitOf: () => "remove", slides: () => false, autoOpens: () => false };
 })();
