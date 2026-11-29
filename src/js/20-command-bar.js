@@ -199,6 +199,7 @@
       const url = window.__vm.config.startUrl;
       if (url) openPage(url);
     } },
+    { label: "Vivarc on Reddit", words: "reddit community subreddit forum", run: () => openPage(window.__vm.communityUrl) },
     { label: "Collapse All Folders", words: "close fold folders pinned sidebar", run: () => {
       window.dispatchEvent(new CustomEvent("vm-folders", { detail: "collapse" }));
       toast("Collapsed all folders");

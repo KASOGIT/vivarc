@@ -1502,6 +1502,7 @@
         ["Edit Theme…", () => window.dispatchEvent(new CustomEvent("vm-open-theme"))],
         ["Vivarc Settings…", () => window.dispatchEvent(new CustomEvent("vm-open-settings"))],
         ...(cfg.startUrl ? [["Vivarc Guide", () => chrome.tabs.create({ url: cfg.startUrl })]] : []),
+        ["Vivarc on Reddit", () => chrome.tabs.create({ url: window.__vm.communityUrl })],
         ["New Tab", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar"))],
         ["Reopen Closed Tab", () => chrome.sessions.restore()],
       ]));
