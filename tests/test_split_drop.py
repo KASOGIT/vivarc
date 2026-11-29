@@ -64,6 +64,23 @@ class SplitDropPlan(unittest.TestCase):
         self.assertEqual(plan(a, d, "left", [a, d, peer]),
                          {2: tiling("n", "column", 0), 1: tiling("n", "column", 1), 3: tiling("n", "column", 2)})
 
+    def test_a_stale_one_tab_group_on_the_active_tab_is_not_a_split(self):
+        a, d = tab(1, "g", "column", 0), tab(2)
+        tabs = [a, d, tab(9)]
+        self.assertEqual(plan(a, d, "left", tabs),
+                         {2: tiling("n", "row", 0), 1: tiling("n", "row", 1)})
+        self.assertEqual(plan(a, d, "right", tabs),
+                         {1: tiling("n", "row", 0), 2: tiling("n", "row", 1)})
+        self.assertEqual(written(a, d, "left", tabs), [1, 2])
+        self.assertEqual(written(a, d, "right", tabs), [1, 2])
+
+    def test_a_stale_one_tab_group_on_the_dragged_tab_is_not_a_split(self):
+        a, d = tab(1), tab(2, "h", "column", 0)
+        tabs = [a, d, tab(9)]
+        self.assertEqual(plan(a, d, "right", tabs),
+                         {1: tiling("n", "row", 0), 2: tiling("n", "row", 1)})
+        self.assertEqual(written(a, d, "right", tabs), [1, 2])
+
     def test_full_group_refuses_a_fifth_tab(self):
         group = [tab(1, "g", index=0), tab(3, "g", index=1), tab(4, "g", index=2), tab(5, "g", index=3)]
         d = tab(2)
