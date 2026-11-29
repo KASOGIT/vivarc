@@ -118,7 +118,6 @@
     display: flex; align-items: center; gap: 10px;
     padding: 9px 10px; border-radius: 10px;
     color: var(--muted); text-decoration: none; font-size: 0.92rem; font-weight: 500;
-    transition: background 180ms var(--ease), color 180ms var(--ease);
   }
   .rail a svg { width: 18px; height: 18px; flex: none; }
   .rail a:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -183,7 +182,6 @@
     background: var(--card);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     box-shadow: var(--hl);
-    transition: transform 200ms var(--ease), border-color 200ms var(--ease), box-shadow 200ms var(--ease);
   }
   .card:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); }
   .card p { margin: 0; color: var(--muted); font-size: 0.95rem; text-wrap: pretty; }
@@ -240,7 +238,6 @@
   .caret { display: inline-block; width: 2px; height: 1.15em; margin-left: 1px; vertical-align: text-bottom; background: var(--accent); }
   .tabhint { display: none; flex: none; align-items: center; gap: 8px; color: var(--muted); font: 600 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
   .tabhint.on { display: inline-flex; }
-  .tabhint kbd { transition: transform 120ms ease, background 120ms ease; }
   .tabhint kbd.press { transform: translateY(2px); background: color-mix(in oklab, var(--accent) 35%, transparent); }
   .results { list-style: none; margin: 0; padding: 6px; border-top: 1px solid var(--line); min-height: 148px; }
   .results li {
@@ -258,7 +255,6 @@
     font: 600 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent);
     border: 1px solid var(--line); border-radius: var(--r-full); padding: 7px 14px; cursor: pointer;
-    transition: border-color 180ms var(--ease), transform 180ms var(--ease);
   }
   .btn:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); transform: translateY(-1px); }
 
@@ -270,7 +266,6 @@
     width: 30px; height: 30px; padding: 0; border-radius: 50%; cursor: pointer;
     background: var(--d); border: 2px solid var(--bg);
     box-shadow: 0 0 0 1px var(--line);
-    transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
   }
   @media (prefers-color-scheme: light) { .sw { background: var(--l); } }
   .sw:hover { transform: scale(1.1); }
@@ -284,7 +279,6 @@
   th { text-align: left; padding: 12px 20px; font: 600 0.7rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
   td { padding: 13px 20px; border-top: 1px solid var(--line); font-size: 0.95rem; vertical-align: middle; }
   tbody tr:first-child td { border-top: 0; }
-  tbody tr { transition: background 160ms ease; }
   tbody tr:hover { background: color-mix(in oklab, var(--accent) 7%, transparent); }
   td:first-child { width: 1%; min-width: 190px; }
   td:last-child { color: var(--muted); text-wrap: pretty; }
@@ -298,7 +292,6 @@
     display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px 6px 8px;
     border: 1px solid var(--line); border-radius: var(--r-full);
     background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 0.9rem;
-    transition: border-color 180ms var(--ease), transform 180ms var(--ease);
   }
   .chip:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); transform: translateY(-1px); }
   .chip b { font: 700 0.76rem var(--mono); padding: 1px 7px; border-radius: var(--r-full); background: color-mix(in oklab, var(--accent) 20%, transparent); color: var(--ink); }
@@ -332,6 +325,13 @@
 
   /* Motion */
   @media (prefers-reduced-motion: no-preference) {
+    .rail a { transition: background 180ms var(--ease), color 180ms var(--ease); }
+    .card { transition: transform 200ms var(--ease), border-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+    .tabhint kbd { transition: transform 120ms ease, background 120ms ease; }
+    .btn { transition: border-color 180ms var(--ease), transform 180ms var(--ease); }
+    .sw { transition: transform 180ms var(--ease), box-shadow 180ms var(--ease); }
+    tbody tr { transition: background 160ms ease; }
+    .chip { transition: border-color 180ms var(--ease), transform 180ms var(--ease); }
     @keyframes fu { from { opacity: 0; transform: translateY(18px); } }
     @keyframes slide { from { opacity: 0; transform: translateX(-14px); } }
     @keyframes blink { 50% { opacity: 0; } }
@@ -410,22 +410,22 @@
             <span class="tabhint" id="tabhint"><span>Search</span><kbd id="tabkey">Tab</kbd></span>
           </div>
           <ul class="results" id="results">
-            <li class="on"><span class="ico"></span><span class="t">Vivarc Settings</span><span class="h">Action</span></li>
-            <li><span class="ico"></span><span class="t">Search the web for settings</span><span class="h">Web</span></li>
+            <li><span class="ico"></span><span class="t">Open Settings</span><span class="h">Run</span></li>
+            <li class="on"><span class="ico"></span><span class="t">Vivarc Settings</span><span class="h">Run</span></li>
           </ul>
         </div>
-        <div class="stage-foot replay"><button class="btn" type="button" id="replay">Replay</button></div>
+        <div class="stage-foot replay"><button class="btn" type="button" id="replay" aria-label="Replay the command bar animation">Replay</button></div>
       </div>
 
       <div class="tints fu" style="--n:4" role="group" aria-labelledby="tint-label">
         <span class="label" id="tint-label">Preview a theme</span>
         <div class="row">
           <button class="sw" type="button" data-tint="default" aria-pressed="true" aria-label="Default" data-name="Default" data-dark="Default" data-light="Default" style="--d:oklch(0.72 0.13 275);--l:oklch(0.56 0.13 275)"></button>
-          <button class="sw" type="button" data-tint="rose" aria-pressed="false" aria-label="Rose" data-dark="Rose" data-light="Ruby" style="--d:oklch(0.86 0.07 15);--l:oklch(0.56 0.13 15)"></button>
-          <button class="sw" type="button" data-tint="amber" aria-pressed="false" aria-label="Amber" data-dark="Amber" data-light="Ochre" style="--d:oklch(0.86 0.08 70);--l:oklch(0.56 0.12 65)"></button>
-          <button class="sw" type="button" data-tint="mint" aria-pressed="false" aria-label="Mint" data-dark="Mint" data-light="Forest" style="--d:oklch(0.86 0.08 150);--l:oklch(0.56 0.11 150)"></button>
-          <button class="sw" type="button" data-tint="sky" aria-pressed="false" aria-label="Sky" data-dark="Sky" data-light="Ocean" style="--d:oklch(0.86 0.07 235);--l:oklch(0.56 0.11 245)"></button>
-          <button class="sw" type="button" data-tint="lilac" aria-pressed="false" aria-label="Lilac" data-dark="Lilac" data-light="Violet" style="--d:oklch(0.86 0.07 305);--l:oklch(0.56 0.12 305)"></button>
+          <button class="sw" type="button" data-tint="rose" aria-pressed="false" aria-label="Rose (shown as Ruby in light mode)" data-dark="Rose" data-light="Ruby" style="--d:oklch(0.86 0.07 15);--l:oklch(0.56 0.13 15)"></button>
+          <button class="sw" type="button" data-tint="amber" aria-pressed="false" aria-label="Amber (shown as Ochre in light mode)" data-dark="Amber" data-light="Ochre" style="--d:oklch(0.86 0.08 70);--l:oklch(0.56 0.12 65)"></button>
+          <button class="sw" type="button" data-tint="mint" aria-pressed="false" aria-label="Mint (shown as Forest in light mode)" data-dark="Mint" data-light="Forest" style="--d:oklch(0.86 0.08 150);--l:oklch(0.56 0.11 150)"></button>
+          <button class="sw" type="button" data-tint="sky" aria-pressed="false" aria-label="Sky (shown as Ocean in light mode)" data-dark="Sky" data-light="Ocean" style="--d:oklch(0.86 0.07 235);--l:oklch(0.56 0.11 245)"></button>
+          <button class="sw" type="button" data-tint="lilac" aria-pressed="false" aria-label="Lilac (shown as Violet in light mode)" data-dark="Lilac" data-light="Violet" style="--d:oklch(0.86 0.07 305);--l:oklch(0.56 0.12 305)"></button>
         </div>
         <span id="tintName" aria-live="polite">Default</span>
       </div>
@@ -475,7 +475,7 @@
       <p class="intro">Press <kbd>⌘</kbd> <kbd>T</kbd> and start typing.</p>
       <div class="grid">
         <article class="card rv"><svg class="ic"><use href="#i-search"/></svg><h3>Jump to anything</h3><p>Type to find open tabs, bookmarks and history, or paste a URL. Anything else is a web search.</p></article>
-        <article class="card rv"><svg class="ic"><use href="#i-gear"/></svg><h3>Settings</h3><p>Switch Vivarc features on or off: type <code>settings</code> in <kbd>⌘</kbd> <kbd>T</kbd>, or right-click the sidebar and pick <i>Vivarc Settings…</i>. They are saved for the profile.</p></article>
+        <article class="card rv"><svg class="ic"><use href="#i-gear"/></svg><h3>Settings</h3><p>Switch Vivarc features on or off: type <code>settings</code> in <kbd>⌘</kbd> <kbd>T</kbd>, or right-click the sidebar and pick <i>Vivarc Settings…</i>. They are saved for the profile. The footer of Vivarc Settings has a <b>Vivarc Guide</b> button that reopens this page.</p></article>
         <article class="card rv"><svg class="ic"><use href="#i-bolt"/></svg><h3>Quick actions</h3><p>Type <code>history</code>, <code>downloads</code>, <code>pin</code>, <code>split</code>, <code>theme</code>… and run the action that appears.</p></article>
         <article class="card rv s3"><svg class="ic"><use href="#i-cmd"/></svg><h3>Search shortcuts</h3>
           <p>Type a short keyword, then press <kbd>Tab</kbd> to search that site directly. These keywords work out of the box.</p>
@@ -561,13 +561,22 @@
     });
   };
   const sections = [...document.querySelectorAll("main section[id]")];
+  const visible = new Set();
+  let current = "top";
+  const update = () => {
+    const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    const s = atBottom ? sections[sections.length - 1] : sections.find((x) => visible.has(x));
+    if (s && s.id !== current) { current = s.id; setActive(current); }
+  };
   const spy = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
+    entries.forEach((e) => (e.isIntersecting ? visible.add(e.target) : visible.delete(e.target)));
+    update();
   }, { rootMargin: "-30% 0px -60% 0px" });
   sections.forEach((s) => spy.observe(s));
   setActive("top");
+  let frame = 0;
   addEventListener("scroll", () => {
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) setActive(sections[sections.length - 1].id);
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; update(); });
   }, { passive: true });
 
   // Command bar demo: scripted, decorative, no key bindings.
@@ -590,7 +599,7 @@
     reset();
     await sleep(500);
     if (!await type("yt")) return;
-    rows([["YouTube", "Search shortcut"], ["Search the web for yt", "Web"]], 0);
+    rows([["Search YouTube", "Search with"], ["yt", "Search"]], 0);
     hint.classList.add("on");
     await sleep(900); if (!ok()) return;
     tabkey.classList.add("press");
@@ -598,15 +607,15 @@
     tabkey.classList.remove("press"); hint.classList.remove("on"); scoped(true); typed.textContent = ""; rows([], -1);
     await sleep(350);
     if (!await type("lofi beats")) return;
-    rows([["Search YouTube for lofi beats", "YouTube"], ["lofi beats radio", "Suggestion"], ["lofi beats to study to", "Suggestion"]], 0);
+    rows([["lofi beats", "Search"], ["lofi beats radio", "Search"], ["lofi beats to study to", "Search"]], 0);
     await sleep(1800); if (!ok()) return;
     reset(); await sleep(400);
     if (!await type("pin")) return;
-    rows([["Pin to Favorites", "Action"], ["Pin to Pinned", "Action"], ["Pin to a folder…", "Action"]], 0);
+    rows([["Pin This Tab", "Run"], ["Add This Tab to Favorites", "Run"], ["Pin to Work", "Run"]], 0);
     await sleep(1800); if (!ok()) return;
     reset(); await sleep(400);
     if (!await type("settings")) return;
-    rows([["Vivarc Settings", "Action"], ["Search the web for settings", "Web"]], 0);
+    rows([["Open Settings", "Run"], ["Vivarc Settings", "Run"]], 1);
   };
   if (!reduced) {
     let played = false;

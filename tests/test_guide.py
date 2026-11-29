@@ -43,21 +43,30 @@ class EmbeddedFont(unittest.TestCase):
     def test_page_carries_the_font_license_and_copyright(self):
         self.assertIn("SIL Open Font License", self.html)
         self.assertIn("Copyright 2022 The Bricolage Grotesque Project Authors", self.html)
+        self.assertTrue(
+            "PERMISSION & CONDITIONS" in self.html or "PERMISSION &amp; CONDITIONS" in self.html,
+            "the OFL license body (PERMISSION & CONDITIONS) is missing")
+
+
+REMOTE = re.compile(r"^\s*[\"']?\s*(?:https?:)?//", re.I)
+ATTR_VALUE = r"""\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"""
+
+
+def remote_refs(html):
+    refs = []
+    for m in re.finditer(r"\bsrc" + ATTR_VALUE, html, re.I):
+        refs.append(next(g for g in m.groups() if g is not None))
+    for tag in re.findall(r"<link\b[^>]*>", html, re.I):
+        for m in re.finditer(r"\bhref" + ATTR_VALUE, tag, re.I):
+            refs.append(next(g for g in m.groups() if g is not None))
+    refs += re.findall(r"url\(\s*([^)]*)\)", html, re.I)
+    refs += re.findall(r"@import\s+(?:url\(\s*)?([^;)]*)", html, re.I)
+    return [r for r in refs if REMOTE.match(r)]
 
 
 class SelfContained(unittest.TestCase):
-    def setUp(self):
-        self.html = read(GUIDE)
-
-    def test_no_network_request_from_src_link_or_css_url(self):
-        remote = re.compile(r"^\s*[\"']?\s*https?://", re.I)
-        found = []
-        found += re.findall(r"""\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", self.html, re.I)
-        for tag in re.findall(r"<link\b[^>]*>", self.html, re.I):
-            found += re.findall(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag, re.I)
-        found += [(u, "") for u in re.findall(r"url\(\s*([^)]*)\)", self.html, re.I)]
-        urls = [a or b for a, b in found]
-        self.assertEqual([u for u in urls if remote.match(u)], [])
+    def test_no_network_request_from_src_link_css_url_or_import(self):
+        self.assertEqual(remote_refs(read(GUIDE)), [])
 
 
 class Size(unittest.TestCase):
@@ -65,15 +74,27 @@ class Size(unittest.TestCase):
         self.assertLess(os.path.getsize(GUIDE), 150 * 1024)
 
 
+def strip_scripts(html):
+    return re.sub(r"<script\b.*?</script>", "", html, flags=re.S | re.I)
+
+
+def scripts(html):
+    return "".join(re.findall(r"<script\b.*?</script>", html, flags=re.S | re.I))
+
+
 class WindowsRewrite(unittest.TestCase):
     def setUp(self):
         self.html = read(GUIDE)
 
     def test_page_keeps_data_win_chords(self):
-        self.assertIn("data-win", self.html)
+        chords = re.findall(r'data-win="([^"]+)"', strip_scripts(self.html))
+        self.assertTrue(chords, "no element outside <script> carries a non-empty data-win chord")
 
     def test_page_keeps_the_windows_import_arc_command(self):
-        self.assertIn("python vivarc.py import-arc", self.html)
+        self.assertIn("<code>./vivarc.py import-arc</code>", strip_scripts(self.html),
+                      "the macOS import-arc <code> element the Windows script swaps is missing")
+        self.assertIn("python vivarc.py import-arc", scripts(self.html),
+                      "the Windows script no longer swaps in python vivarc.py import-arc")
 
 
 if __name__ == "__main__":
