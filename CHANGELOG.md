@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Open the Vivarc Guide from Vivarc Settings**: a **Vivarc Guide** button in the Settings panel's footer, and **Vivarc Guide** in the sidebar's right-click menu, reopen the guide page that a new profile shows.
+- **A new look for the Vivarc Guide**: the page that opens in a new profile is laid out like Vivarc itself, with a live command bar demo, a theme preview and the full list of keyboard shortcuts.
 
 ## 0.1.40 - 2026-11-29
 - **Release notes after an update open the full releases list**, so you can scroll back through every release you skipped, not only the latest one (#228).
