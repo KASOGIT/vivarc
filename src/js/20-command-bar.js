@@ -122,6 +122,8 @@
     await Promise.all(peers.map((t) => setExtData(t, { tiling: undefined })));
   };
 
+  const splitDropPlan = (_input) => undefined;
+
   // Quick actions, matched against what is typed. `tab` actions apply to the page behind the bar.
   const ACTIONS = [
     { label: "View History", words: "history visited", run: () => openPage("vivaldi://history") },
@@ -599,7 +601,7 @@
     return true;
   };
 
-  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView };
+  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView, splitDropPlan };
   if (!window.addEventListener || !window.__vm?.onShortcut) return;
 
   window.addEventListener("vm-open-command-bar", () => open(null));
