@@ -32,6 +32,7 @@ function load({ version, startUrl } = {}) {
     __vm: {
       settings: { SCHEMA: [], sections: () => [], reset() {} },
       config,
+      communityUrl: 'https://www.reddit.com/r/vivarc/',
       cssLoaded: true,
       onShortcut() {},
       leave: (node) => { left.push(node); },
@@ -146,4 +147,39 @@ test('the open panel shows no guide button when the start page is unknown', () =
   const { open, body } = load({ version: '0.1.40' });
   open();
   assert.equal(walk(body).some((n) => hasClass(n, 'vm-set-guide')), false);
+});
+
+const REDDIT_URL = 'https://www.reddit.com/r/vivarc/';
+const footButtons = (body) => walk(body).find((n) => hasClass(n, 'vm-set-foot')).children.filter((n) => n.tag === 'button');
+
+test('the foot shows Vivarc on Reddit right after the Vivarc Guide button', () => {
+  const { open, body } = load({ version: '0.1.40', startUrl: GUIDE_URL });
+  open();
+  const labels = footButtons(body).map((n) => n.textContent);
+  const guide = labels.indexOf('Vivarc Guide');
+  assert.notEqual(guide, -1, `the guide is in the foot: ${labels.join(' | ')}`);
+  assert.equal(labels[guide + 1], 'Vivarc on Reddit', `buttons: ${labels.join(' | ')}`);
+  assert.ok(hasClass(footButtons(body)[guide + 1], 'vm-set-reddit'), 'the button has class vm-set-reddit');
+});
+
+test('the foot shows Vivarc on Reddit, and no guide, when the start page is empty', () => {
+  const { open, body } = load({ version: '0.1.40', startUrl: '' });
+  open();
+  const nodes = walk(body);
+  const reddit = nodes.find((n) => hasClass(n, 'vm-set-reddit'));
+  assert.ok(reddit, 'an element with class vm-set-reddit');
+  assert.equal(reddit.textContent, 'Vivarc on Reddit');
+  assert.equal(nodes.some((n) => hasClass(n, 'vm-set-guide')), false);
+});
+
+test('clicking Vivarc on Reddit closes the panel and opens the community in a tab', () => {
+  const { open, body, window, left, created } = load({ startUrl: GUIDE_URL });
+  open();
+  const overlay = body.children[0];
+  const reddit = walk(body).find((n) => hasClass(n, 'vm-set-reddit'));
+  assert.ok(reddit, 'an element with class vm-set-reddit');
+  reddit.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ url: REDDIT_URL }]);
+  assert.equal(window.__vm.settings.isOpen(), false);
+  assert.deepEqual(left, [overlay]);
 });
