@@ -37,7 +37,15 @@ async function bar({ folders } = {}) {
     .filter(row => part(row, 'vm-cmd-hint') && part(row, 'vm-cmd-hint').textContent === 'Run Action')
     .map(row => part(row, 'vm-cmd-title').textContent);
   const labels = () => list.children.map(row => part(row, 'vm-cmd-title') && part(row, 'vm-cmd-title').textContent);
-  return { press, type, actionLabels, labels, pinned, toasts };
+  const highlighted = () => {
+    const row = list.children.find(c => /\bsel\b/.test(c.className));
+    return row && part(row, 'vm-cmd-title').textContent;
+  };
+  const arrowTo = async (label) => {
+    for (let i = 0; i < 10 && highlighted() !== label; i++) await press('ArrowDown');
+    assert.equal(highlighted(), label, 'could not arrow to the row');
+  };
+  return { press, type, arrowTo, actionLabels, labels, pinned, toasts };
 }
 
 test('typing "pin to" offers one Pin to row per pinned folder, in sidebar order', async () => {
@@ -55,6 +63,7 @@ test('typing "pin to rea" narrows to the matching folder', async () => {
 test('Enter on "Pin to Reading" pins the page behind the bar into that folder and toasts', async () => {
   const b = await bar({ folders: FOLDERS });
   await b.type('pin to rea');
+  await b.arrowTo('Pin to Reading');
   await b.press('Enter');
   assert.deepEqual(b.pinned, [{ tabId: 5, folderId: 'f2' }]);
   assert.deepEqual(b.toasts, ['Pinned to Reading']);

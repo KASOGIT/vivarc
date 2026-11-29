@@ -405,8 +405,16 @@
     return last != null ? chrome.tabs.get(last).catch(() => null) : null;
   };
 
+  const withFolderActions = () => {
+    const pinTo = (window.__vm.pinFolders?.() ?? []).map((f) => ({ label: `Pin to ${f.title}`, words: "pin bookmark folder", tab: true, run: async (tab) => {
+      if (await window.__vm.pinTabTo(tab, f.id)) toast(`Pinned to ${f.title}`);
+    } }));
+    const at = ACTIONS.findIndex((a) => a.label === "Add This Tab to Favorites") + 1;
+    return [...ACTIONS.slice(0, at), ...pinTo, ...ACTIONS.slice(at)];
+  };
+
   const matchingActions = async (needle) => {
-    const hits = ACTIONS.filter((a) => `${a.label} ${a.words}`.toLowerCase().split(/\s+/)
+    const hits = withFolderActions().filter((a) => `${a.label} ${a.words}`.toLowerCase().split(/\s+/)
       .some((w) => w.startsWith(needle)) || a.label.toLowerCase().includes(needle));
     if (!hits.length) return [];
     const tab = hits.some((a) => a.tab) ? await pageBehindBar() : null;

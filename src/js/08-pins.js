@@ -95,7 +95,7 @@
   // Every folder under a Pinned tree, at any depth (the tree's own root is not one of them).
   const folderIds = (root) => (root?.children || []).flatMap((n) => (n.children ? [n.id, ...folderIds(n)] : []));
 
-  const folders = (root) => [];
+  const folders = (root) => (root?.children || []).flatMap((n) => (n.children ? [{ id: n.id, title: n.title }, ...folders(n)] : []));
 
   window.__vm.pins = { folderIds, folders, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
