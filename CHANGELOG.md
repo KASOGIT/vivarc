@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Open the Vivarc Guide from Vivarc Settings**: a **Vivarc Guide** button in the Settings panel's footer, and **Vivarc Guide** in the sidebar's right-click menu, reopen the guide page that a new profile shows.
+
 ## 0.1.40 - 2026-11-29
 - **Release notes after an update open the full releases list**, so you can scroll back through every release you skipped, not only the latest one (#228).
 - **Pin to {folder} in the command bar**: type `pin to` and pick one of the space's pinned folders to pin the current page into it. A page already pinned in the space moves there; favorites stay where they are (#227).
