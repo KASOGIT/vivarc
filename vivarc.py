@@ -396,8 +396,18 @@ def die(message):
     sys.exit(1)
 
 
+EXIT_WARNED = 3  # die uses 1 and argparse 2
+warned = False
+
+
 def say(message):
     print(message)
+
+
+def warn(message):
+    global warned
+    warned = True
+    say(message)
 
 
 SETTINGS_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
@@ -629,6 +639,23 @@ def _cmd_quote(path):
     return '"' + path.replace("%", "%%") + '"'
 
 
+CLOSE_TERMINAL_WINDOW = [
+    "on run argv",
+    "delay 2",
+    'tell application "Terminal"',
+    "repeat with w in windows",
+    "try",
+    "if (tty of selected tab of w) is (item 1 of argv) and (count of tabs of w) is 1 then",
+    "close w",
+    "exit repeat",
+    "end if",
+    "end try",
+    "end repeat",
+    "end tell",
+    "end run",
+]
+
+
 def command_script(purpose, subcommand, app=None, python=None, data=None):
     if IS_WIN:
         app, data = app or DEFAULT_APP, data or DEFAULT_DATA
@@ -643,11 +670,19 @@ def command_script(purpose, subcommand, app=None, python=None, data=None):
             "if not %status%==0 pause",
             "exit /b %status%",
             ""])
+    close = ""
+    if subcommand == "update":
+        close = ('if [ "$TERM_PROGRAM" = Apple_Terminal ] && [ "$status" -eq 0 ] && tty=$(tty); then\n'
+                 "  nohup osascript"
+                 + "".join(f" -e {shlex.quote(line)}" for line in CLOSE_TERMINAL_WINDOW) +
+                 ' "$tty" >/dev/null 2>&1 &\n'
+                 "fi\n")
     return ("#!/bin/bash\n"
             f"{UPDATE_MARK}: {purpose}.\n"
             f"/usr/bin/python3 {shlex.quote(os.path.join(HERE, 'vivarc.py'))} {subcommand}\n"
             "status=$?\n"
             "open -a Vivaldi\n"
+            + close +
             "exit $status\n")
 
 
@@ -903,7 +938,7 @@ def cmd_install(args):
             fetch_peek()
             say("Peek (community mod, GPL-3.0) downloaded and verified")
         except Exception as error:  # network or checksum problem: Peek is optional
-            say(f"Peek skipped: {error}")
+            warn(f"Peek skipped: {error}")
 
     actions = default_actions(resources)
     for directory, name in profiles:
@@ -959,6 +994,8 @@ def cmd_apply(args):
 
 
 def cmd_update(args):
+    # survives the exec into the installer, which exits EXIT_WARNED on a warning
+    os.environ["VIVARC_UPDATING"] = "1"
     if vivaldi_running():
         say("Closing Vivaldi...")
         quit_vivaldi()
@@ -977,7 +1014,7 @@ def cmd_update(args):
         if pulled.returncode == 0:
             argv = [sys.executable, os.path.join(HERE, "vivarc.py"), "--app", args.app, "--data-dir", args.data_dir, "install", *extra]
             run_instead(sys.executable, argv, os.environ)
-        say(f"git pull did not work ({pulled.stderr.strip()}); re-applying the code you have.")
+        warn(f"git pull did not work ({pulled.stderr.strip()}); re-applying the code you have.")
     else:
         latest = latest_release_tag()
         if is_newer(latest, VERSION):
@@ -989,7 +1026,7 @@ def cmd_update(args):
                 argv = ["/bin/bash", os.path.join(HERE, "install.sh"), *extra]
             run_instead(argv[0], argv, env)
         elif latest is None:
-            say("Could not check for a new version (offline?). Re-applying the one you have.")
+            warn("Could not check for a new version (offline?). Re-applying the one you have.")
         else:
             say(f"Vivarc {VERSION} is up to date. Re-applying it.")
     cmd_install(args)
@@ -1127,6 +1164,8 @@ def cmd_import_arc(args):
 
 
 def main(argv=None):
+    global warned
+    warned = False
     parser = argparse.ArgumentParser(prog="vivarc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--app", default=DEFAULT_APP)
     parser.add_argument("--data-dir", default=DEFAULT_DATA)
@@ -1154,6 +1193,8 @@ def main(argv=None):
     check_not_root()
     {"install": cmd_install, "apply": cmd_apply, "update": cmd_update, "remind": cmd_remind, "reminder": cmd_reminder, "uninstall": cmd_uninstall,
      "status": cmd_status, "import-arc": cmd_import_arc}[args.command](args)
+    if warned and os.environ.get("VIVARC_UPDATING") == "1":
+        sys.exit(EXIT_WARNED)
 
 
 if __name__ == "__main__":
