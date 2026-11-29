@@ -208,6 +208,17 @@
     return true;
   };
 
+  window.__vm.pinFolders = () => pinLinks.folders(state.pinned);
+
+  window.__vm.pinTabTo = async (tab, folderId) => {
+    pinLinks.folderPath(state.pinned, folderId).forEach((id) => openFolders.add(id));
+    saveOpen();
+    const existing = pinLinks.pinFor(tab, state.pinned ? leaves(state.pinned) : [], state.bound);
+    if (existing) await chrome.bookmarks.move(existing.id, { parentId: folderId });
+    else await chrome.bookmarks.create({ parentId: folderId, title: tab.title, url: tab.url });
+    return true;
+  };
+
   const copy = window.__vm.copyText;
 
   // Removing goes to Vivaldi's bookmark trash, so it can be undone from there.

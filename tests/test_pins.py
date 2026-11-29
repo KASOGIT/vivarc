@@ -198,5 +198,81 @@ class Folders(unittest.TestCase):
         self.assertEqual(js("pins.folderIds({ id: 'root' })"), [])
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class FolderList(unittest.TestCase):
+    def test_folders_come_depth_first_in_sidebar_order_with_only_id_and_title(self):
+        root = {"id": "P", "children": [
+            {"id": "b1", "url": "https://a.test"},
+            {"id": "f1", "title": "Work", "children": [
+                {"id": "f2", "title": "Reading", "children": []},
+                {"id": "b2", "url": "https://b.test"}]},
+            {"id": "f3", "title": "Home", "children": []}]}
+        self.assertEqual(js("pins.folders(root)", root=root), [
+            {"id": "f1", "title": "Work"},
+            {"id": "f2", "title": "Reading"},
+            {"id": "f3", "title": "Home"}])
+
+    def test_no_root_means_no_folders(self):
+        self.assertEqual(js("pins.folders(null)"), [])
+
+    def test_a_root_with_only_bookmarks_has_no_folders(self):
+        root = {"id": "P", "children": [{"id": "b1", "url": "https://a.test"}]}
+        self.assertEqual(js("pins.folders(root)", root=root), [])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class FolderPath(unittest.TestCase):
+    ROOT = {"id": "P", "children": [
+        {"id": "b1", "url": "https://a.test"},
+        {"id": "f1", "title": "Work", "children": [
+            {"id": "f2", "title": "Reading", "children": [
+                {"id": "f4", "title": "Deep", "children": []}]}]},
+        {"id": "f3", "title": "Home", "children": []}]}
+
+    def path(self, id):
+        return js("pins.folderPath(root, id)", root=self.ROOT, id=id)
+
+    def test_a_nested_folder_gives_every_ancestor_down_to_itself(self):
+        self.assertEqual(self.path("f4"), ["f1", "f2", "f4"])
+
+    def test_a_top_level_folder_gives_only_itself(self):
+        self.assertEqual(self.path("f3"), ["f3"])
+
+    def test_a_bookmark_is_not_a_folder(self):
+        self.assertEqual(self.path("b1"), [])
+
+    def test_an_unknown_id_gives_no_path(self):
+        self.assertEqual(self.path("zz"), [])
+
+    def test_no_root_gives_no_path(self):
+        self.assertEqual(js("pins.folderPath(null, 'f1')"), [])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class PinFor(unittest.TestCase):
+    TAB = {"id": 7, "url": "https://b.test/page"}
+    A = {"id": "p1", "url": "https://a.test/"}
+    B = {"id": "p2", "url": "https://b.test/page"}
+
+    def pick(self, leaves, bound=()):
+        return js("(() => { const p = pins.pinFor(tab, leaves, new Map(bound)); return p ? p.id : null; })()",
+                  tab=self.TAB, leaves=leaves, bound=[list(b) for b in bound])
+
+    def test_a_pin_with_the_tabs_exact_url_is_picked(self):
+        self.assertEqual(self.pick([self.A, self.B]), "p2")
+
+    def test_a_pin_bound_to_the_tab_wins_over_a_url_match(self):
+        self.assertEqual(self.pick([self.A, self.B], [("p1", {"id": 7})]), "p1")
+
+    def test_a_pin_bound_to_another_tab_is_not_picked(self):
+        self.assertIsNone(self.pick([self.A], [("p1", {"id": 9})]))
+
+    def test_no_pins_means_no_pick(self):
+        self.assertIsNone(self.pick([]))
+
+    def test_only_the_exact_url_matches(self):
+        self.assertIsNone(self.pick([{"id": "p2", "url": "https://b.test/page?x=1"}]))
+
+
 if __name__ == "__main__":
     unittest.main()
