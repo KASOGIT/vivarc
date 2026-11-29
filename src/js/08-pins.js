@@ -105,5 +105,7 @@
     return [];
   };
 
-  window.__vm.pins = { folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  const pinFor = (tab, leaves, bound) => null;
+
+  window.__vm.pins = { pinFor, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();

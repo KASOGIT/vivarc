@@ -248,5 +248,31 @@ class FolderPath(unittest.TestCase):
         self.assertEqual(js("pins.folderPath(null, 'f1')"), [])
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class PinFor(unittest.TestCase):
+    TAB = {"id": 7, "url": "https://b.test/page"}
+    A = {"id": "p1", "url": "https://a.test/"}
+    B = {"id": "p2", "url": "https://b.test/page"}
+
+    def pick(self, leaves, bound=()):
+        return js("(() => { const p = pins.pinFor(tab, leaves, new Map(bound)); return p ? p.id : null; })()",
+                  tab=self.TAB, leaves=leaves, bound=[list(b) for b in bound])
+
+    def test_a_pin_with_the_tabs_exact_url_is_picked(self):
+        self.assertEqual(self.pick([self.A, self.B]), "p2")
+
+    def test_a_pin_bound_to_the_tab_wins_over_a_url_match(self):
+        self.assertEqual(self.pick([self.A, self.B], [("p1", {"id": 7})]), "p1")
+
+    def test_a_pin_bound_to_another_tab_is_not_picked(self):
+        self.assertIsNone(self.pick([self.A], [("p1", {"id": 9})]))
+
+    def test_no_pins_means_no_pick(self):
+        self.assertIsNone(self.pick([]))
+
+    def test_only_the_exact_url_matches(self):
+        self.assertIsNone(self.pick([{"id": "p2", "url": "https://b.test/page?x=1"}]))
+
+
 if __name__ == "__main__":
     unittest.main()
