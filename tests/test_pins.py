@@ -198,5 +198,27 @@ class Folders(unittest.TestCase):
         self.assertEqual(js("pins.folderIds({ id: 'root' })"), [])
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class FolderList(unittest.TestCase):
+    def test_folders_come_depth_first_in_sidebar_order_with_only_id_and_title(self):
+        root = {"id": "P", "children": [
+            {"id": "b1", "url": "https://a.test"},
+            {"id": "f1", "title": "Work", "children": [
+                {"id": "f2", "title": "Reading", "children": []},
+                {"id": "b2", "url": "https://b.test"}]},
+            {"id": "f3", "title": "Home", "children": []}]}
+        self.assertEqual(js("pins.folders(root)", root=root), [
+            {"id": "f1", "title": "Work"},
+            {"id": "f2", "title": "Reading"},
+            {"id": "f3", "title": "Home"}])
+
+    def test_no_root_means_no_folders(self):
+        self.assertEqual(js("pins.folders(null)"), [])
+
+    def test_a_root_with_only_bookmarks_has_no_folders(self):
+        root = {"id": "P", "children": [{"id": "b1", "url": "https://a.test"}]}
+        self.assertEqual(js("pins.folders(root)", root=root), [])
+
+
 if __name__ == "__main__":
     unittest.main()
