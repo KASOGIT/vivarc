@@ -105,7 +105,8 @@
     return [];
   };
 
-  const pinFor = (tab, leaves, bound) => null;
+  const pinFor = (tab, leaves, bound) =>
+    leaves.find((l) => bound.get(l.id)?.id === tab.id) ?? leaves.find((l) => l.url === tab.url) ?? null;
 
   window.__vm.pins = { pinFor, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();

@@ -213,7 +213,9 @@
   window.__vm.pinTabTo = async (tab, folderId) => {
     pinLinks.folderPath(state.pinned, folderId).forEach((id) => openFolders.add(id));
     saveOpen();
-    await insertPinned({ type: "tab", tab }, folderId, null);
+    const existing = pinLinks.pinFor(tab, state.pinned ? leaves(state.pinned) : [], state.bound);
+    if (existing) await chrome.bookmarks.move(existing.id, { parentId: folderId });
+    else await chrome.bookmarks.create({ parentId: folderId, title: tab.title, url: tab.url });
     return true;
   };
 
