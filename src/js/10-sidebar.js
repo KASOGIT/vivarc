@@ -211,7 +211,9 @@
   window.__vm.pinFolders = () => pinLinks.folders(state.pinned);
 
   window.__vm.pinTabTo = async (tab, folderId) => {
-    await chrome.bookmarks.create({ parentId: folderId, title: tab.title, url: tab.url });
+    pinLinks.folderPath(state.pinned, folderId).forEach((id) => openFolders.add(id));
+    saveOpen();
+    await insertPinned({ type: "tab", tab }, folderId, null);
     return true;
   };
 

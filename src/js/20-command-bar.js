@@ -406,16 +406,16 @@
   };
 
   const withFolderActions = () => {
-    const pinTo = (window.__vm.pinFolders?.() ?? []).map((f) => ({ label: `Pin to ${f.title}`, words: "pin bookmark folder", tab: true, run: async (tab) => {
-      if (await window.__vm.pinTabTo(tab, f.id)) toast(`Pinned to ${f.title}`);
+    const pinTo = (window.__vm.pinFolders?.() ?? []).map((f) => ({ label: `Pin to ${f.title || "Untitled"}`, folder: true, tab: true, run: async (tab) => {
+      if (await window.__vm.pinTabTo(tab, f.id)) toast(`Pinned to ${f.title || "Untitled"}`);
     } }));
     const at = ACTIONS.findIndex((a) => a.label === "Add This Tab to Favorites") + 1;
     return [...ACTIONS.slice(0, at), ...pinTo, ...ACTIONS.slice(at)];
   };
 
   const matchingActions = async (needle) => {
-    const hits = withFolderActions().filter((a) => `${a.label} ${a.words}`.toLowerCase().split(/\s+/)
-      .some((w) => w.startsWith(needle)) || a.label.toLowerCase().includes(needle));
+    const hits = withFolderActions().filter((a) => a.folder ? a.label.toLowerCase().startsWith(needle)
+      : `${a.label} ${a.words}`.toLowerCase().split(/\s+/).some((w) => w.startsWith(needle)) || a.label.toLowerCase().includes(needle));
     if (!hits.length) return [];
     const tab = hits.some((a) => a.tab) ? await pageBehindBar() : null;
     return hits.filter((a) => (!a.tab || tab) && (!a.when || a.when(tab))).slice(0, 3)

@@ -97,7 +97,13 @@
 
   const folders = (root) => (root?.children || []).flatMap((n) => (n.children ? [{ id: n.id, title: n.title }, ...folders(n)] : []));
 
-  const folderPath = (root, id) => [];
+  const folderPath = (root, id) => {
+    for (const n of root?.children || []) {
+      const rest = n.children ? (n.id === id ? [] : folderPath(n, id)) : null;
+      if (rest && (n.id === id || rest.length)) return [n.id, ...rest];
+    }
+    return [];
+  };
 
   window.__vm.pins = { folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
