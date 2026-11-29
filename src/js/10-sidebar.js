@@ -1501,10 +1501,7 @@
         ["New Folder", async () => { await newFolder(null); }],
         ["Edit Theme…", () => window.dispatchEvent(new CustomEvent("vm-open-theme"))],
         ["Vivarc Settings…", () => window.dispatchEvent(new CustomEvent("vm-open-settings"))],
-        ...(cfg.startUrl ? [["Vivarc Guide", () => {
-          const link = window.__vm.settingsPanel?.guideLink(cfg.startUrl);
-          if (link) chrome.tabs.create({ url: link.url });
-        }]] : []),
+        ...(cfg.startUrl ? [["Vivarc Guide", () => chrome.tabs.create({ url: cfg.startUrl })]] : []),
         ["New Tab", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar"))],
         ["Reopen Closed Tab", () => chrome.sessions.restore()],
       ]));

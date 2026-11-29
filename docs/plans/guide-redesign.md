@@ -67,7 +67,7 @@ Decided by the maintainer on 2026-11-29.
 - Overlay footer, when `config.startUrl` is set: a `.vm-set-guide` button with text "Vivarc Guide", after `.vm-set-version`. A click closes the overlay, then calls `chrome.tabs.create({ url: startUrl })`.
 - When `startUrl` is missing: no `.vm-set-guide` button.
 - CSS: `.vm-set-guide` reuses the `.vm-set-version` rules (`src/css/vivarc.css:882-883`).
-- Sidebar panel context menu: a "Vivarc Guide" item right after "Vivarc Settings…" (`src/js/10-sidebar.js:1503`) opens `config.startUrl` in a new tab. It is left out when `startUrl` is missing. It reuses `guideLink`, so its logic is covered by the same spec; the menu itself has no harness and is checked by hand.
+- Sidebar panel context menu: a "Vivarc Guide" item right after "Vivarc Settings…" (`src/js/10-sidebar.js:1503`) opens `config.startUrl` in a new tab. It is left out when `startUrl` is missing. It follows the command bar action's pattern (`src/js/20-command-bar.js:198-201`) and has no test harness; it is checked by hand.
 
 ### Embedded font
 
