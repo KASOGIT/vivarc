@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- **Update Vivarc closes its Terminal window when done** on macOS, 2 seconds after a successful update. The window stays open when the update failed or fell back (offline, `git pull` failed, Peek skipped) so you can read why. The first time, macOS may ask to let Terminal control Terminal. The change applies from the update after the one that installs it.
+## 0.1.39 - 2026-11-29
+- **Update Vivarc closes its Terminal window when done** on macOS, 2 seconds after a successful update. The window stays open when the update failed or fell back (offline, `git pull` failed, Peek skipped) so you can read why. The first time, macOS may ask to let Terminal control Terminal. The change applies from the update after the one that installs it (#225).
 
 ## 0.1.38 - 2026-11-29
 - **Drag a tab onto the page to split it**: drop a tab, pin or favorite from the sidebar on the left or right half of the page and it opens beside the active tab, up to 4 panes. A tab that is already in another split leaves it (#223).
