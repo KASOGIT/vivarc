@@ -317,6 +317,9 @@
   // dragstart (see wireDrag) and only when the drop would do something.
   let pageDrop = null;
   const removePageDrop = () => { pageDrop?.remove(); pageDrop = null; };
+  // The source node can be detached before its dragend fires, so the window backs it up; a pointerdown never fires
+  // during a drag, so it clears a stray overlay on the next click.
+  for (const ev of ["dragend", "drop", "pointerdown"]) window.addEventListener(ev, removePageDrop, true);
   const splitDragged = (payload) => payload.type === "tab" ? payload.tab : boundTab(payload.node) ?? favoriteTabElsewhere(payload.node);
   const showPageDrop = async (payload) => {
     const container = document.querySelector("#webview-container");
@@ -325,7 +328,15 @@
     const dragged = splitDragged(payload) ?? { id: -1 };
     const plan = window.__vm.commandBar.splitDropPlan({ active, dragged, side: "right", tabs: state.allTabs, newId: "" });
     if (!plan) return;
-    const box = container.getBoundingClientRect();
+    const area = container.getBoundingClientRect();
+    // An auto-hidden sidebar floats over the page: the overlay stops at its edge so the sidebar keeps its drops.
+    const bar = document.querySelector("#tabs-container.left, #tabs-container.right")?.getBoundingClientRect();
+    let [from, to] = [area.left, area.right];
+    if (bar?.width && bar.right > from && bar.left < to) {
+      if (bar.left + bar.width / 2 < (from + to) / 2) from = bar.right;
+      else to = bar.left;
+    }
+    const box = { left: from, top: area.top, width: to - from, height: area.height };
     const label = el("div", "vm-split-label");
     label.append(el("span", "vm-split-mark", "◫"), el("span", "", ""));
     const zone = el("div", "vm-split-zone");
@@ -336,6 +347,7 @@
     const sideOf = (e) => e.clientX < box.left + box.width / 2 ? "left" : "right";
     pageDrop.addEventListener("dragover", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
       const side = sideOf(e);
       pageDrop.dataset.side = side;
@@ -344,14 +356,17 @@
     pageDrop.addEventListener("dragleave", () => { delete pageDrop?.dataset.side; });
     pageDrop.addEventListener("drop", async (e) => {
       e.preventDefault();
+      e.stopPropagation();
       const side = sideOf(e);
       drag = null;
       removePageDrop();
       try {
-        let target = splitDragged(payload);
+        const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+        let target = splitDragged(payload), placed = true;
         if (!target) target = await openPin(payload.node, false);
         else if (payload.type === "bm" && !boundTab(payload.node)) await moveTabToSpace(target.id, state.active, false);
-        await window.__vm.commandBar.splitDrop(active, target, side);
+        else placed = false;
+        if (!await window.__vm.commandBar.splitDrop(current, target, side) && placed) await chrome.tabs.update(target.id, { active: true });
       } catch (err) { console.warn("[vivarc] split drop:", err); }
     });
     (document.querySelector("#browser") || document.body).append(pageDrop);

@@ -156,11 +156,12 @@
   const splitDrop = async (activeTab, draggedTab, side) => {
     const [tabs, active, dragged] = await Promise.all([
       chrome.tabs.query({ currentWindow: true }), chrome.tabs.get(activeTab.id), chrome.tabs.get(draggedTab.id)]);
-    const plan = splitDropPlan({ active, dragged, side, tabs, newId: crypto.randomUUID() });
+    const newId = crypto.randomUUID();
+    const plan = splitDropPlan({ active, dragged, side, tabs, newId });
     if (!plan) return false;
-    const write = () => Promise.all(plan.map(({ id, tiling }) => setExtData({ id }, { tiling })));
-    await write();
-    setTimeout(() => write().catch(() => {}), 400);
+    const write = (entries) => Promise.all(entries.map(({ id, tiling }) => setExtData({ id }, { tiling })));
+    await write(plan);
+    setTimeout(() => write(plan.filter(({ tiling }) => tiling?.id === newId)).catch(() => {}), 400);
     await chrome.tabs.update(dragged.id, { active: true });
     return true;
   };
