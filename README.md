@@ -1,7 +1,11 @@
+<p align="center">
+  <img src="docs/brand/vivarc-logo.svg" alt="Vivarc logo" width="96">
+</p>
+
 <h1 align="center">Vivarc</h1>
 
 <p align="center">
-  <b>Arc's sidebar and command bar, inside Vivaldi.</b><br>
+  <b>Arc lives on in Vivaldi.</b><br>
   Favorites, pinned folders and open tabs in one panel. A Cmd+T (Ctrl+T on Windows) command bar with quick actions. A theme editor. One command to install, one to remove.
 </p>
 
@@ -10,6 +14,7 @@
   <img alt="macOS and Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey">
   <img alt="Vivaldi 8" src="https://img.shields.io/badge/Vivaldi-8.x-ef3939">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
+  <a href="https://www.reddit.com/r/vivarc/"><img alt="r/vivarc on Reddit" src="https://img.shields.io/badge/reddit-r%2Fvivarc-ff4500"></a>
 </p>
 
 <p align="center">
@@ -174,7 +179,7 @@ The command bar searches with the default search engine you picked in Vivaldi's 
 
 ## Contributing
 
-**Contributions are very welcome, and they make this project better.** Bug reports, ideas, testing on other setups, docs fixes and pull requests all help, and you do not need to be an expert. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and open an issue if you want to talk something through first. Rather not use GitHub? Suggest a feature or report a problem in a comment on the [Vivarc thread on r/vivaldibrowser](https://www.reddit.com/r/vivaldibrowser/comments/1xcttd5/i_built_an_arcstyle_sidebar_cmdt_command_bar_for). The notes in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) cover the Vivaldi quirks worth knowing. If Vivarc saves you time, a star on the repo helps others find it, and you can [sponsor the project](https://github.com/sponsors/KASOGIT) to support its development.
+**Contributions are very welcome, and they make this project better.** Bug reports, ideas, testing on other setups, docs fixes and pull requests all help, and you do not need to be an expert. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and open an issue if you want to talk something through first. Rather not use GitHub? Ask, share your setup, suggest a feature or report a problem on [r/vivarc](https://www.reddit.com/r/vivarc/). The notes in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) cover the Vivaldi quirks worth knowing. If Vivarc saves you time, a star on the repo helps others find it, and you can [sponsor the project](https://github.com/sponsors/KASOGIT) to support its development.
 
 ## Credits and licence
 
