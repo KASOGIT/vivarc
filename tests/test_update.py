@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -13,7 +14,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import vivarc  # noqa: E402
-from platforms import WIN, mac_only  # noqa: E402
+from platforms import WIN, fake_app, mac_only  # noqa: E402
+from test_install_flow import FAKE_DEFS, LAUNCHER  # noqa: E402
 
 
 class IsNewer(unittest.TestCase):
@@ -69,7 +71,7 @@ class UpdateCommandFile(unittest.TestCase):
         with open(log) as f:
             self.assertEqual(f.read().strip(), "-a Vivaldi")
 
-    def run_script(self, update_code, tty_ok=True):
+    def run_script(self, update_code, tty_ok=True, term_program="Apple_Terminal", write=None):
         """Runs the generated script with stub binaries on PATH. Returns (result, seconds, osascript log path)."""
         fake = os.path.join(self.tmp, "app")
         os.makedirs(fake)
@@ -81,8 +83,8 @@ class UpdateCommandFile(unittest.TestCase):
         tty_body = "echo /dev/ttys099" if tty_ok else "echo 'not a tty'; exit 1"
         stubs = {
             "open": f'echo "$@" >> "{os.path.join(self.tmp, "open.log")}"',
-            # logs at once, then stays alive 3 s like the real "delay 3", so a script that waits for it is caught
-            "osascript": f'for a in "$@"; do echo "$a"; done >> "{osa_log}"\nsleep 3',
+            # logs at once, then stays alive 2 s like the real "delay 2", so a script that waits for it is caught
+            "osascript": f'for a in "$@"; do echo "$a"; done >> "{osa_log}"\nsleep 2',
             "tty": tty_body,
         }
         for name, body in stubs.items():
@@ -90,9 +92,13 @@ class UpdateCommandFile(unittest.TestCase):
                 f.write(f"#!/bin/sh\n{body}\n")
             os.chmod(os.path.join(bin_dir, name), 0o755)
         with mock.patch.object(vivarc, "HERE", fake):
-            vivarc.write_update_command(self.path)
+            (write or vivarc.write_update_command)(self.path)
+        env = {k: v for k, v in os.environ.items() if k != "TERM_PROGRAM"}
+        env["PATH"] = f"{bin_dir}:{os.environ['PATH']}"
+        if term_program is not None:
+            env["TERM_PROGRAM"] = term_program
         start = time.monotonic()
-        result = subprocess.run(["/bin/bash", self.path], env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+        result = subprocess.run(["/bin/bash", self.path], env=env)
         return result, time.monotonic() - start, osa_log
 
     def wait_for_log(self, log, seconds):
@@ -110,7 +116,7 @@ class UpdateCommandFile(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         called_with = self.wait_for_log(osa_log, 2)
         self.assertIsNotNone(called_with, "osascript was not called after a successful update")
-        for expected in ("Terminal", "close", "/dev/ttys099", "delay 3"):
+        for expected in ("Terminal", "close", "/dev/ttys099", "delay 2"):
             self.assertIn(expected, called_with)
 
     def test_only_closes_a_window_that_has_a_single_tab(self):
@@ -136,6 +142,45 @@ class UpdateCommandFile(unittest.TestCase):
         result, seconds, osa_log = self.run_script(0, tty_ok=False)
         self.assertEqual(result.returncode, 0)
         self.assertIsNone(self.wait_for_log(osa_log, 1))
+
+    def test_waits_2_seconds_before_closing_not_3(self):
+        result, seconds, osa_log = self.run_script(0)
+        called_with = self.wait_for_log(osa_log, 2)
+        self.assertIsNotNone(called_with, "osascript was not called after a successful update")
+        self.assertIn("delay 2", called_with)
+        self.assertNotIn("delay 3", called_with)
+
+    def test_only_closes_the_window_inside_apple_terminal(self):
+        for term_program in ("iTerm.app", "Apple_Terminal2", "", None):
+            with self.subTest(term_program=term_program):
+                shutil.rmtree(os.path.join(self.tmp, "app"), True)
+                shutil.rmtree(os.path.join(self.tmp, "bin"), True)
+                for leftover in ("osascript.log", "open.log"):
+                    if os.path.exists(os.path.join(self.tmp, leftover)):
+                        os.remove(os.path.join(self.tmp, leftover))
+                result, seconds, osa_log = self.run_script(0, term_program=term_program)
+                self.assertEqual(result.returncode, 0)
+                self.assertIsNone(self.wait_for_log(osa_log, 1), f"osascript was called with TERM_PROGRAM={term_program!r}")
+
+    def test_leaves_the_window_open_when_the_update_fell_back_with_a_warning(self):
+        result, seconds, osa_log = self.run_script(3, term_program="Apple_Terminal")
+        self.assertEqual(result.returncode, 3)
+        self.assertIsNone(self.wait_for_log(osa_log, 1))
+        with open(os.path.join(self.tmp, "open.log")) as f:
+            self.assertEqual(f.read().strip(), "-a Vivaldi")
+
+    def test_the_uninstall_script_never_closes_its_window(self):
+        result, seconds, osa_log = self.run_script(0, term_program="Apple_Terminal", write=vivarc.write_uninstall_command)
+        self.assertEqual(result.returncode, 0)
+        self.assertIsNone(self.wait_for_log(osa_log, 1))
+
+    def test_the_close_script_compiles(self):
+        out = os.path.join(self.tmp, "check.scpt")
+        cmd = ["osacompile", "-o", out]
+        for line in vivarc.CLOSE_TERMINAL_WINDOW:
+            cmd += ["-e", line]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_removal_only_touches_a_file_made_by_vivarc(self):
         vivarc.write_update_command(self.path)
@@ -230,6 +275,10 @@ class Update(unittest.TestCase):
         self.copy = os.path.join(self.tmp, ".vivarc", "app")
         os.makedirs(self.copy)
         self.args = mock.Mock(app="/Apps/Vivaldi.app", data_dir="/data", no_peek=False, dry_run=False)
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("VIVARC_UPDATING", None)
 
     def run_update(self, here, latest, git_ok=True, running=False):
         out = io.StringIO()
@@ -324,6 +373,18 @@ class Update(unittest.TestCase):
                                     "--data-dir", "/data", "install"])
         self.assertEqual(calls["install"], [])
 
+    def test_the_installer_it_hands_over_to_knows_it_came_from_an_update(self):
+        checkout = os.path.join(self.tmp, "checkout")
+        os.makedirs(os.path.join(checkout, ".git"))
+        calls, _ = self.run_update(checkout, "v9.0.0")
+        (program, argv, env), = calls["execve"]
+        self.assertEqual(env.get("VIVARC_UPDATING"), "1")
+
+    def test_the_release_installer_it_hands_over_to_knows_it_came_from_an_update(self):
+        calls, _ = self.run_update(self.copy, "v9.0.0")
+        (program, argv, env), = calls["execve"]
+        self.assertEqual(env.get("VIVARC_UPDATING"), "1")
+
     def test_a_git_checkout_that_cannot_fast_forward_still_reapplies(self):
         checkout = os.path.join(self.tmp, "checkout")
         os.makedirs(os.path.join(checkout, ".git"))
@@ -351,6 +412,117 @@ class Update(unittest.TestCase):
         self.assertEqual(calls["execve"], [])
         self.assertEqual(calls["install"], [self.args])
         self.assertIn("up to date", out.lower())
+
+
+class UpdateExitCode(unittest.TestCase):
+    """The CLI exits 3 when an update finished with a warning, so the Terminal window stays open for the user to read."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.copy = os.path.join(self.tmp, ".vivarc", "app")
+        os.makedirs(self.copy)
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("VIVARC_UPDATING", None)
+
+    def update_exit_code(self, here, latest, git_ok=True):
+        def fake_run(cmd, **kwargs):
+            return mock.Mock(returncode=0 if git_ok else 1, stdout="", stderr="not a fast-forward")
+
+        with mock.patch.object(vivarc, "HERE", here), \
+                mock.patch.object(vivarc, "HOME_DIR", os.path.join(self.tmp, ".vivarc")), \
+                mock.patch.object(vivarc, "vivaldi_running", return_value=False), \
+                mock.patch.object(vivarc, "check_not_root"), \
+                mock.patch.object(vivarc, "win_app_dir", side_effect=lambda p: p), \
+                mock.patch.object(vivarc, "latest_release_tag", return_value=latest), \
+                mock.patch.object(vivarc, "cmd_install"), \
+                mock.patch.object(vivarc, "run_instead", side_effect=Replaced), \
+                mock.patch("subprocess.run", side_effect=fake_run), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            try:
+                vivarc.main(["--app", "/Apps/Vivaldi.app", "--data-dir", "/data", "update"])
+            except SystemExit as stop:
+                return 0 if stop.code is None else stop.code
+            except Replaced:
+                return "handed over"
+        return 0
+
+    def test_exits_3_when_offline_and_it_reapplied_what_it_had(self):
+        self.assertEqual(self.update_exit_code(self.copy, None), 3)
+
+    def test_exits_3_when_git_pull_failed_and_it_reapplied_what_it_had(self):
+        checkout = os.path.join(self.tmp, "checkout")
+        os.makedirs(os.path.join(checkout, ".git"))
+        self.assertEqual(self.update_exit_code(checkout, "v9.0.0", git_ok=False), 3)
+
+    def test_exits_0_when_already_up_to_date(self):
+        self.assertEqual(self.update_exit_code(self.copy, "v" + vivarc.VERSION), 0)
+
+
+class InstallExitCode(unittest.TestCase):
+    """A full install on a fake Vivaldi. Peek is optional: its failure is a warning only for an install started by an update."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.app, res = fake_app(self.tmp)
+        with open(os.path.join(res, "prefs_definitions.json"), "w") as f:
+            json.dump(FAKE_DEFS, f)
+        with open(os.path.join(res, "window.html"), "w") as f:
+            f.write("<html><body>\n</body></html>\n")
+        self.data = os.path.join(self.tmp, "data")
+        os.makedirs(os.path.join(self.data, "Default"))
+        with open(os.path.join(self.data, "Default", "Preferences"), "w") as f:
+            json.dump({"vivaldi": {"toolbars": {"tabbar_before": ["TabButton", "Spacer"]}}}, f)
+        with open(os.path.join(self.data, "Local State"), "w") as f:
+            json.dump({"profile": {"info_cache": {"Default": {"name": "Me"}}}}, f)
+        home = os.path.join(self.tmp, "home")
+        patches = [
+            mock.patch.object(vivarc, "HOME_DIR", home),
+            mock.patch.object(vivarc, "REMINDER_PLIST", os.path.join(self.tmp, "LaunchAgents", "reminder.plist")),
+            mock.patch.object(vivarc, "launchctl"),
+            mock.patch.object(vivarc, "UPDATE_COMMAND", os.path.join(home, "Update Vivarc" + LAUNCHER)),
+            mock.patch.object(vivarc, "LSREGISTER", "/usr/bin/true"),
+            mock.patch.object(vivarc, "UPDATE_APP", os.path.join(self.tmp, "Applications", "Update Vivarc.app")),
+            mock.patch.object(vivarc, "LEGACY_UPDATE_COMMAND", os.path.join(self.tmp, "Applications", "Update Vivarc.command")),
+            mock.patch.object(vivarc, "UNINSTALL_COMMAND", os.path.join(home, "Uninstall Vivarc" + LAUNCHER)),
+            mock.patch.object(vivarc, "UNINSTALL_APP", os.path.join(self.tmp, "Applications", "Uninstall Vivarc.app")),
+            mock.patch.object(vivarc, "powershell", return_value=mock.Mock(returncode=0, stderr="")),
+            mock.patch.object(vivarc, "schtasks", return_value=mock.Mock(returncode=0, stdout="", stderr="")),
+            mock.patch.object(vivarc, "vivaldi_running", return_value=False),
+            mock.patch.object(vivarc, "app_version", return_value="9.9.9"),
+            mock.patch.object(vivarc, "ask", return_value=None),
+            mock.patch.object(vivarc, "open_settings"),
+            mock.patch.object(vivarc, "check_not_root"),
+            mock.patch.dict(os.environ),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop("VIVARC_UPDATING", None)
+
+    def install_exit_code(self, peek_fails, updating):
+        if updating:
+            os.environ["VIVARC_UPDATING"] = "1"
+        failure = OSError("offline") if peek_fails else None
+        with mock.patch.object(vivarc, "fetch_peek", side_effect=failure, return_value=os.path.join(self.tmp, "home", "peek")), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            try:
+                vivarc.main(["--app", self.app, "--data-dir", self.data, "install"])
+            except SystemExit as stop:
+                return 0 if stop.code is None else stop.code
+        return 0
+
+    def test_exits_3_when_peek_failed_during_an_update(self):
+        self.assertEqual(self.install_exit_code(peek_fails=True, updating=True), 3)
+
+    def test_a_plain_install_still_exits_0_when_peek_failed(self):
+        self.assertEqual(self.install_exit_code(peek_fails=True, updating=False), 0)
+
+    def test_exits_0_when_peek_worked_during_an_update(self):
+        self.assertEqual(self.install_exit_code(peek_fails=False, updating=True), 0)
 
 
 if __name__ == "__main__":
