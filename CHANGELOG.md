@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide.
+
 ## 0.1.41 - 2026-11-29
 - **Open the Vivarc Guide from Vivarc Settings**: a **Vivarc Guide** button in the Settings panel's footer, and **Vivarc Guide** in the sidebar's right-click menu, reopen the guide page that a new profile shows (#230).
 - **A new look for the Vivarc Guide**: the page that opens in a new profile is laid out like Vivarc itself, with a live command bar demo, a theme preview and the full list of keyboard shortcuts (#231).
