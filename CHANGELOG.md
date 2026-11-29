@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
-- **Release notes after an update open the full releases list**, so you can scroll back through every release you skipped, not only the latest one.
+## 0.1.40 - 2026-11-29
+- **Release notes after an update open the full releases list**, so you can scroll back through every release you skipped, not only the latest one (#228).
+- **Pin to {folder} in the command bar**: type `pin to` and pick one of the space's pinned folders to pin the current page into it. A page already pinned in the space moves there; favorites stay where they are (#227).
 
 ## 0.1.39 - 2026-11-29
 - **Update Vivarc closes its Terminal window when done** on macOS, 2 seconds after a successful update. The window stays open when the update failed or fell back (offline, `git pull` failed, Peek skipped) so you can read why. The first time, macOS may ask to let Terminal control Terminal. The change applies from the update after the one that installs it (#225).
