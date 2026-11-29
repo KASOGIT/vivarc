@@ -133,10 +133,11 @@
     setTimeout(done, 60000);
   };
 
-  const openPin = async (node) => {
-    const tab = await chrome.tabs.create({ url: node.url });
+  const openPin = async (node, active = true) => {
+    const tab = await chrome.tabs.create({ url: node.url, active });
     await writeExt(tab.id, { [pinLinks.PIN]: node.id });
     recordHome(tab.id, node.id);
+    return tab;
   };
 
   // A favorite has one tab for every space, like Arc's: when its tab is in another space, it comes to this one
@@ -298,6 +299,7 @@
         if (!drag) return;
         node.classList.add("dragging");
         document.querySelector("#browser")?.classList.add("vm-dragging");
+        showPageDrop(payload);
       });
     });
     node.addEventListener("dragend", () => {
@@ -306,7 +308,53 @@
       node.classList.remove("dragging");
       document.querySelector("#browser")?.classList.remove("vm-dragging");
       clearDrop();
+      removePageDrop();
     });
+  };
+
+  // Dropping a tab, pin or favorite on the left or right half of the page splits it in next to the active tab. The
+  // <webview> swallows drag events, so an overlay over #webview-container catches them. It is added a frame after
+  // dragstart (see wireDrag) and only when the drop would do something.
+  let pageDrop = null;
+  const removePageDrop = () => { pageDrop?.remove(); pageDrop = null; };
+  const splitDragged = (payload) => payload.type === "tab" ? payload.tab : boundTab(payload.node) ?? favoriteTabElsewhere(payload.node);
+  const showPageDrop = async (payload) => {
+    const container = document.querySelector("#webview-container");
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!container || !active || drag !== payload || pageDrop || (payload.type === "bm" && !payload.url)) return;
+    const dragged = splitDragged(payload) ?? { id: -1 };
+    const plan = window.__vm.commandBar.splitDropPlan({ active, dragged, side: "right", tabs: state.allTabs, newId: "" });
+    if (!plan) return;
+    const box = container.getBoundingClientRect();
+    const label = el("div", "vm-split-label");
+    label.append(el("span", "vm-split-mark", "◫"), el("span", "", ""));
+    const zone = el("div", "vm-split-zone");
+    zone.append(label);
+    pageDrop = el("div", "vm-split-drop");
+    pageDrop.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+    pageDrop.append(zone);
+    const sideOf = (e) => e.clientX < box.left + box.width / 2 ? "left" : "right";
+    pageDrop.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const side = sideOf(e);
+      pageDrop.dataset.side = side;
+      label.lastChild.textContent = `Add ${side} split`;
+    });
+    pageDrop.addEventListener("dragleave", () => { delete pageDrop?.dataset.side; });
+    pageDrop.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      const side = sideOf(e);
+      drag = null;
+      removePageDrop();
+      try {
+        let target = splitDragged(payload);
+        if (!target) target = await openPin(payload.node, false);
+        else if (payload.type === "bm" && !boundTab(payload.node)) await moveTabToSpace(target.id, state.active, false);
+        await window.__vm.commandBar.splitDrop(active, target, side);
+      } catch (err) { console.warn("[vivarc] split drop:", err); }
+    });
+    (document.querySelector("#browser") || document.body).append(pageDrop);
   };
 
   // zone: "before" | "after" | "into" depending on pointer position inside the target
