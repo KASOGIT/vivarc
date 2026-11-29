@@ -239,7 +239,9 @@
   .tabhint { display: none; flex: none; align-items: center; gap: 8px; color: var(--muted); font: 600 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
   .tabhint.on { display: inline-flex; }
   .tabhint kbd.press { transform: translateY(2px); background: color-mix(in oklab, var(--accent) 35%, transparent); }
-  .results { list-style: none; margin: 0; padding: 6px; border-top: 1px solid var(--line); min-height: 148px; }
+  .results { list-style: none; margin: 0; padding: 6px; border-top: 1px solid var(--line); overflow: hidden; }
+  .results:empty { padding: 0; border-top: 0; }
+  .slot { max-width: 640px; margin: 0 auto; min-height: 208px; }
   .results li {
     display: flex; align-items: center; gap: 12px; padding: 0 10px; height: 44px; border-radius: 10px;
     font-size: 0.95rem;
@@ -347,6 +349,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .replay { display: none; }
+    .slot { min-height: 0; }
     .card:hover, .btn:hover, .chip:hover, .sw:hover { transform: none; }
   }
 </style>
@@ -402,7 +405,7 @@
       <p class="lead fu" style="--n:2">A sidebar for your tabs, a command bar for everything else.</p>
 
       <div class="stage fu" style="--n:3">
-        <div class="demo" id="demo" aria-hidden="true">
+        <div class="slot"><div class="demo" id="demo" aria-hidden="true">
           <div class="bar">
             <span class="badge"><kbd>⌘</kbd><kbd>T</kbd></span>
             <span class="scope" id="scope">YouTube</span>
@@ -413,7 +416,7 @@
             <li><span class="ico"></span><span class="t">Open Settings</span><span class="h">Run</span></li>
             <li class="on"><span class="ico"></span><span class="t">Vivarc Settings</span><span class="h">Run</span></li>
           </ul>
-        </div>
+        </div></div>
         <div class="stage-foot replay"><button class="btn" type="button" id="replay" aria-label="Replay the command bar animation">Replay</button></div>
       </div>
 
@@ -583,8 +586,12 @@
   const demo = $("#demo"), typed = $("#typed"), scope = $("#scope"), hint = $("#tabhint"), tabkey = $("#tabkey"), list = $("#results");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rows = (items, on) => {
+    const from = list.offsetHeight;
+    list.getAnimations().forEach((a) => a.cancel());
     list.innerHTML = items.map(([t, h], i) =>
       `<li class="in${i === on ? " on" : ""}" style="--i:${i}"><span class="ico"></span><span class="t">${t}</span><span class="h">${h}</span></li>`).join("");
+    const to = list.offsetHeight;
+    if (!reduced && from !== to) list.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 220, easing: "cubic-bezier(.22,1,.36,1)" });
   };
   const scoped = (on) => demo.classList.toggle("scoped", on);
   const reset = () => { typed.textContent = ""; scoped(false); hint.classList.remove("on"); tabkey.classList.remove("press"); rows([], -1); };
