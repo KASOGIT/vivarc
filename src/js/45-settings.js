@@ -116,6 +116,9 @@
       guideButton.addEventListener("click", () => { close(); chrome.tabs.create({ url: guide.url }); });
       foot.append(guideButton);
     }
+    const redditButton = el("button", "vm-set-reddit", "Vivarc on Reddit");
+    redditButton.addEventListener("click", () => { close(); chrome.tabs.create({ url: window.__vm.communityUrl }); });
+    foot.append(redditButton);
     foot.append(el("div", "vm-set-note", "Saved for this profile."), reset);
     card.append(head, body, foot);
     overlay.append(card);

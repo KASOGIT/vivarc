@@ -3,6 +3,7 @@
 // All of it applies live.
 (() => {
   const cfg = window.__vm.config;
+  window.__vm.communityUrl = "https://www.reddit.com/r/vivarc/";
   if (cfg.autoConfigureProfiles === false) return;
 
   const get = async (path) => (await vivaldi.prefs.get(path))?.value;

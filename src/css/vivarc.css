@@ -879,8 +879,8 @@
 }
 .vm-set-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 12px 18px; }
 .vm-set-note { opacity: 0.5; font-size: 12.5px; margin-right: auto; }
-.vm-set-version, .vm-set-guide { opacity: 0.5; font-size: 12.5px; margin-right: 8px; background: none; border: 0; padding: 0; color: inherit; font-family: inherit; cursor: pointer; }
-.vm-set-version:hover, .vm-set-guide:hover { opacity: 1; text-decoration: underline; }
+.vm-set-version, .vm-set-guide, .vm-set-reddit { opacity: 0.5; font-size: 12.5px; margin-right: 8px; background: none; border: 0; padding: 0; color: inherit; font-family: inherit; cursor: pointer; }
+.vm-set-version:hover, .vm-set-guide:hover, .vm-set-reddit:hover { opacity: 1; text-decoration: underline; }
 
 /* Liquid glass (setting "glass"), after Apple's Human Interface Guidelines, Materials: glass is for the layer of controls
    and navigation (sidebar, menus, command bar, dialogs), never for the content layer, and never stacked on itself, so the
