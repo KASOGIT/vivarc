@@ -122,6 +122,51 @@
     await Promise.all(peers.map((t) => setExtData(t, { tiling: undefined })));
   };
 
+  // Dropping a tab on the left or right half of the page puts it in a tile group with the active tab. Returns the
+  // tiling to write per tab (null removes it), or null when nothing should happen. A group holds at most 4 tabs. The
+  // dragged tab leaves its own group, which is dissolved when only one tab would remain. Tabs take their order from
+  // tiling.index alone (measured in Vivaldi 8.3).
+  const MAX_PANES = 4;
+  const splitDropPlan = ({ active, dragged, side, tabs, newId }) => {
+    if (active.id === dragged.id) return null;
+    const tilingOfExt = (t) => {
+      try { return JSON.parse(t.vivExtData || "{}").tiling || null; } catch (_) { return null; }
+    };
+    const byIndex = (a, b) => tilingOfExt(a).index - tilingOfExt(b).index;
+    const known = (t) => (t.id === active.id ? active : t.id === dragged.id ? dragged : t);
+    const inGroup = (id) => tabs.map(known).filter((t) => tilingOfExt(t)?.id === id).sort(byIndex);
+    const activeOwn = tilingOfExt(active);
+    const activeTiling = activeOwn && inGroup(activeOwn.id).length > 1 ? activeOwn : null;
+    const draggedTiling = tilingOfExt(dragged);
+    const members = activeTiling ? inGroup(activeTiling.id).filter((t) => t.id !== dragged.id) : [active];
+    if (members.length >= MAX_PANES) return null;
+    const at = members.findIndex((t) => t.id === active.id);
+    const ordered = [...members];
+    ordered.splice(side === "left" ? at : at + 1, 0, dragged);
+    const layout = activeTiling?.layout || "row";
+    const plan = ordered.map((t, index) => ({ id: t.id, tiling: { id: newId, layout, type: "selection", index } }));
+    if (draggedTiling && draggedTiling.id !== activeTiling?.id) {
+      const left = inGroup(draggedTiling.id).filter((t) => t.id !== dragged.id);
+      if (left.length === 1) plan.push({ id: left[0].id, tiling: null });
+      else left.forEach((t, index) => plan.push({ id: t.id, tiling: { ...tilingOfExt(t), index } }));
+    }
+    return plan;
+  };
+  // Applies the plan above to the real tabs, then shows the dragged one. Like splitView, the tiles are written
+  // together and once more shortly after, because Vivaldi only honours the layout when every tile gets its data at once.
+  const splitDrop = async (activeTab, draggedTab, side) => {
+    const [tabs, active, dragged] = await Promise.all([
+      chrome.tabs.query({ currentWindow: true }), chrome.tabs.get(activeTab.id), chrome.tabs.get(draggedTab.id)]);
+    const newId = crypto.randomUUID();
+    const plan = splitDropPlan({ active, dragged, side, tabs, newId });
+    if (!plan) return false;
+    const write = (entries) => Promise.all(entries.map(({ id, tiling }) => setExtData({ id }, { tiling })));
+    await write(plan);
+    setTimeout(() => write(plan.filter(({ tiling }) => tiling?.id === newId)).catch(() => {}), 400);
+    await chrome.tabs.update(dragged.id, { active: true });
+    return true;
+  };
+
   // Quick actions, matched against what is typed. `tab` actions apply to the page behind the bar.
   const ACTIONS = [
     { label: "View History", words: "history visited", run: () => openPage("vivaldi://history") },
@@ -599,7 +644,7 @@
     return true;
   };
 
-  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView };
+  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView, splitDropPlan, splitDrop };
   if (!window.addEventListener || !window.__vm?.onShortcut) return;
 
   window.addEventListener("vm-open-command-bar", () => open(null));

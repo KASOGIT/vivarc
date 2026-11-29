@@ -1003,3 +1003,34 @@
 #browser.vm-on.vm-density-comfortable { --vm-row-h: 38px; --vm-fav-h: 50px; --vm-fav-ico: 26px; --vm-fav-gap: 10px; }
 #browser.vm-on.vm-corners-sharp { --vm-r-1: 3px; --vm-r-2: 4px; --vm-r-3: 6px; --vm-r-4: 7px; --vm-r-5: 9px; }
 #browser.vm-on.vm-corners-round { --vm-r-1: 8px; --vm-r-2: 11px; --vm-r-3: 17px; --vm-r-4: 20px; --vm-r-5: 25px; }
+
+/* Drop a tab on the page to split it: an overlay over #webview-container, because the <webview> swallows drag events. */
+.vm-split-drop { position: fixed; z-index: 100001; background: transparent; app-region: no-drag; }
+.vm-split-zone {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: calc(50% - 12px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--vm-r-5);
+  background: color-mix(in srgb, var(--vm-accent) 28%, transparent);
+  border: 2px solid color-mix(in srgb, var(--vm-accent) 70%, transparent);
+  pointer-events: none;
+}
+.vm-split-drop[data-side] .vm-split-zone { display: flex; }
+.vm-split-drop[data-side="right"] .vm-split-zone { left: calc(50% + 4px); }
+.vm-split-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--vm-r-full);
+  font-size: 14px;
+  color: var(--vm-text);
+  background: var(--vm-surface);
+  border: 1px solid var(--vm-fill-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
