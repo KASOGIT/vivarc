@@ -629,6 +629,21 @@ def _cmd_quote(path):
     return '"' + path.replace("%", "%%") + '"'
 
 
+CLOSE_TERMINAL_WINDOW = [
+    "on run argv",
+    "delay 3",
+    'tell application "Terminal"',
+    "repeat with w in windows",
+    "if (tty of selected tab of w) is (item 1 of argv) and (count of tabs of w) is 1 then",
+    "close w",
+    "exit repeat",
+    "end if",
+    "end repeat",
+    "end tell",
+    "end run",
+]
+
+
 def command_script(purpose, subcommand, app=None, python=None, data=None):
     if IS_WIN:
         app, data = app or DEFAULT_APP, data or DEFAULT_DATA
@@ -648,6 +663,11 @@ def command_script(purpose, subcommand, app=None, python=None, data=None):
             f"/usr/bin/python3 {shlex.quote(os.path.join(HERE, 'vivarc.py'))} {subcommand}\n"
             "status=$?\n"
             "open -a Vivaldi\n"
+            'if [ "$status" -eq 0 ] && tty=$(tty); then\n'
+            "  nohup osascript"
+            + "".join(f" -e {shlex.quote(line)}" for line in CLOSE_TERMINAL_WINDOW) +
+            ' "$tty" >/dev/null 2>&1 &\n'
+            "fi\n"
             "exit $status\n")
 
 
