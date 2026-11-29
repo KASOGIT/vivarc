@@ -45,7 +45,15 @@ Risk: this is the first page a new user sees. It must load instantly and meet AA
 
 ## Decision
 
-_Pending: see open questions._
+Decided by the maintainer on 2026-11-29.
+
+- Direction A, "The guide is the browser".
+- Fonts: option (b), Bricolage Grotesque (OFL) embedded as a base64 woff2 in `index.html`. The maintainer approved this as a new asset dependency. It is a static font file with no runtime code and no install code change. Body text and labels stay on system fonts (system UI and `ui-monospace`).
+- Settings: a footer button in the settings overlay and a sidebar context menu item.
+- Command bar demo: auto-plays once when scrolled into view, with a replay control. Under reduced motion it shows a still frame.
+- Tint switcher: kept, labeled as a preview.
+- Content extras: a keyword drift test, and the missing shortcuts added to the table.
+- Two PRs: `feat(settings)` (button and menu item, spec-first), then `feat(guide)` (redesign, font, drift test, shortcuts).
 
 ## Spec
 
@@ -57,6 +65,15 @@ _Pending: see open questions._
 - Overlay footer, when `config.startUrl` is set: a `.vm-set-guide` button with text "Vivarc Guide", after `.vm-set-version`. A click closes the overlay, then calls `chrome.tabs.create({ url: startUrl })`.
 - When `startUrl` is missing: no `.vm-set-guide` button.
 - CSS: `.vm-set-guide` reuses the `.vm-set-version` rules (`src/css/vivarc.css:882-883`).
+- Sidebar panel context menu: a "Vivarc Guide" item right after "Vivarc Settings…" (`src/js/10-sidebar.js:1503`) opens `config.startUrl` in a new tab. It is left out when `startUrl` is missing. It reuses `guideLink`, so its logic is covered by the same spec; the menu itself has no harness and is checked by hand.
+
+### Embedded font
+
+- Source: Bricolage Grotesque variable TTF from the `google/fonts` repo (`ofl/bricolagegrotesque`), version and commit recorded in the file.
+- Subset once at development time with fonttools (`pyftsubset`) in a throwaway venv: Basic Latin, Latin-1, and the punctuation and symbols the page uses (including ⌘ ⌥ ⇧ ⌃ ⇥ if the font has them; otherwise `<kbd>` stays on the system font). Keep the `wght` and `opsz` axes, output woff2. fonttools is not added to the repo.
+- Embedded in a single `@font-face` with a `data:font/woff2;base64,...` URL and `font-display: swap`, used only for headings and the hero.
+- An HTML comment above the `@font-face` carries the copyright line, "Licensed under the SIL Open Font License 1.1", the OFL URL and the source commit. The font's own name table keeps its license fields.
+- Size budget: the base64 font adds at most 80 KB. The whole page stays under 150 KB.
 
 ### Guide page
 
@@ -67,6 +84,8 @@ _Pending: see open questions._
 - All motion runs under `prefers-reduced-motion: no-preference`. Scroll-linked effects sit behind `@supports (animation-timeline: view())`.
 - Dark by default, light via `prefers-color-scheme`. Every accent tint meets AA contrast in both.
 - Windows script kept: symbol map, `data-win`, `python vivarc.py import-arc`.
+- Shortcut table adds Ctrl+Tab and the space and profile shortcuts, taken from `KEYS` in `vivarc.py:84` for both macOS and Windows (with `data-win` wherever the Windows chord is not a plain ⌘ to Ctrl swap).
+- Tint switcher: swatches for the light presets in `src/js/40-theme.js` (Rose, Amber, Mint, Sky, Lilac) plus the default accent. Clicking one re-tints the page for this visit only (nothing saved). Labeled as a preview of Vivarc themes.
 
 ## Test plan
 
@@ -74,14 +93,13 @@ _Pending: see open questions._
   - the `guideLink` cases above;
   - overlay with `startUrl`: the button exists, a click gives `created == [{ url: startUrl }]`, `isOpen()` false;
   - overlay without `startUrl`: no button.
+- New `tests/test_guide.py` (`python3 -m unittest discover -s tests -p test_guide.py`), written first:
+  - the set of search keywords shown in `src/start/index.html` equals the set of keywords in `SEED` in `src/js/20-command-bar.js`; it fails today if they have drifted, and fails when someone adds a keyword to one side only;
+  - the page contains an `@font-face` with a `data:font/woff2;base64,` source and the text "SIL Open Font License";
+  - the page makes no network request: no `http://` or `https://` in any `src=`, `href=` of a `<link>`, or CSS `url(` (links in `<a href>` are allowed).
 - All tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.cjs`.
 - Guide (exempt from spec-first): `./vivarc.py apply`, then check by hand in a throwaway profile: dark and light, reduced motion, every tint, narrow window, keys as they read on Windows (the platform toggle or the Windows CI path).
 
 ## Open questions
 
-1. Visual direction: A, B or C?
-2. Fonts: system fonts only (a), or is a display font worth the escalation (b or c)?
-3. Settings entry: footer button only, or also the sidebar context menu?
-4. Command bar demo: play when scrolled into view, or play on click?
-5. Tint switcher: is it fine that it previews accent colors without reflecting the user's real space theme?
-6. Content: add a test that checks the search keyword list against `SEED` in `20-command-bar.js`? Add Ctrl+Tab and the space and profile shortcuts (in `KEYS`, missing from the table)?
+None.
