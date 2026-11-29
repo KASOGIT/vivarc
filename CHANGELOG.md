@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
-- **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide.
+## 0.1.42 - 2026-11-30
+- **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide (#234).
+- **A logo and a new tagline**: Vivarc now has a logo, and its tagline is "Arc lives on in Vivaldi.", in the README and at the top of the Vivarc Guide (#233).
 
 ## 0.1.41 - 2026-11-29
 - **Open the Vivarc Guide from Vivarc Settings**: a **Vivarc Guide** button in the Settings panel's footer, and **Vivarc Guide** in the sidebar's right-click menu, reopen the guide page that a new profile shows (#230).
