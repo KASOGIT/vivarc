@@ -6,6 +6,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -67,6 +68,74 @@ class UpdateCommandFile(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
         with open(log) as f:
             self.assertEqual(f.read().strip(), "-a Vivaldi")
+
+    def run_script(self, update_code, tty_ok=True):
+        """Runs the generated script with stub binaries on PATH. Returns (result, seconds, osascript log path)."""
+        fake = os.path.join(self.tmp, "app")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "vivarc.py"), "w") as f:
+            f.write(f"import sys; sys.exit({update_code})\n")
+        bin_dir = os.path.join(self.tmp, "bin")
+        os.makedirs(bin_dir)
+        osa_log = os.path.join(self.tmp, "osascript.log")
+        tty_body = "echo /dev/ttys099" if tty_ok else "echo 'not a tty'; exit 1"
+        stubs = {
+            "open": f'echo "$@" >> "{os.path.join(self.tmp, "open.log")}"',
+            # logs at once, then stays alive 3 s like the real "delay 3", so a script that waits for it is caught
+            "osascript": f'for a in "$@"; do echo "$a"; done >> "{osa_log}"\nsleep 3',
+            "tty": tty_body,
+        }
+        for name, body in stubs.items():
+            with open(os.path.join(bin_dir, name), "w") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(os.path.join(bin_dir, name), 0o755)
+        with mock.patch.object(vivarc, "HERE", fake):
+            vivarc.write_update_command(self.path)
+        start = time.monotonic()
+        result = subprocess.run(["/bin/bash", self.path], env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+        return result, time.monotonic() - start, osa_log
+
+    def wait_for_log(self, log, seconds):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline and not os.path.exists(log):
+            time.sleep(0.05)
+        if not os.path.exists(log):
+            return None
+        time.sleep(0.2)
+        with open(log) as f:
+            return f.read()
+
+    def test_closes_its_own_terminal_window_after_a_successful_update(self):
+        result, seconds, osa_log = self.run_script(0)
+        self.assertEqual(result.returncode, 0)
+        called_with = self.wait_for_log(osa_log, 2)
+        self.assertIsNotNone(called_with, "osascript was not called after a successful update")
+        for expected in ("Terminal", "close", "/dev/ttys099", "delay 3"):
+            self.assertIn(expected, called_with)
+
+    def test_only_closes_a_window_that_has_a_single_tab(self):
+        result, seconds, osa_log = self.run_script(0)
+        called_with = self.wait_for_log(osa_log, 2)
+        self.assertIsNotNone(called_with, "osascript was not called after a successful update")
+        self.assertRegex(called_with, r"(?i)count of tabs|number of tabs")
+
+    def test_does_not_wait_for_the_delay_before_exiting(self):
+        result, seconds, osa_log = self.run_script(0)
+        self.assertEqual(result.returncode, 0)
+        self.assertLess(seconds, 2)
+        self.assertIsNotNone(self.wait_for_log(osa_log, 2), "osascript was not called after a successful update")
+
+    def test_leaves_the_window_open_when_the_update_fails(self):
+        result, seconds, osa_log = self.run_script(3)
+        self.assertEqual(result.returncode, 3)
+        self.assertIsNone(self.wait_for_log(osa_log, 1))
+        with open(os.path.join(self.tmp, "open.log")) as f:
+            self.assertEqual(f.read().strip(), "-a Vivaldi")
+
+    def test_leaves_the_window_alone_and_exits_0_when_there_is_no_terminal(self):
+        result, seconds, osa_log = self.run_script(0, tty_ok=False)
+        self.assertEqual(result.returncode, 0)
+        self.assertIsNone(self.wait_for_log(osa_log, 1))
 
     def test_removal_only_touches_a_file_made_by_vivarc(self):
         vivarc.write_update_command(self.path)
