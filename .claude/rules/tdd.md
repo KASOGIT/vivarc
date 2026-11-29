@@ -15,6 +15,7 @@ Applies to feature and fix work that changes behavior. Exempt: pure refactors, l
 - One test: add `-k <name>` to the line above
 - All tests: `python3 -m unittest discover -s tests`
 - Type-check, lint: none
+- The suites print app output (`Vivarc removed...`), so `| tail` can miss the runner's summary. Capture it with `python3 -m unittest discover -s tests 2>err.txt; grep -E '^(Ran|OK|FAILED)' err.txt`.
 
 Run from the repo root with `discover -s tests`: there is no `tests/__init__.py` and the suites import `jsrun` and `platforms` as top-level modules. The JS suites skip without `node`, so check it is on PATH before trusting a green run.
 

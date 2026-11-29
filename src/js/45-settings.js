@@ -88,6 +88,8 @@
     ? { label: `Vivarc ${version}`, url: `https://github.com/KASOGIT/vivarc/releases/tag/v${version}` }
     : null);
 
+  const guideLink = (startUrl) => (startUrl ? { label: "Vivarc Guide", url: startUrl } : null);
+
   const open = () => {
     if (!window.__vm.cssLoaded) return;
     if (overlay) return close();
@@ -108,6 +110,12 @@
       version.addEventListener("click", () => { close(); chrome.tabs.create({ url: link.url }); });
       foot.append(version);
     }
+    const guide = guideLink(window.__vm.config.startUrl);
+    if (guide) {
+      const guideButton = el("button", "vm-set-guide", guide.label);
+      guideButton.addEventListener("click", () => { close(); chrome.tabs.create({ url: guide.url }); });
+      foot.append(guideButton);
+    }
     foot.append(el("div", "vm-set-note", "Saved for this profile."), reset);
     card.append(head, body, foot);
     overlay.append(card);
@@ -115,7 +123,7 @@
     (document.querySelector("#browser") || document.body).append(overlay);
   };
 
-  window.__vm.settingsPanel = { versionLink };
+  window.__vm.settingsPanel = { versionLink, guideLink };
 
   window.__vm.onShortcut((key) => { if (key === "esc") close(); });
   window.addEventListener("vm-open-settings", open);
