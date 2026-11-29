@@ -86,3 +86,45 @@ test('typing "pin" keeps the 3 action cap, folder rows right after Add This Tab 
   await b.type('pin');
   assert.deepEqual(b.actionLabels(), ['Pin This Tab', 'Add This Tab to Favorites', 'Pin to Work']);
 });
+
+test('typing "fold" shows only the folder actions, not the Pin to rows', async () => {
+  const b = await bar({ folders: [{ id: 'f1', title: 'Work' }, { id: 'f2', title: 'Reading' }, { id: 'f3', title: 'Docs' }] });
+  await b.type('fold');
+  assert.deepEqual(b.actionLabels(), ['Collapse All Folders', 'Expand All Folders']);
+});
+
+test('typing "new" does not let folder titles starting with New take the action cap', async () => {
+  const b = await bar({ folders: [{ id: 'n1', title: 'News' }, { id: 'n2', title: 'New Projects' }] });
+  await b.type('new');
+  assert.deepEqual(b.labels().filter(l => l && l.startsWith('Pin to ')), []);
+  assert.ok(b.labels().includes('New Window'), 'New Window must stay visible');
+});
+
+test('typing a folder title ("rea") does not match a Pin to row', async () => {
+  const b = await bar({ folders: [{ id: 'f2', title: 'Reading' }] });
+  await b.type('rea');
+  assert.ok(!b.labels().includes('Pin to Reading'));
+});
+
+test('typing "copy" keeps Copy Current URL first and shows no Pin to row for a folder named Copy desk', async () => {
+  const b = await bar({ folders: [{ id: 'c1', title: 'Copy desk' }] });
+  await b.type('copy');
+  assert.equal(b.actionLabels()[0], 'Copy Current URL');
+  assert.deepEqual(b.labels().filter(l => l && l.startsWith('Pin to ')), []);
+});
+
+test('an empty folder title shows as Untitled and pins into that folder', async () => {
+  const b = await bar({ folders: [{ id: 'u1', title: '' }] });
+  await b.type('pin to');
+  assert.ok(b.actionLabels().includes('Pin to Untitled'));
+  await b.arrowTo('Pin to Untitled');
+  await b.press('Enter');
+  assert.deepEqual(b.pinned, [{ tabId: 5, folderId: 'u1' }]);
+  assert.deepEqual(b.toasts, ['Pinned to Untitled']);
+});
+
+test('typing "pi" shows Pin to Work among the actions (label prefix)', async () => {
+  const b = await bar({ folders: [{ id: 'f1', title: 'Work' }] });
+  await b.type('pi');
+  assert.ok(b.actionLabels().includes('Pin to Work'));
+});

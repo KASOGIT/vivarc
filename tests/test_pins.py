@@ -220,5 +220,33 @@ class FolderList(unittest.TestCase):
         self.assertEqual(js("pins.folders(root)", root=root), [])
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class FolderPath(unittest.TestCase):
+    ROOT = {"id": "P", "children": [
+        {"id": "b1", "url": "https://a.test"},
+        {"id": "f1", "title": "Work", "children": [
+            {"id": "f2", "title": "Reading", "children": [
+                {"id": "f4", "title": "Deep", "children": []}]}]},
+        {"id": "f3", "title": "Home", "children": []}]}
+
+    def path(self, id):
+        return js("pins.folderPath(root, id)", root=self.ROOT, id=id)
+
+    def test_a_nested_folder_gives_every_ancestor_down_to_itself(self):
+        self.assertEqual(self.path("f4"), ["f1", "f2", "f4"])
+
+    def test_a_top_level_folder_gives_only_itself(self):
+        self.assertEqual(self.path("f3"), ["f3"])
+
+    def test_a_bookmark_is_not_a_folder(self):
+        self.assertEqual(self.path("b1"), [])
+
+    def test_an_unknown_id_gives_no_path(self):
+        self.assertEqual(self.path("zz"), [])
+
+    def test_no_root_gives_no_path(self):
+        self.assertEqual(js("pins.folderPath(null, 'f1')"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
