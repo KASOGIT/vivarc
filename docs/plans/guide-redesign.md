@@ -50,7 +50,7 @@ Decided by the maintainer on 2026-11-29.
 - Direction A, "The guide is the browser".
 - Fonts: option (b), Bricolage Grotesque (OFL) embedded as a base64 woff2 in `index.html`. The maintainer approved this as a new asset dependency. It is a static font file with no runtime code and no install code change. Body text and labels stay on system fonts (system UI and `ui-monospace`).
 - Settings: a footer button in the settings overlay and a sidebar context menu item.
-- Command bar demo: auto-plays once when scrolled into view, with a replay control. Under reduced motion it shows a still frame.
+- Command bar demo: plays in a loop while in view and the page is visible; no replay control. Under reduced motion it shows a still frame.
 - Tint switcher: kept, labeled as a preview.
 - Content extras: a keyword drift test, and the missing shortcuts added to the table.
 - Two PRs, one `/feature` run each, settings first:
