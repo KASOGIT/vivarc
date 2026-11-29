@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const source = name => fs.readFileSync(path.join(__dirname, '../src/js', name), 'utf8');
 
-const NOTES = 'https://github.com/KASOGIT/vivarc/releases/tag/v0.1.37';
+const NOTES = 'https://github.com/KASOGIT/vivarc/releases';
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
 
 function profile(initial = {}) {
