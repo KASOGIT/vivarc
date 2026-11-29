@@ -39,7 +39,7 @@ Make the Vivarc Guide (the page opened after first install) as polished as ardia
 
 ## Recommendation
 
-Direction A with delivery (a), in two PRs: `feat(settings)` first (spec-first), then `feat(guide)`, each with a CHANGELOG line. A teaches the product by looking like it, reuses the mod's own tokens and presets, and is the furthest from ardia: dark glass and saturated color against paper and paint, 14px radii against 2-3px. Nothing on this path is on the escalation list.
+Superseded on fonts by the Decision below (delivery (b) chosen). The original recommendation was direction A with delivery (a), in two PRs: `feat(settings)` first (spec-first), then `feat(guide)`, each with a CHANGELOG line. A teaches the product by looking like it, reuses the mod's own tokens and presets, and is the furthest from ardia: dark glass and saturated color against paper and paint, 14px radii against 2-3px. Nothing on this path is on the escalation list.
 
 Risk: this is the first page a new user sees. It must load instantly and meet AA contrast for every tint, in both color schemes.
 
@@ -53,7 +53,9 @@ Decided by the maintainer on 2026-11-29.
 - Command bar demo: auto-plays once when scrolled into view, with a replay control. Under reduced motion it shows a still frame.
 - Tint switcher: kept, labeled as a preview.
 - Content extras: a keyword drift test, and the missing shortcuts added to the table.
-- Two PRs: `feat(settings)` (button and menu item, spec-first), then `feat(guide)` (redesign, font, drift test, shortcuts).
+- Two PRs, one `/feature` run each, settings first:
+  - `feat(settings)`: the button and the menu item, spec-first. It also updates the CHANGELOG, and the README line that lists where the guide opens (README:37).
+  - `feat(guide)`: the redesign, the font, the drift test, the shortcuts. It also updates the CHANGELOG.
 
 ## Spec
 
@@ -69,11 +71,17 @@ Decided by the maintainer on 2026-11-29.
 
 ### Embedded font
 
-- Source: Bricolage Grotesque variable TTF from the `google/fonts` repo (`ofl/bricolagegrotesque`), version and commit recorded in the file.
-- Subset once at development time with fonttools (`pyftsubset`) in a throwaway venv: Basic Latin, Latin-1, and the punctuation and symbols the page uses (including ⌘ ⌥ ⇧ ⌃ ⇥ if the font has them; otherwise `<kbd>` stays on the system font). Keep the `wght` and `opsz` axes, output woff2. fonttools is not added to the repo.
-- Embedded in a single `@font-face` with a `data:font/woff2;base64,...` URL and `font-display: swap`, used only for headings and the hero.
-- An HTML comment above the `@font-face` carries the copyright line, "Licensed under the SIL Open Font License 1.1", the OFL URL and the source commit. The font's own name table keeps its license fields.
-- Size budget: the base64 font adds at most 80 KB. The whole page stays under 150 KB.
+Checked on 2026-11-29 against the `google/fonts` copy (`ofl/bricolagegrotesque/BricolageGrotesque[opsz,wdth,wght].ttf`, 408 KB, axes opsz 12-96, wght 200-800, wdth 75-100).
+
+- License: OFL 1.1. Copyright line, verbatim: "Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)". It names no Reserved Font Name, so a subset can keep the name.
+- Subset once at development time with fonttools 4.69 in a throwaway venv (`pip install fonttools brotli`). fonttools is not added to the repo. Steps:
+  1. `fontTools.varLib.instancer.instantiateVariableFont(font, {"wdth": 100, "opsz": 96, "wght": (200, 800)})`: pins width and optical size, keeps the weight axis.
+  2. Subset to U+0020-007E, U+00A0-00FF and ’ ‘ “ ” … – — · → ← ↑ ↓ •, with every layout feature and every name ID (`name_IDs=["*"]`, so IDs 13 and 14, license and license URL, stay in the file), flavor woff2.
+- Measured: 43.0 KB woff2, 57.3 KB as base64. For comparison: all axes 190 KB, width pinned only 113 KB, static 800 31 KB.
+- The font has no ⌘ ⌥ ⇧ ⌃ ⇥ ↵ glyphs. `<kbd>` and the demo's key labels stay on the system font.
+- Embedded in a single `@font-face` (`font-weight: 200 800`) with a `data:font/woff2;base64,...` URL and `font-display: swap`, used only for headings and the hero.
+- An HTML comment above the `@font-face` carries the source commit and the full text of the font's `OFL.txt` (4.4 KB, copyright line included), so the license travels with the font as OFL requires.
+- Size budget: the page stays under 150 KB in total.
 
 ### Guide page
 
@@ -85,7 +93,11 @@ Decided by the maintainer on 2026-11-29.
 - Dark by default, light via `prefers-color-scheme`. Every accent tint meets AA contrast in both.
 - Windows script kept: symbol map, `data-win`, `python vivarc.py import-arc`.
 - Shortcut table adds Ctrl+Tab and the space and profile shortcuts, taken from `KEYS` in `vivarc.py:84` for both macOS and Windows (with `data-win` wherever the Windows chord is not a plain ⌘ to Ctrl swap).
-- Tint switcher: swatches for the light presets in `src/js/40-theme.js` (Rose, Amber, Mint, Sky, Lilac) plus the default accent. Clicking one re-tints the page for this visit only (nothing saved). Labeled as a preview of Vivarc themes.
+- Tint switcher: five swatches, each pairing a light preset with its dark counterpart in `src/js/40-theme.js`, plus the default accent: Rose/Ruby, Amber/Ochre, Mint/Forest, Sky/Ocean, Lilac/Violet. Clicking one re-tints the page for this visit only (nothing saved). Labeled as a preview of Vivarc themes.
+  - Dark scheme: the accent is the 0.86 preset (for example Rose `oklch(0.86 0.07 15)`), used for text, links, fills and focus rings.
+  - Light scheme: the accent is the 0.56 counterpart (for example Ruby `oklch(0.56 0.13 15)`), used only for fills, borders, focus rings and text of 24px or larger (3:1 is enough there). Smaller accent text and links use the same hue and chroma at L 0.45.
+  - The background mesh takes the accent hue at low chroma in both schemes.
+  - Default accent: the current `oklch(0.72 0.13 275)` in dark, and the same hue at L 0.56 (fills) and L 0.45 (text) in light.
 
 ## Test plan
 
@@ -94,9 +106,10 @@ Decided by the maintainer on 2026-11-29.
   - overlay with `startUrl`: the button exists, a click gives `created == [{ url: startUrl }]`, `isOpen()` false;
   - overlay without `startUrl`: no button.
 - New `tests/test_guide.py` (`python3 -m unittest discover -s tests -p test_guide.py`), written first:
-  - the set of search keywords shown in `src/start/index.html` equals the set of keywords in `SEED` in `src/js/20-command-bar.js`; it fails today if they have drifted, and fails when someone adds a keyword to one side only;
+  - the set of search keywords shown in `src/start/index.html` equals the set of first elements of the `SEED` entries in `src/js/20-command-bar.js` (`["az", "Amazon", url]`). They match today (18 each), so this assertion passes from the start: it guards future drift and is checked once by removing a chip by hand;
   - the page contains an `@font-face` with a `data:font/woff2;base64,` source and the text "SIL Open Font License";
   - the page makes no network request: no `http://` or `https://` in any `src=`, `href=` of a `<link>`, or CSS `url(` (links in `<a href>` are allowed).
+  - The font assertion fails until the redesign lands; it is the one to watch fail first.
 - All tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.cjs`.
 - Guide (exempt from spec-first): `./vivarc.py apply`, then check by hand in a throwaway profile: dark and light, reduced motion, every tint, narrow window, keys as they read on Windows (the platform toggle or the Windows CI path).
 
