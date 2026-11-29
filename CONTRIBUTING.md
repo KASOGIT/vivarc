@@ -10,7 +10,7 @@ Contributions are very welcome, and it means a lot that you are here. Vivarc is 
 - **Improve the docs**: clearer install steps, better screenshots, typos.
 - **Review code.** Reading a pull request and saying "this was unclear to me" is a real contribution.
 
-If you plan something big, open an issue first so we can agree on the approach before you spend time on it. Small fixes can go straight to a pull request.
+If you plan something big, open an issue first so we can agree on the approach before you spend time on it. Small fixes can go straight to a pull request. For questions, or to talk an idea through with other users first, post on [r/vivarc](https://www.reddit.com/r/vivarc/).
 
 ## Reporting a bug
 

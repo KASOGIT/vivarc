@@ -14,6 +14,7 @@
   <img alt="macOS and Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey">
   <img alt="Vivaldi 8" src="https://img.shields.io/badge/Vivaldi-8.x-ef3939">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
+  <a href="https://www.reddit.com/r/vivarc/"><img alt="r/vivarc on Reddit" src="https://img.shields.io/badge/reddit-r%2Fvivarc-ff4500"></a>
 </p>
 
 <p align="center">
