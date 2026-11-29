@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- **Drag a tab onto the page to split it**: drop a tab, pin or favorite from the sidebar on the left or right half of the page and it opens beside the active tab, up to 4 panes. A tab that is already in another split leaves it.
+## 0.1.38 - 2026-11-29
+- **Drag a tab onto the page to split it**: drop a tab, pin or favorite from the sidebar on the left or right half of the page and it opens beside the active tab, up to 4 panes. A tab that is already in another split leaves it (#223).
 
 ## 0.1.37 - 2026-11-28
 - **Release notes open after an update**: the first time Vivaldi starts after a Vivarc update, what changed opens in a new tab. Switch it off with **Show release notes after an update** in Vivarc Settings (#220).
