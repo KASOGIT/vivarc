@@ -349,6 +349,7 @@
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
+      clearDrop();
       const side = sideOf(e);
       pageDrop.dataset.side = side;
       label.lastChild.textContent = `Add ${side} split`;

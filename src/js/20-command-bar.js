@@ -135,7 +135,8 @@
     const byIndex = (a, b) => tilingOfExt(a).index - tilingOfExt(b).index;
     const known = (t) => (t.id === active.id ? active : t.id === dragged.id ? dragged : t);
     const inGroup = (id) => tabs.map(known).filter((t) => tilingOfExt(t)?.id === id).sort(byIndex);
-    const activeTiling = tilingOfExt(active);
+    const activeOwn = tilingOfExt(active);
+    const activeTiling = activeOwn && inGroup(activeOwn.id).length > 1 ? activeOwn : null;
     const draggedTiling = tilingOfExt(dragged);
     const members = activeTiling ? inGroup(activeTiling.id).filter((t) => t.id !== dragged.id) : [active];
     if (members.length >= MAX_PANES) return null;
