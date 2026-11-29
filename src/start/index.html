@@ -252,13 +252,6 @@
   .results li.on { background: color-mix(in oklab, var(--accent) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 38%, transparent); }
   .results li.on .ico { background: var(--accent); }
   .results li.on .h::after { content: "  \21B5"; font-family: var(--mono); }
-  .stage-foot { max-width: 640px; margin: 14px auto 0; display: flex; justify-content: flex-end; }
-  .btn {
-    font: 600 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent);
-    border: 1px solid var(--line); border-radius: var(--r-full); padding: 7px 14px; cursor: pointer;
-  }
-  .btn:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); transform: translateY(-1px); }
 
   /* Tint switcher */
   .tints { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-top: 28px; }
@@ -330,7 +323,6 @@
     .rail a { transition: background 180ms var(--ease), color 180ms var(--ease); }
     .card { transition: transform 200ms var(--ease), border-color 200ms var(--ease), box-shadow 200ms var(--ease); }
     .tabhint kbd { transition: transform 120ms ease, background 120ms ease; }
-    .btn { transition: border-color 180ms var(--ease), transform 180ms var(--ease); }
     .sw { transition: transform 180ms var(--ease), box-shadow 180ms var(--ease); }
     tbody tr { transition: background 160ms ease; }
     .chip { transition: border-color 180ms var(--ease), transform 180ms var(--ease); }
@@ -348,9 +340,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .replay { display: none; }
     .slot { min-height: 0; }
-    .card:hover, .btn:hover, .chip:hover, .sw:hover { transform: none; }
+    .card:hover, .chip:hover, .sw:hover { transform: none; }
   }
 </style>
 </head>
@@ -417,7 +408,6 @@
             <li class="on"><span class="ico"></span><span class="t">Vivarc Settings</span><span class="h">Run</span></li>
           </ul>
         </div></div>
-        <div class="stage-foot replay"><button class="btn" type="button" id="replay" aria-label="Replay the command bar animation">Replay</button></div>
       </div>
 
       <div class="tints fu" style="--n:4" role="group" aria-labelledby="tint-label">
@@ -596,8 +586,7 @@
   const scoped = (on) => demo.classList.toggle("scoped", on);
   const reset = () => { typed.textContent = ""; scoped(false); hint.classList.remove("on"); tabkey.classList.remove("press"); rows([], -1); };
   let run = 0;
-  const play = async () => {
-    const id = ++run;
+  const cycle = async (id) => {
     const ok = () => id === run;
     const type = async (s) => {
       for (const ch of s) { if (!ok()) return false; typed.textContent += ch; await sleep(85); }
@@ -623,14 +612,19 @@
     reset(); await sleep(400);
     if (!await type("settings")) return;
     rows([["Open Settings", "Run"], ["Vivarc Settings", "Run"]], 1);
+    await sleep(1600);
   };
+  let running = false;
+  const start = async () => { const id = ++run; running = true; while (id === run) await cycle(id); };
+  const stop = () => { run++; running = false; };
   if (!reduced) {
-    let played = false;
-    const start = () => { if (!played) { played = true; play(); } };
-    new IntersectionObserver((entries, obs) => {
-      if (entries.some((e) => e.isIntersecting)) { obs.disconnect(); start(); }
-    }, { threshold: 0.6 }).observe(demo);
-    $("#replay").addEventListener("click", () => { played = true; play(); });
+    let inView = false;
+    const sync = () => {
+      const go = inView && !document.hidden;
+      if (go && !running) start(); else if (!go && running) stop();
+    };
+    new IntersectionObserver((entries) => { inView = entries[entries.length - 1].isIntersecting; sync(); }, { threshold: 0.3 }).observe(demo);
+    document.addEventListener("visibilitychange", sync);
   }
 })();
 </script>
