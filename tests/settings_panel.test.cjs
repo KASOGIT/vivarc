@@ -20,7 +20,10 @@ function element(tag) {
 const walk = (node) => [node, ...node.children.flatMap(walk)];
 const hasClass = (node, name) => String(node.className).split(/\s+/).includes(name);
 
-function load({ version } = {}) {
+function load({ version, startUrl } = {}) {
+  const config = {};
+  if (version !== undefined) config.version = version;
+  if (startUrl !== undefined) config.startUrl = startUrl;
   const body = element('body');
   const created = [];
   const left = [];
@@ -28,7 +31,7 @@ function load({ version } = {}) {
   const window = {
     __vm: {
       settings: { SCHEMA: [], sections: () => [], reset() {} },
-      config: version === undefined ? {} : { version },
+      config,
       cssLoaded: true,
       onShortcut() {},
       leave: (node) => { left.push(node); },
@@ -91,4 +94,56 @@ test('clicking the version closes the settings panel so the release notes are no
   walk(body).find((n) => hasClass(n, 'vm-set-version')).click();
   assert.equal(window.__vm.settings.isOpen(), false);
   assert.deepEqual(left, [overlay]);
+});
+
+const GUIDE_URL = 'file:///Users/x/.vivarc/start/index.html';
+
+test('the guide link points to the start page', () => {
+  const { panel } = load();
+  assert.equal(typeof panel.guideLink, 'function');
+  assert.deepEqual(JSON.parse(JSON.stringify(panel.guideLink(GUIDE_URL))), {
+    label: 'Vivarc Guide',
+    url: GUIDE_URL,
+  });
+});
+
+test('there is no guide link when the start page is unknown', () => {
+  const { panel } = load();
+  assert.equal(typeof panel.guideLink, 'function');
+  assert.equal(panel.guideLink(undefined), null);
+});
+
+test('there is no guide link when the start page is empty', () => {
+  const { panel } = load();
+  assert.equal(typeof panel.guideLink, 'function');
+  assert.equal(panel.guideLink(''), null);
+});
+
+test('the open panel shows a Vivarc Guide button, and a click opens the start page and closes the panel', () => {
+  const { open, body, window, left, created } = load({ startUrl: GUIDE_URL });
+  open();
+  const overlay = body.children[0];
+  const guide = walk(body).find((n) => hasClass(n, 'vm-set-guide'));
+  assert.ok(guide, 'an element with class vm-set-guide');
+  assert.equal(guide.textContent, 'Vivarc Guide');
+  guide.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ url: GUIDE_URL }]);
+  assert.equal(window.__vm.settings.isOpen(), false);
+  assert.deepEqual(left, [overlay]);
+});
+
+test('the guide button comes right after the version in the foot', () => {
+  const { open, body } = load({ version: '0.1.40', startUrl: GUIDE_URL });
+  open();
+  const foot = walk(body).find((n) => hasClass(n, 'vm-set-foot'));
+  const kids = foot.children;
+  const version = kids.findIndex((n) => hasClass(n, 'vm-set-version'));
+  assert.notEqual(version, -1, 'the version is in the foot');
+  assert.ok(hasClass(kids[version + 1], 'vm-set-guide'), 'the guide is the next element after the version');
+});
+
+test('the open panel shows no guide button when the start page is unknown', () => {
+  const { open, body } = load({ version: '0.1.40' });
+  open();
+  assert.equal(walk(body).some((n) => hasClass(n, 'vm-set-guide')), false);
 });
