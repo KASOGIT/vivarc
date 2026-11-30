@@ -14,6 +14,17 @@
   const state = { space: null, defaultSpace: null, folders: [], favs: null, pinned: null, trash: null, tabs: [], allTabs: [], bound: new Map(),
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
+  // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, a page of
+  // its space is activated first, so Vivaldi never shows another space in between (workspaces.successor).
+  const closeTabs = async (ids) => {
+    const list = [].concat(ids);
+    if (state.workspaces?.length) {
+      const next = spacesOf.successor(window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })), list);
+      if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
+    }
+    return chrome.tabs.remove(list);
+  };
+  window.__vm.closeTabs = closeTabs;
   let panel = null;
   let renderedSpace = null;
   let spaceAnimations = [];
@@ -505,7 +516,7 @@
         const target = isFav ? state.pinned : await ensureFolder("Favorites");
         if (target) chrome.bookmarks.move(node.id, { parentId: target.id });
       }],
-      ...(tab ? [muteItem(tab), ["Close Tab", () => chrome.tabs.remove(tab.id)]] : []),
+      ...(tab ? [muteItem(tab), ["Close Tab", () => closeTabs(tab.id)]] : []),
       [],
       [isFav ? "Remove from Favorites" : "Remove from Pinned", () => discard(node), true],
     ]);
@@ -526,7 +537,7 @@
     if (away) row.append(actionButton("↩", "Back to pinned page", () => backToPin(tab, node)));
     if (!tab) row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
     else if (away) row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
-    else row.append(actionButton("–", "Close tab", () => chrome.tabs.remove(tab.id)));
+    else row.append(actionButton("–", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", () => focusOrOpen(node));
     row.addEventListener("contextmenu", bookmarkMenu(node, false));
     wireDrag(row, { type: "bm", node, url: node.url });
@@ -674,7 +685,7 @@
       [`Stack ${n} Tabs`, () => { clearSelection(); stackTabs(tabs); }],
       [],
       ["Clear Selection", clearSelection],
-      [`Close ${n} Tabs`, () => { clearSelection(); chrome.tabs.remove(tabs.map((t) => t.id)); }],
+      [`Close ${n} Tabs`, () => { clearSelection(); closeTabs(tabs.map((t) => t.id)); }],
     ];
   };
 
@@ -711,7 +722,7 @@
     head.addEventListener("contextmenu", (e) => showMenu(e, [
       ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
       [],
-      ["Close Stack", () => chrome.tabs.remove(tabs.map((t) => t.id))],
+      ["Close Stack", () => closeTabs(tabs.map((t) => t.id))],
     ]));
     if (tabs.some((t) => t.active) && window.__vm.keyed.autoOpens(collapsedStacks.delete(id), !animateOpen)) {
       // The class only seeds the unfold: dropped once it is done, a node moved later does not replay it.
@@ -739,13 +750,13 @@
     row.title = tab.url;
     row.append(iconEl(tab.url, tab.favIconUrl), el("span", "vm-title", tab.title || tab.url), ...soundButton(tab));
     if (window.__vm.tilingOf(tab)) row.append(el("span", "vm-split-mark", "◫"));
-    row.append(actionButton("×", "Close tab", () => chrome.tabs.remove(tab.id)));
+    row.append(actionButton("×", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", (e) => {
       if (picks(e) || e.shiftKey) { e.preventDefault(); selectWith(e, tab); return; }
       clearSelection();
       chrome.tabs.update(tab.id, { active: true });
     });
-    row.addEventListener("auxclick", (e) => { if (e.button === 1) chrome.tabs.remove(tab.id); });
+    row.addEventListener("auxclick", (e) => { if (e.button === 1) closeTabs(tab.id); });
     wireDrag(row, { type: "tab", get tab() { return liveTab(built); }, get url() { return liveTab(built).url; } });
     wireDrop(row, {
       onDrop: async (zone, data) => {
@@ -789,10 +800,10 @@
         ...spaces.map((s) => [`Move to Space: ${s.emoji ? `${s.emoji} ` : ""}${s.name}`, () => moveTabToSpace(tab.id, s.id, false)]),
         [],
         ...(stacksOf.groupOf(tab) ? [["Remove from Stack", () => unstack([tab.id])]] : []),
-        ["Close Tab", () => chrome.tabs.remove(tab.id)],
+        ["Close Tab", () => closeTabs(tab.id)],
         ["Close Other Tabs", () => {
           const ids = state.tabs.filter((t) => t.id !== tab.id && !t.pinned).map((t) => t.id);
-          if (ids.length) chrome.tabs.remove(ids);
+          if (ids.length) closeTabs(ids);
         }],
       ]);
     });
@@ -1120,7 +1131,7 @@
     const loose = state.tabs.filter(isLoose);
     if (!loose.length) return;
     if (loose.length + state.tabs.filter((t) => BLANK.test(t.url || "")).length === state.tabs.length) await chrome.tabs.create({});
-    chrome.tabs.remove(loose.map((t) => t.id));
+    closeTabs(loose.map((t) => t.id));
   };
 
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
