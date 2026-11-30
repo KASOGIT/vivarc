@@ -28,21 +28,23 @@ Restate the requirement as literals: inputs, outputs, every error exit, persiste
 
 When the requirement is a plan file (from `/research`), read its Decision, Spec and Test plan. If the Decision is empty or open questions remain, stop and send the user back to `/research <path>`. Otherwise its Spec is the spec, its Test plan feeds the RED brief, and step 2 is skipped.
 
+When the requirement (or the plan file) touches UI files, read `design.md` in this skill's base directory (the path Claude Code prints as "Base directory for this skill") and follow it to set the design mode before the spec is final.
+
 ## 2. Plan
 
 Large or unfamiliar change: run `architecture-planner`, show the options and its recommendation, wait for the choice. Small change: three lines in chat. Before committing to a large plan, consult the advisor if the session has one. A plan file from `/research` replaces this step (see step 1).
 
 ## 3. RED
 
-Run `test-engineer` with the spec literals. The brief carries every scenario and the single-file test command, and covers one area. Open the failing assertion yourself and confirm it fails for the right reason: an assertion on the missing behavior, not an import or compile error, a missing fixture or a stub that throws. If not, send it back to `test-engineer` with the failure output; the empty skeleton that lets the test import is its job. Exempt work (pure refactor, logging only, generated files, docs, dependency bump) skips RED: say why in one line, and send it to `implementer` with acceptance checks instead of test paths. When the spec-first hook runs in enforce mode (`specFirst.mode` in `.claude/crew.json`), an edit of an existing source file the hook gates (docs, JSON and new files are not gated) still gets a characterization test first from `test-engineer` (brief it with the word "characterization"), or you ask the owner to switch the mode in that config; the brief never makes the implementer raise a question for the user. When `confirmRed` is true in `.claude/crew.json`, after you confirm the failing assertion and before the RED commit, show the test paths, the scenarios and the failing assertion, and wait for the developer's OK; requested changes go back to `test-engineer`. With the key absent or false there is no pause, and exempt work has no pause either. With no developer in the session (background, scheduled or headless run), stop and report "waiting for RED approval". Commit RED on its own: `test(<scope>): <behavior>`.
+Run `test-engineer` with the spec literals. The brief carries every scenario and the single-file test command, and covers one area. Open the failing assertion yourself and confirm it fails for the right reason: an assertion on the missing behavior, not an import or compile error, a missing fixture or a stub that throws. If not, send it back to `test-engineer` with the failure output; the empty skeleton that lets the test import is its job. Exempt work (pure refactor, logging only, generated files, docs, dependency bump, design lock) skips RED: say why in one line, and send it to `implementer` with acceptance checks instead of test paths. When the spec-first hook runs in enforce mode (`specFirst.mode` in `.claude/crew.json`), an edit of an existing source file the hook gates (docs, JSON and new files are not gated) still gets a characterization test first from `test-engineer` (brief it with the word "characterization"), or you ask the owner to switch the mode in that config; the brief never makes the implementer raise a question for the user. When `confirmRed` is true in `.claude/crew.json`, after you confirm the failing assertion and before the RED commit, show the test paths, the scenarios and the failing assertion, and wait for the developer's OK; requested changes go back to `test-engineer`. With the key absent or false there is no pause, and exempt work has no pause either. With no developer in the session (background, scheduled or headless run), stop and report "waiting for RED approval". Commit RED on its own: `test(<scope>): <behavior>`.
 
 ## 4. GREEN
 
-Run `implementer` with the test paths. Then run `test-runner` scoped to the new test paths plus `affected` (pass it the base branch), and ask for type-check and lint, using the commands in the project `CLAUDE.md`. Commit GREEN: `feat(<scope>): ...` or `fix(<scope>): ...`. For exempt work, run `implementer` with the acceptance checks instead of test paths, and commit as `refactor`, `docs` or `chore`.
+Run `implementer` with the test paths; for UI work the brief carries the GREEN brief rules from `design.md`. Then run `test-runner` scoped to the new test paths plus `affected` (pass it the base branch), and ask for type-check and lint, using the commands in the project `CLAUDE.md`. Commit GREEN: `feat(<scope>): ...` or `fix(<scope>): ...`. For exempt work, run `implementer` with the acceptance checks instead of test paths, and commit as `refactor`, `docs` or `chore`.
 
 ## 5. Critique
 
-Run `code-reviewer` on the diff against the base branch. For each finding, verify it yourself: read the code and try to disprove it. Before declaring a long task done, consult the advisor on the whole change if the session has one.
+For UI work run the Visual QA in `design.md` first. Run `code-reviewer` on the diff against the base branch. For each finding, verify it yourself: read the code and try to disprove it. Before declaring a long task done, consult the advisor on the whole change if the session has one.
 
 ## 6. Feedback
 
@@ -62,6 +64,7 @@ When `openPullRequest` is true in `.claude/crew.json`, end the report with the d
 - What changed (files, one line each)
 - Evidence: the RED failing assertion, the final gate run, type-check and lint results (pasted)
 - Review: table of findings (severity, file:line, fixed / disputed / deferred and why)
+- Visual QA (UI work only): done or skipped, with the reason
 - Decisions needed from you, assumptions made
 - Follow-ups
 - Learnings recorded (paths)

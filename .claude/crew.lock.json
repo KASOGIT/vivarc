@@ -1,5 +1,5 @@
 {
-  "revision": "e2e70617bade29bc59ac2d40bbf374c0e7887acf",
+  "revision": "f3cadb420c00f7619bbeb008c0caac98d295803d",
   "files": {
     ".claude/agents/architecture-planner.md": "9fe84b27bbf54531fb9e0e7307e46e5445d8da19113397613ba321e4e929baa2",
     ".claude/agents/code-reviewer.md": "cf11a46cda95643df1e3db24eab88b80495f3e7e1f4bfabe9441a0193b53ba6e",
@@ -17,7 +17,8 @@
     ".claude/skills/audit/SKILL.md": "aaf3b61c280cc70ac13bf0f48a0e65d3eefe28cc2839589ab7f2387d5f2c1fac",
     ".claude/skills/crew-update/SKILL.md": "e1c63cffdd62d0479e37bcb6358deaa4628fe0ad8216c7472fbb7b037e5860e6",
     ".claude/skills/debug/SKILL.md": "84e2c45b8e2c3d14df66bd4841b1a8aa6b446b8a14d8a37fc6948f8cf47ee318",
-    ".claude/skills/feature/SKILL.md": "9128d02436eba2d7231ceb2fda29aa205a3158599697bab02fd9eecb5f86260b",
+    ".claude/skills/feature/SKILL.md": "0af40118de5d9847bc0ce303fd207128a8c5df7e506a5bc1fe58c9525a8c600b",
+    ".claude/skills/feature/design.md": "cfbb95b871f2c84a12dee4aed8562da6f043523503a64d0961e3466de35955f2",
     ".claude/skills/research/SKILL.md": "fb0ede4ca18a4a479f8ea0e7ce006c6a2d92991f0662ebc31f2b24a60d0408d8",
     ".claude/skills/review/SKILL.md": "1038f2f35d03c05047c35aa1e9a00e40ca6f9ebd7a3905dde494cb09d7a05825",
     ".github/workflows/crew-update.yml": "bd7ba73f7b75e8639a72fac4fe28ff38f6ee4745ba4157b35bf79a018bcfaca4"
