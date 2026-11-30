@@ -18,10 +18,55 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Vivarc demo in Vivaldi: add a tab to Favorites, pin a tab, Liquid glass and the URL bar in Vivarc Settings, a theme colour, split view from the command bar, hiding the sidebar and revealing it from the left edge, a YouTube search shortcut and Copy URL" width="860">
+  <img src="docs/demo.gif" alt="Vivarc demo in Vivaldi: add a tab to Favorites, give the space a colour in the theme editor, drag a tab onto the page to split it, turn on Liquid glass in Vivarc Settings and slide its opacity, switch density to Compact and corners to Round, switch spaces (each keeps its own tint), pin the tab into a folder from the command bar, hide the sidebar and bring it back from the left edge" width="860">
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> · <a href="#features">Features</a> · <a href="#shortcuts">Shortcuts</a> · <a href="#coming-from-arc-or-chrome">Coming from Arc</a> · <a href="#community-and-contributing">Community</a>
 </p>
 
 > **Arc is being discontinued on December 22, 2026**, according to the announcement email The Browser Company sent. If you want to keep the sidebar and command bar workflow somewhere else, Vivarc gives you most of it in Vivaldi, free and open source.
+
+## Highlights
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/sidebar.png" alt="Vivarc sidebar with Liquid glass over a web page: favorites grid, pinned folders, open tabs" width="100%"><br>
+      <b>One sidebar</b><br>
+      Favorites, pinned folders and open tabs in one panel, with drag and drop between all of them.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/command-bar.png" alt="Glass command bar with the query sp, showing Split View quick actions with the matched letters highlighted" width="100%"><br>
+      <b>Command bar</b><br>
+      Cmd+T jumps to a tab, bookmark or history entry, searches, and runs quick actions.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/split-drag.gif" alt="Dragging a tab onto the right half of the page opens split view" width="100%"><br>
+      <b>Drag to split</b><br>
+      Drop a tab on the left or right half of the page to open it beside the active tab.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/liquid-glass.gif" alt="Liquid glass switched on, with the opacity slider moving from clear to frosted" width="100%"><br>
+      <b>Liquid glass</b><br>
+      A translucent sidebar, menus and command bar, with an opacity slider from clear to frosted.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/spaces.gif" alt="Switching spaces cross-fades each space's tint" width="100%"><br>
+      <b>Spaces with their own colour</b><br>
+      Each space keeps its own theme, and the tint cross-fades when you switch.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/settings.png" alt="Vivarc Settings panel, Appearance section, with Liquid glass on" width="100%"><br>
+      <b>Vivarc Settings</b><br>
+      Switch features on and off live, per profile, and tune the look.
+    </td>
+  </tr>
+</table>
 
 ## Install
 
@@ -55,24 +100,31 @@ Requires macOS and Vivaldi 8.x. If your Mac has never had developer tools, macOS
 3. Follow what it says. It offers to close Vivaldi for you.
 4. Open Vivaldi.
 
-Requires Windows 10 or 11 and Vivaldi 8.x installed the default way (for your user). Use a normal PowerShell window, not "Run as administrator". On Windows the shortcuts use **Ctrl** where macOS uses Cmd (see [Shortcuts](#what-you-get)).
+Requires Windows 10 or 11 and Vivaldi 8.x installed the default way (for your user). Use a normal PowerShell window, not "Run as administrator". On Windows the shortcuts use **Ctrl** where macOS uses Cmd (see [Shortcuts](#shortcuts)).
 
 Every Vivaldi update on Windows installs into a new folder, which leaves Vivarc behind. The installer adds a small scheduled task (`Vivarc\Reapply`, every 30 minutes while you are logged in) that puts Vivarc back by itself and tells you to restart Vivaldi. Turn it off with `python ~\.vivarc\app\vivarc.py reminder off`.
 
-### Troubleshooting
+
+<details>
+<summary><b>Troubleshooting</b></summary>
 
 - **"Operation not permitted" or "macOS blocked writing into Vivaldi.app":** switch on Terminal under System Settings > Privacy & Security > App Management, then paste the line again. **Do not use `sudo`**: it does not help and can leave files only root can change.
 - **Already used `sudo`?** Run `sudo chown -R "$(whoami)" ~/.vivarc` once, then paste the install line again (without `sudo`).
 - **"Vivaldi not found":** Vivarc looks in `/Applications/Vivaldi.app` (Windows: `%LOCALAPPDATA%\Vivaldi\Application`, then `Program Files`). If yours is elsewhere, use the developer install below with `--app` (on Windows, the folder that contains `vivaldi.exe`, or `vivaldi.exe` itself; a portable copy without version folders works too). The Update and Uninstall launchers remember the `--app` and `--data-dir` you installed with.
 - **Windows: "Cannot write into ... Vivaldi" or "Python was not found":** Vivaldi installed for all users lives under Program Files, which needs an administrator terminal; reinstalling Vivaldi for your user only avoids that. "Python was not found" means only the Microsoft Store shortcut is there: install Python as in step 1.
 
-### For developers
+</details>
+
+<details>
+<summary><b>For developers</b></summary>
 
 ```sh
 git clone https://github.com/KASOGIT/vivarc.git && cd vivarc
 ./vivarc.py install       # also: apply, status, uninstall, import-arc
 # Windows: python vivarc.py install
 ```
+
+</details>
 
 ## Update, uninstall or start fresh
 
@@ -88,7 +140,8 @@ Both tools are small apps that the installer leaves in the `Applications` folder
 
 **Start fresh.** Run **Uninstall Vivarc**, then paste the install line from [Install](#install) again.
 
-**From Terminal instead:**
+<details>
+<summary><b>From Terminal instead</b></summary>
 
 ```sh
 python3 ~/.vivarc/app/vivarc.py update      # same as Update Vivarc
@@ -96,40 +149,96 @@ python3 ~/.vivarc/app/vivarc.py uninstall   # same as Uninstall Vivarc (add --pu
 python3 ~/.vivarc/app/vivarc.py status      # what is installed
 ```
 
+</details>
+
 **Update button.** When a new Vivarc release is out, a small **Update Vivarc** button appears above the space bar. Click it to update: Vivarc runs the same update as **Update Vivarc** (the first time, Vivaldi asks to open it: allow it). Right-click it for **Copy Update Command**, **What's New** (the release notes) or **Later** (hides it until a newer release). Each Vivaldi profile asks GitHub at most once an hour; switch **Check for updates** off in Vivarc Settings to stop that and hide the button. After an update, the list of releases opens in a new tab the first time Vivaldi starts, so you can scroll back through every release you skipped (switch **Show release notes after an update** off to skip it). The version shown in Vivarc Settings opens that version's release notes.
 
-**Update reminder (optional).** The installer offers it. When a Vivaldi update removes Vivarc, a small dialog asks whether to bring it back. When a new Vivarc release is out you get a quiet notification, never a dialog. Switch it on or off with `python3 ~/.vivarc/app/vivarc.py reminder on` (or `off`).
+<details>
+<summary><b>Update reminder (optional)</b></summary>
 
-**On Windows**, **Update Vivarc** and **Uninstall Vivarc** are in the Start Menu (type their name). They work as above. From PowerShell: `python ~\.vivarc\app\vivarc.py update` (or `uninstall`, `status`). After a Vivaldi update you normally do nothing: the scheduled task re-applies Vivarc and asks you to restart Vivaldi. When a new Vivarc release is out, an **Update Vivarc** button shows in the sidebar (see below).
+The installer offers it. When a Vivaldi update removes Vivarc, a small dialog asks whether to bring it back. When a new Vivarc release is out you get a quiet notification, never a dialog. Switch it on or off with `python3 ~/.vivarc/app/vivarc.py reminder on` (or `off`).
 
-## What you get
+</details>
 
-**One sidebar.** A favorites grid on top, your pinned folders below, a divider with *Clear*, then your open tabs. Drag and drop between all of them, nest folders, rename in place, right-click for everything. Removed items go to Vivaldi's bookmark trash. Like Arc, a pinned tab stays on its pin when you navigate inside it: the row shows a `/` and the title of the page you are on, and on hover you can jump back to the pinned page or separate the page you are on into its own tab. A tab playing sound shows a speaker on its row or favorite tile: click it to mute just that tab.
+<details>
+<summary><b>On Windows</b></summary>
 
-<p align="center">
-  <img src="docs/screenshots/sidebar.png" alt="Vivarc sidebar: favorites grid, pinned folders, open tabs" width="760">
-</p>
+**Update Vivarc** and **Uninstall Vivarc** are in the Start Menu (type their name). They work as above. From PowerShell: `python ~\.vivarc\app\vivarc.py update` (or `uninstall`, `status`). After a Vivaldi update you normally do nothing: the scheduled task re-applies Vivarc and asks you to restart Vivaldi. When a new Vivarc release is out, an **Update Vivarc** button shows in the sidebar (see above).
 
-**A command bar on Cmd+T.** It opens over the page you are on. Type to jump to an open tab, a bookmark or a history entry, paste a URL, or search.
+</details>
 
-<p align="center">
-  <img src="docs/screenshots/command-bar.png" alt="Command bar in YouTube search mode" width="760">
-</p>
+<a id="what-you-get"></a>
+
+## Features
+
+### Sidebar
+
+A favorites grid on top, your pinned folders below, a divider with *Clear*, then your open tabs. Drag and drop between all of them, nest folders, rename in place, right-click for everything. Removed items go to Vivaldi's bookmark trash.
+
+- **Pins behave like Arc's.** A pinned tab stays on its pin when you navigate inside it: the row shows a `/` and the title of the page you are on, and on hover you can jump back to the pinned page or separate the page you are on into its own tab.
+- **Mute one tab.** A tab playing sound shows a speaker on its row or favorite tile: click it to mute just that tab.
+- **Tab stacks.** Vivaldi's tab stacks show as a group you can fold. Cmd+click (Ctrl+click on Windows) picks several tabs and Shift+click a range; right-click them for **Stack N Tabs** or **Close N Tabs**.
+- **A fuller tab menu.** Right-click a tab for Reload Tab, Split View, Move to New Window, Move to Window and **Move to Space**.
+
+### Command bar
+
+Cmd+T opens it over the page you are on. Type to jump to an open tab, a bookmark or a history entry, paste a URL, or search. Matched letters are marked in each result, and a footer shows the keys (Enter, arrows, Esc).
 
 - **Search shortcuts.** Type `yt` then Tab to search YouTube. 18 are built in (`g`, `gm` Gmail, `gd` Drive, `gc` Calendar, `gh`, `so`, `npm`, `mdn`, `li`, `x`, `w`, `r`, `m`, `az`, `tr`, `d`, `b`). The search engine keywords you already set in Vivaldi work too.
 - **Tab completes.** In the command bar, Tab accepts the address completed inline (type `cl`, Tab keeps `claude.ai`), or fills in the suggestion, tab, bookmark or history row picked with the arrow keys so you can keep typing. A search shortcut still wins: `yt` then Tab searches YouTube.
-- **Drag a tab onto the page to split it.** Drop a tab, pin or favorite on the left or right half of the page to open it next to the active tab, up to 4 panes.
 - **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), Collapse / Expand All Folders, Copy Current URL, **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
 
-**Settings.** Cmd+T, type `settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile, including a **URL bar** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L), **Edit the address in the command bar** (Cmd+L opens the address in the command bar instead, like Arc; off by default), **Archive inactive tabs** (closes tabs you have not opened for 1 hour to 7 days, like Arc; off by default; pinned links, favorites, split views and tabs playing sound are kept), **Appearance** controls (density, corners, motion, and the **Space gradient** drawn from each space's colour) and an optional **Liquid Glass** look (translucent sidebar, menus and command bar with an opacity slider from clear to frosted, following Apple's guidance; it falls back to solid surfaces with Reduce Transparency or Increase Contrast).
+### Split view
 
-**A theme editor.** Hover the space name and click the palette: pick a colour, intensity and grain. Each space keeps its own theme, like Arc, and switching spaces switches it.
+**Drag a tab onto the page to split it.** Drop a tab, pin or favorite on the left or right half of the page to open it next to the active tab, up to 4 panes. A tab that is already in another split leaves it. The **Split View** quick action and the tab menu do the same from the keyboard or a right-click.
 
 <p align="center">
-  <img src="docs/screenshots/theme.png" alt="Theme editor with colour pad, swatches, intensity and grain" width="760">
+  <img src="docs/screenshots/split.png" alt="Two panes side by side, opened by dragging a tab onto the page" width="760">
 </p>
 
-**Shortcuts**
+### Spaces and themes
+
+Hover the space name and click the palette to open the theme editor: pick a colour, intensity and grain. Each space keeps its own theme, like Arc, and switching spaces switches it, with the colour cross-fading between themed spaces.
+
+- **Presets and colours.** Preset swatches cover soft and deep tones, or you pick your own on the colour pad.
+- **Light, dark or Auto.** Pick Dark, Light or Auto per space. Auto follows your system's light or dark mode.
+- **Gradient.** Each space can use an automatic gradient, or a custom one: switch Gradient to Custom and drag the extra colours on the pad.
+- **Accent.** Each space's colour drives the accent: selected tabs, focus rings, switches and drop markers.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screenshots/theme.png" alt="Theme editor with Dark, Light and Auto, colour pad, preset swatches, gradient Auto or Custom, intensity and grain" width="100%"></td>
+    <td width="50%" valign="top"><img src="docs/screenshots/spaces.png" alt="The Design space with its own pink tint, compact density and round corners" width="100%"></td>
+  </tr>
+</table>
+
+### Liquid glass and appearance
+
+An optional **Liquid glass** look makes the sidebar, menus and command bar translucent, following Apple's guidance. The **Glass opacity** slider goes from Clear to Frosted. It falls back to solid surfaces with Reduce Transparency or Increase Contrast.
+
+- **Density:** Compact, Default or Comfortable rows and favorites.
+- **Corners:** Sharp, Default or Round.
+- **Motion:** Full, Reduced or Off. Your system's Reduce Motion still applies.
+- **Space gradient:** blends each space's colour into a soft gradient.
+
+### Vivarc Settings
+
+Cmd+T, type `settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile. The panel shows the Vivarc version (click it for that version's release notes) and has buttons for the **Vivarc Guide** and **Vivarc on Reddit**.
+
+- **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L).
+- **Edit the address in the command bar:** Cmd+L opens the address in the command bar instead, like Arc. Off by default.
+- **Space bar** and **Compact bottom bar:** the row of space tiles and the row for profiles and downloads.
+- **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept.
+- **Appearance:** Liquid glass, Glass opacity, Space gradient, Density, Corners and Motion (see above).
+- **Search suggestions**, **Check for updates** and **Show release notes after an update**.
+
+### Link preview (Peek)
+
+A link to another site, clicked in a pinned tab, opens in a floating window over the page; so does a link clicked with Option held (Alt on Windows) or held down with the middle mouse button. Esc or a click outside closes it, and the buttons on its right open it in a tab or in split view. Cmd+click (Ctrl+click) always opens a new tab. If links open in a small window and you did not want that, turn off **Link preview (Peek)** in **Vivarc Settings**, or change its shortcut there. `--no-peek` at install leaves it out entirely.
+
+Peek is VividPeek, by [PaRr0tBoY](https://github.com/PaRr0tBoY/Awesome-Vivaldi), downloaded from upstream and verified at install.
+
+### Shortcuts
 
 | macOS | Windows | Does |
 |---|---|---|
@@ -145,15 +254,11 @@ python3 ~/.vivarc/app/vivarc.py status      # what is installed
 
 On Windows, Win+Ctrl+arrows belong to virtual desktops, so the profile keys add Shift instead. Ctrl+T, Ctrl+S and Ctrl+Shift+C take over New Tab, Save Page and Copy to Note (the command bar opens a new tab; Save Page stays in Vivaldi's menu).
 
-**Also:** an importer for your Arc spaces and site icons, and a link preview like Arc's Peek (VividPeek, by [PaRr0tBoY](https://github.com/PaRr0tBoY/Awesome-Vivaldi), downloaded from upstream and verified at install).
-
-**Link preview (Peek).** A link to another site, clicked in a pinned tab, opens in a floating window over the page; so does a link clicked with Option held (Alt on Windows) or held down with the middle mouse button. Esc or a click outside closes it, and the buttons on its right open it in a tab or in split view. Cmd+click (Ctrl+click) always opens a new tab. If links open in a small window and you did not want that, turn off **Link preview (Peek)** in **Vivarc Settings**, or change its shortcut there. `--no-peek` at install leaves it out entirely.
-
 ## Coming from Arc or Chrome
 
 **From Chrome (or Safari, Firefox, Edge):** use Vivaldi's own importer, **File > Import Bookmarks and Settings…**, and most Chrome extensions install from the Chrome Web Store. The guide page that opens in a new profile covers this too. Imported bookmarks stay in Vivaldi's bookmarks; pin a site into the sidebar with the `pin` or `favorites` quick action.
 
-**From Arc:**
+**From Arc:** an importer brings your Arc spaces and site icons.
 
 ```sh
 ./vivarc.py import-arc     # reads Arc's data (read only), writes ~/.vivarc/import/arc-<space>.html and your site icons
@@ -169,7 +274,8 @@ In each Vivaldi profile: **File > Import Bookmarks and Settings… > HTML file**
 - **Links do not pick a space.** Arc can send a link to a given space; Vivaldi opens links from other apps in whichever profile was used last. On macOS the workaround is [Finicky](https://github.com/johnste/finicky), a tiny app that becomes your default browser and routes each link to a profile by domain:
   1. `brew install --cask finicky`, then set Finicky as the default browser in System Settings.
   2. Copy [templates/finicky.js](templates/finicky.js) to `~/.finicky.js` and edit it: one `handlers` entry per space, with the domains you want in it and the profile name as shown in Vivaldi's profile menu.
-- **Not built yet:** Boosts, automatic archiving of old tabs, and Arc's share links.
+- **Not built yet:** Boosts and Arc's share links.
+
 
 ## Safety
 
@@ -177,7 +283,7 @@ Every file Vivarc edits is backed up in `~/.vivarc/backup/`, existing shortcuts 
 
 The command bar searches with the default search engine you picked in Vivaldi's settings, and sends what you type to that engine's suggestions service; turn suggestions off in Vivarc Settings, or set `"suggestions": "off"` in `~/.vivarc/config.json`.
 
-## Contributing
+## Community and contributing
 
 **Contributions are very welcome, and they make this project better.** Bug reports, ideas, testing on other setups, docs fixes and pull requests all help, and you do not need to be an expert. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and open an issue if you want to talk something through first. Rather not use GitHub? Ask, share your setup, suggest a feature or report a problem on [r/vivarc](https://www.reddit.com/r/vivarc/). The notes in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) cover the Vivaldi quirks worth knowing. If Vivarc saves you time, a star on the repo helps others find it, and you can [sponsor the project](https://github.com/sponsors/KASOGIT) to support its development.
 
