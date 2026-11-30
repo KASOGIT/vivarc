@@ -7,7 +7,9 @@
 #   tools/demo/demo.sh reset     back to the storyboard's start state
 #   tools/demo/demo.sh rehearse  reset, then play the storyboard without filming
 #   tools/demo/demo.sh record    reset, then film the storyboard (hands off the mouse and keyboard meanwhile)
-#   tools/demo/demo.sh encode    take.mov -> demo.gif (1280 px, 15 fps) and demo.mp4 (Retina)
+#   tools/demo/demo.sh encode    take.mov -> demo.gif (1100 px, 12 fps) and demo.mp4 (Retina)
+#   tools/demo/demo.sh stills    reset, then the README screenshots into stills/ (moves the mouse for the split drag)
+#   tools/demo/demo.sh clip NAME START END   a short GIF of take.mov from START to END seconds -> clips/NAME.gif
 #   tools/demo/demo.sh stop | clean
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -86,6 +88,7 @@ EOF
   launch) launch ;;
   reset) cdp @"$HERE/reset.js" ;;
   rehearse) play; node "$HERE/take.mjs" ;;
+  stills) play; DEMO_DIR=$DIR DEMO_RECT=$X,$Y,$W,$H node "$HERE/stills.mjs"; ls -lh "$DIR/stills" ;;
   record)
     play
     command rm -f "$DIR/take.mov"
@@ -99,14 +102,21 @@ EOF
     t=${DEMO_LENGTH:+-t $DEMO_LENGTH}
     # One palette for the whole clip with diff_mode: per-frame palettes look marginally better but weigh ~200 MB.
     ffmpeg -v error -y $t -i "$DIR/take.mov" -filter_complex \
-      "fps=15,scale=1280:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" \
+      "fps=12,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" \
       "$DIR/demo.gif"
     ffmpeg -v error -y $t -i "$DIR/take.mov" -vf "scale=2560:-2" -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p \
       -movflags +faststart -an "$DIR/demo.mp4"
     ls -lh "$DIR/demo.gif" "$DIR/demo.mp4"
     echo "README GIF: cp $DIR/demo.gif $REPO/docs/demo.gif"
     ;;
+  clip)
+    mkdir -p "$DIR/clips"
+    ffmpeg -v error -y -ss "$3" -to "$4" -i "$DIR/take.mov" -filter_complex \
+      "fps=12,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" \
+      "$DIR/clips/$2.gif"
+    ls -lh "$DIR/clips/$2.gif"
+    ;;
   stop) stop ;;
   clean) stop; command rm -r -f "$DIR" ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
 esac

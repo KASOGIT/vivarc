@@ -1,6 +1,7 @@
 // Real macOS input for the demo recording (a visible, eased pointer; CDP input shows no cursor).
 // Commands, chained with ';':
-//   move X Y [ms] | click X Y [ms] | rclick X Y | scroll STEPS DY | key KEYCODE [cmd,alt,ctrl,shift] | type TEXT | wait MS
+//   move X Y [ms] | click X Y [ms] | rclick X Y | drag X1 Y1 X2 Y2 [ms] | scroll STEPS DY | key KEYCODE [cmd,alt,ctrl,shift]
+//   | type TEXT | wait MS
 // X/Y are screen points. `type` takes lowercase letters, digits 1-2, space and '.'.
 import Foundation
 import CoreGraphics
@@ -10,13 +11,23 @@ func pos() -> CGPoint { CGEvent(source: nil)!.location }
 func post(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton = .left) {
   CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: p, mouseButton: button)?.post(tap: .cghidEventTap)
 }
-func move(_ x: Double, _ y: Double, _ ms: Double) {
+func move(_ x: Double, _ y: Double, _ ms: Double, _ type: CGEventType = .mouseMoved) {
   let a = pos(); let steps = max(1, Int(ms / 8))
   for i in 1...steps {
     var t = Double(i) / Double(steps); t = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
-    post(.mouseMoved, CGPoint(x: a.x + (x - a.x) * t, y: a.y + (y - a.y) * t))
+    post(type, CGPoint(x: a.x + (x - a.x) * t, y: a.y + (y - a.y) * t))
     usleep(8000)
   }
+}
+// HTML drag and drop: Chromium starts the drag after a few pixels of leftMouseDragged, and shows the drop target only
+// while the pointer keeps moving over it, so the pointer lingers with small moves before letting go.
+func drag(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ ms: Double) {
+  move(x1, y1, 400); usleep(120000)
+  post(.leftMouseDown, CGPoint(x: x1, y: y1)); usleep(150000)
+  for i in 1...6 { post(.leftMouseDragged, CGPoint(x: x1 + Double(i) * 2, y: y1)); usleep(16000) }
+  move(x2, y2, ms, .leftMouseDragged)
+  for i in 0..<40 { post(.leftMouseDragged, CGPoint(x: x2 + Double(i % 4), y: y2)); usleep(16000) }
+  post(.leftMouseUp, CGPoint(x: x2, y: y2))
 }
 func press(_ x: Double, _ y: Double, right: Bool) {
   let p = CGPoint(x: x, y: y)
@@ -61,6 +72,7 @@ for cmd in CommandLine.arguments.dropFirst().joined(separator: " ").split(separa
   case "move": move(n[0], n[1], n.count > 2 ? n[2] : 500)
   case "click": move(n[0], n[1], n.count > 2 ? n[2] : 500); usleep(80000); press(n[0], n[1], right: false)
   case "rclick": move(n[0], n[1], 400); usleep(80000); press(n[0], n[1], right: true)
+  case "drag": drag(n[0], n[1], n[2], n[3], n.count > 4 ? n[4] : 700)
   case "scroll":
     for _ in 0..<Int(n[0]) {
       CGEvent(scrollWheelEvent2Source: src, units: .pixel, wheelCount: 1, wheel1: Int32(n[1]), wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
