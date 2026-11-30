@@ -104,6 +104,7 @@ Requires Windows 10 or 11 and Vivaldi 8.x installed the default way (for your us
 
 Every Vivaldi update on Windows installs into a new folder, which leaves Vivarc behind. The installer adds a small scheduled task (`Vivarc\Reapply`, every 30 minutes while you are logged in) that puts Vivarc back by itself and tells you to restart Vivaldi. Turn it off with `python ~\.vivarc\app\vivarc.py reminder off`.
 
+### Troubleshooting
 
 <details>
 <summary><b>Troubleshooting</b></summary>
@@ -114,6 +115,8 @@ Every Vivaldi update on Windows installs into a new folder, which leaves Vivarc 
 - **Windows: "Cannot write into ... Vivaldi" or "Python was not found":** Vivaldi installed for all users lives under Program Files, which needs an administrator terminal; reinstalling Vivaldi for your user only avoids that. "Python was not found" means only the Microsoft Store shortcut is there: install Python as in step 1.
 
 </details>
+
+### For developers
 
 <details>
 <summary><b>For developers</b></summary>
@@ -160,12 +163,7 @@ The installer offers it. When a Vivaldi update removes Vivarc, a small dialog as
 
 </details>
 
-<details>
-<summary><b>On Windows</b></summary>
-
-**Update Vivarc** and **Uninstall Vivarc** are in the Start Menu (type their name). They work as above. From PowerShell: `python ~\.vivarc\app\vivarc.py update` (or `uninstall`, `status`). After a Vivaldi update you normally do nothing: the scheduled task re-applies Vivarc and asks you to restart Vivaldi. When a new Vivarc release is out, an **Update Vivarc** button shows in the sidebar (see above).
-
-</details>
+**On Windows**, **Update Vivarc** and **Uninstall Vivarc** are in the Start Menu (type their name). They work as above. From PowerShell: `python ~\.vivarc\app\vivarc.py update` (or `uninstall`, `status`). After a Vivaldi update you normally do nothing: the scheduled task re-applies Vivarc and asks you to restart Vivaldi. When a new Vivarc release is out, an **Update Vivarc** button shows in the sidebar (see above).
 
 <a id="what-you-get"></a>
 
@@ -190,7 +188,7 @@ Cmd+T opens it over the page you are on. Type to jump to an open tab, a bookmark
 
 ### Split view
 
-**Drag a tab onto the page to split it.** Drop a tab, pin or favorite on the left or right half of the page to open it next to the active tab, up to 4 panes. A tab that is already in another split leaves it. The **Split View** quick action and the tab menu do the same from the keyboard or a right-click.
+**Drag a tab onto the page to split it.** Drop a tab, pin or favorite on the left or right half of the page to open it next to the active tab, up to 4 panes. A tab that is already in another split leaves it. The **Split View** quick action and the tab menu's **Split View** entries instead open a new tab beside the page, with the command bar on it for its address.
 
 <p align="center">
   <img src="docs/screenshots/split.png" alt="Two panes side by side, opened by dragging a tab onto the page" width="760">
@@ -223,11 +221,11 @@ An optional **Liquid glass** look makes the sidebar, menus and command bar trans
 
 ### Vivarc Settings
 
-Cmd+T, type `settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile. The panel shows the Vivarc version (click it for that version's release notes) and has buttons for the **Vivarc Guide** and **Vivarc on Reddit**.
+Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile. The panel shows the Vivarc version (click it for that version's release notes) and has buttons for the **Vivarc Guide** and **Vivarc on Reddit**.
 
 - **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L).
 - **Edit the address in the command bar:** Cmd+L opens the address in the command bar instead, like Arc. Off by default.
-- **Space bar** and **Compact bottom bar:** the row of space tiles and the row for profiles and downloads.
+- **Space bar** and **Compact bottom bar:** the row of space tiles and a tighter row for profiles and downloads.
 - **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept.
 - **Appearance:** Liquid glass, Glass opacity, Space gradient, Density, Corners and Motion (see above).
 - **Search suggestions**, **Check for updates** and **Show release notes after an update**.
@@ -282,6 +280,8 @@ In each Vivaldi profile: **File > Import Bookmarks and Settings… > HTML file**
 Every file Vivarc edits is backed up in `~/.vivarc/backup/`, existing shortcuts are kept, and `uninstall` restores the original values. The styles ship inside the script, so a Vivaldi update can never leave you with half a UI. No Vivaldi flags are changed. See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for exactly what changes and how it works.
 
 The command bar searches with the default search engine you picked in Vivaldi's settings, and sends what you type to that engine's suggestions service; turn suggestions off in Vivarc Settings, or set `"suggestions": "off"` in `~/.vivarc/config.json`.
+
+<a id="contributing"></a>
 
 ## Community and contributing
 

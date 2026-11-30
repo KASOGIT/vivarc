@@ -3,8 +3,15 @@
 //   move X Y [ms] | click X Y [ms] | rclick X Y | drag X1 Y1 X2 Y2 [ms] | scroll STEPS DY | key KEYCODE [cmd,alt,ctrl,shift]
 //   | type TEXT | wait MS
 // X/Y are screen points. `type` takes lowercase letters, digits 1-2, space and '.'.
-import Foundation
+import AppKit
 import CoreGraphics
+
+// Input goes to whatever is frontmost: with DEMO_PID set, stop before each command unless the demo Vivaldi is in front.
+let demoPid = ProcessInfo.processInfo.environment["DEMO_PID"].flatMap { Int32($0) }
+func inFront() -> Bool {
+  guard let pid = demoPid else { return true }
+  return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+}
 
 let src = CGEventSource(stateID: .hidSystemState)
 func pos() -> CGPoint { CGEvent(source: nil)!.location }
@@ -66,6 +73,10 @@ func type(_ text: String) {
 for cmd in CommandLine.arguments.dropFirst().joined(separator: " ").split(separator: ";") {
   let p = cmd.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1).map(String.init)
   guard let op = p.first else { continue }
+  if op != "wait" && !inFront() {
+    FileHandle.standardError.write("demo Vivaldi is not frontmost: stopped\n".data(using: .utf8)!)
+    exit(2)
+  }
   let rest = p.count > 1 ? p[1] : ""
   let n = rest.split(separator: " ").compactMap { Double($0) }
   switch op {

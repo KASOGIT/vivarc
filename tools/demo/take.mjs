@@ -39,7 +39,7 @@ const slide = async (label, to, ms = 900) => {
   if (!from || !dest) throw new Error(`no slider ${label}`);
   input(`drag ${from[0]} ${from[1]} ${dest[0]} ${dest[1]} ${ms}`);
 };
-// Key codes: 1 s, 17 t, 8 c, 36 return, 48 tab, 53 escape, 125 down.
+// Key codes: 1 s, 17 t, 36 return, 53 escape, 125 down.
 const commandBar = (text) => input(`move 760 420 500; wait 200; key 17 cmd; wait 600; type ${text}; wait 700`);
 
 // ---- STORY ----

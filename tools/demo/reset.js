@@ -39,10 +39,15 @@
   await chrome.tabs.update(github.id, { active: true, ...(urlOf(github) === "https://github.com/KASOGIT/vivarc" ? {} : { url: "https://github.com/KASOGIT/vivarc" }) });
   await chrome.windows.update(win.id, { left: 100, top: 80, width: 1280, height: 800, focused: true });
   // The theme reset acts on the space on screen, so it runs once Home is back.
-  await wait(1000);
-  window.dispatchEvent(new CustomEvent("vm-open-theme"));
+  // vm-open-theme toggles, so a pop-up left open by an aborted take is closed first.
+  await wait(1500);
+  document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   await wait(300);
-  document.querySelector(".vm-theme-reset")?.click();
+  window.dispatchEvent(new CustomEvent("vm-open-theme"));
+  await wait(400);
+  const themeReset = document.querySelector(".vm-theme-reset");
+  if (!themeReset) throw new Error("theme pop-up did not open: Home keeps the last take's colour");
+  themeReset.click();
   await wait(200);
   document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   const spaces = (await vivaldi.prefs.get("vivaldi.workspaces.list")).value || [];

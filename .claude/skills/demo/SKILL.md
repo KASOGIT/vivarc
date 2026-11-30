@@ -21,8 +21,9 @@ tools/demo/demo.sh clean       # quit the demo Vivaldi and delete its profile
 ```
 
 Steps:
-1. Tell the user, in one line, that `rehearse` and `record` move the real mouse and type for about a minute: hands off,
-   and no other window over the demo window (input goes to whatever is frontmost; `demo.sh` raises the demo Vivaldi first).
+1. Tell the user, in one line, that `rehearse`, `record` and `stills` move the real mouse and type for about a minute:
+   hands off, and no other window over the demo window (input goes to whatever is frontmost; `demo.sh` raises the demo
+   Vivaldi first, and `input` stops with exit 2 if another app comes to the front).
 2. Edit the storyboard in `tools/demo/take.mjs` (the STORY section), and the start state in `tools/demo/reset.js` (every
    favorite, pin, setting or tab the story adds must be undone there).
 3. `rehearse`, then `record`. Check the take before encoding: a contact sheet is
@@ -62,9 +63,8 @@ Steps:
 - Drag and drop (`input drag`): real CGEvents start an HTML drag after a few `leftMouseDragged` pixels; the pointer must keep
   moving over the target for the drop zone to show, so `drag` lingers before letting go.
 - A Settings choice is a native `<select>`: click it, type the option's first letter, press Return.
-- Consent walls (YouTube, Unsplash, Dribbble) are dismissed by `warmup.mjs` in every page of that site: a space's own
+- Consent walls (Unsplash, Dribbble) are dismissed by `warmup.mjs` in every page of that site: a space's own
   unloaded tab of the same site may be listed first.
 - Query `glass` in the command bar to open Vivarc Settings; `settings` picks Vivaldi's own Settings first.
 - `vivarc.py status` prints the repo version; the version the demo films is the one in the Settings footer. Re-apply
   (`./vivarc.py apply`, the user's Vivaldi closed) when they differ.
-- Cmd+Shift+C in the story overwrites the user's clipboard: say so.

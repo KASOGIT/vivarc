@@ -8,7 +8,7 @@
 #   tools/demo/demo.sh rehearse  reset, then play the storyboard without filming
 #   tools/demo/demo.sh record    reset, then film the storyboard (hands off the mouse and keyboard meanwhile)
 #   tools/demo/demo.sh encode    take.mov -> demo.gif (1100 px, 12 fps) and demo.mp4 (Retina)
-#   tools/demo/demo.sh stills    reset, then the README screenshots into stills/ (moves the mouse for the split drag)
+#   tools/demo/demo.sh stills    reset, then the README screenshots into stills/ (types and drags: hands off meanwhile)
 #   tools/demo/demo.sh clip NAME START END   a short GIF of take.mov from START to END seconds -> clips/NAME.gif
 #   tools/demo/demo.sh stop | clean
 set -e
@@ -55,6 +55,7 @@ play() {
   cdp @"$HERE/reset.js" >/dev/null
   sleep 3
   front
+  export DEMO_PID=$(pid)
   # A take that stopped mid-way can leave the sidebar hidden (Cmd+S): show it before clicking where it should be.
   if [ "$(cdp 'document.querySelector(".tabbar-wrapper").getBoundingClientRect().x < 0')" = true ]; then
     "$DIR/input" "key 1 cmd; wait 800"
@@ -92,7 +93,7 @@ EOF
   record)
     play
     command rm -f "$DIR/take.mov"
-    screencapture -x -C -V "${2:-55}" -R$X,$Y,$W,$H "$DIR/take.mov" &
+    screencapture -x -C -V "${2:-60}" -R$X,$Y,$W,$H "$DIR/take.mov" &
     sleep 1
     node "$HERE/take.mjs"
     wait
@@ -110,6 +111,7 @@ EOF
     echo "README GIF: cp $DIR/demo.gif $REPO/docs/demo.gif"
     ;;
   clip)
+    [ $# -eq 4 ] && [ -n "$2" ] && case $2 in */*) false ;; esac || { echo "usage: $0 clip NAME START END" >&2; exit 1; }
     mkdir -p "$DIR/clips"
     ffmpeg -v error -y -ss "$3" -to "$4" -i "$DIR/take.mov" -filter_complex \
       "fps=12,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" \
@@ -118,5 +120,5 @@ EOF
     ;;
   stop) stop ;;
   clean) stop; command rm -r -f "$DIR" ;;
-  *) sed -n '2,14p' "$0"; exit 1 ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac
