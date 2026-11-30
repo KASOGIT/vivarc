@@ -1,5 +1,5 @@
 // Puts the demo profile back to the storyboard's start state (run before every take): settings and theme at their
-// defaults, no split view, the favorites and pins the take adds removed, the default space's tabs open, GitHub active.
+// defaults, no split view, the favorites and pins the take adds removed, the default space's tabs open, the Vivaldi blog active.
 // The Design and Weekend spaces get their own tint, so switching spaces shows the cross-fade.
 (async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,8 +35,9 @@
     if (!tabs.some((t) => urlOf(t).startsWith(url) && inDefault(t))) await chrome.tabs.create({ windowId: win.id, url, active: false });
   }
   await wait(500);
-  const github = (await chrome.tabs.query({})).find((t) => urlOf(t).startsWith("https://github.com/KASOGIT/vivarc") && inDefault(t));
-  await chrome.tabs.update(github.id, { active: true, ...(urlOf(github) === "https://github.com/KASOGIT/vivarc" ? {} : { url: "https://github.com/KASOGIT/vivarc" }) });
+  // The blog's artwork sits behind the glass panels, so the opacity slider reads.
+  const blog = (await chrome.tabs.query({})).find((t) => urlOf(t).startsWith("https://vivaldi.com/blog/") && inDefault(t));
+  await chrome.tabs.update(blog.id, { active: true, ...(urlOf(blog) === "https://vivaldi.com/blog/" ? {} : { url: "https://vivaldi.com/blog/" }) });
   await chrome.windows.update(win.id, { left: 100, top: 80, width: 1280, height: 800, focused: true });
   // The theme reset acts on the space on screen, so it runs once Home is back.
   // vm-open-theme toggles, so a pop-up left open by an aborted take is closed first.

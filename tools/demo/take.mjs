@@ -53,10 +53,6 @@ await click(".vm-theme-swatch", "Violet", 400); wait(900);
 await click(".vm-theme-swatch", "Ocean", 300); wait(1100);
 input("key 53; wait 500");
 
-// Drag a tab onto the right half of the page: split view.
-const [dx, dy] = await at(".vm-row.vm-tab", "wikipedia.org");
-input(`drag ${dx} ${dy} 1180 470 900; wait 1800`);
-
 commandBar("glass"); input("key 125; wait 300; key 36; wait 1000");
 await toggle("Liquid glass", 500); wait(1000);
 await slide("Glass opacity", 18, 800); wait(700);
@@ -65,6 +61,10 @@ await slide("Glass opacity", 45, 500); wait(600);
 await choose("Density", "c");
 await choose("Corners", "r");
 await click(".vm-set-close", "", 500); wait(800);
+
+// Drag a tab onto the right half of the page: split view.
+const [dx, dy] = await at(".vm-row.vm-tab", "wikipedia.org");
+input(`drag ${dx} ${dy} 1180 470 900; wait 1800`);
 
 // Each space keeps its own colour; the tint cross-fades.
 await click(".vm-space-pill", "Design", 500); wait(1500);

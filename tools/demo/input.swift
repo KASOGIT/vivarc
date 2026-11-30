@@ -79,6 +79,10 @@ for cmd in CommandLine.arguments.dropFirst().joined(separator: " ").split(separa
   }
   let rest = p.count > 1 ? p[1] : ""
   let n = rest.split(separator: " ").compactMap { Double($0) }
+  // A missing coordinate (an element the storyboard did not find) stops here instead of crashing, whose macOS crash
+  // dialog would then sit over the demo window.
+  let needs = ["move": 2, "click": 2, "rclick": 2, "drag": 4, "scroll": 2, "wait": 1][op] ?? 0
+  if n.count < needs { FileHandle.standardError.write("bad arguments: \(cmd)\n".data(using: .utf8)!); exit(1) }
   switch op {
   case "move": move(n[0], n[1], n.count > 2 ? n[2] : 500)
   case "click": move(n[0], n[1], n.count > 2 ? n[2] : 500); usleep(80000); press(n[0], n[1], right: false)
