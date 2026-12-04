@@ -55,7 +55,7 @@ Later UI runs are Locked.
 When AskUserQuestion is available (a developer is in the session), the session has a browser tool (Playwright MCP or Claude in Chrome) and the project `CLAUDE.md` has a Run command:
 
 1. Start the app in the background with the Run command.
-2. Screenshot each changed screen at desktop and at mobile width, into the session scratch folder.
+2. Screenshot each changed screen at desktop and at phone width, into the session scratch folder.
 3. Run `code-reviewer` in lens mode with lens "design" and the PNG paths. Checklist: tokens only, hierarchy, spacing rhythm, contrast, responsive layout, match with the lock or the Figma screenshot.
 4. Stop the app before the report.
 

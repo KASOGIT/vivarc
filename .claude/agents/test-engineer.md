@@ -3,7 +3,7 @@ name: test-engineer
 description: "Writes the failing test before any implementation, from the requirement, in its own context, so use it at the start of feature or fix work."
 tools: Read, Glob, Grep, Write, Edit, Bash
 maxTurns: 40
-model: sonnet
+model: haiku
 effort: high
 ---
 

@@ -3,7 +3,7 @@ name: test-runner
 description: "Runs tests, type-check and lint and returns only the failures and a short summary, so use it whenever asked to run tests or checks, even a single command, instead of running them yourself."
 tools: Read, Grep, Bash
 maxTurns: 15
-model: sonnet
+model: haiku
 effort: low
 ---
 
