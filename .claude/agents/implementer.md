@@ -3,7 +3,7 @@ name: implementer
 description: "Implements the minimum code that turns a failing test green, or meets the brief's acceptance checks for exempt work (the feature skill's list), then runs type-check and lint."
 tools: Read, Glob, Grep, Write, Edit, Bash
 maxTurns: 40
-model: sonnet
+model: haiku
 effort: high
 ---
 

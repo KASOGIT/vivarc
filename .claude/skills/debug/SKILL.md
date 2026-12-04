@@ -12,7 +12,7 @@ The manager decides and delegates, and never writes or edits source or test file
 
 Symptom: $ARGUMENTS
 
-Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (sonnet to opus, opus to fable), never a third time at the same tier. Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, `test-runner` 13, every other agent 35 ("at most N tool calls, hand back what you have").
+Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier. Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, `test-runner` 13, every other agent 35 ("at most N tool calls, hand back what you have").
 
 1. **Understand.** Restate the symptom as literals: input, expected result, actual result. Ask when the expected result is not clear.
 2. **Search.** Run `debugger-analyst` with the symptom, the failing command and the logs location. It returns the root cause with evidence, a minimal reproduction, a proposed fix and its risk. Open the evidence yourself before believing it.

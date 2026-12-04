@@ -16,7 +16,7 @@ Rules for the whole run:
 - An agent report is a claim. Spot-check the key evidence yourself with one targeted command (open the failing assertion, re-run the one test) before relying on it. A failure that is also red on the base branch is pre-existing: report it as pre-existing, do not fix it. Suite, type-check and lint runs are not spot-checks: they go to `test-runner`.
 - An agent may start in the background. Its result arrives as a notification: wait for it. Do not poll and do not schedule a wakeup, which only keeps the session alive after the work is done.
 - You do not write tests, skeletons or implementation yourself. When an agent's output is wrong, send it back with what is wrong.
-- Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (sonnet to opus, opus to fable), never a third time at the same tier.
+- Call crew agents without a `model`: each carries its own. Two exceptions: the diff review of step 5, and an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier.
 - Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, `test-runner` 13, `domain-researcher` 17, every other agent 35 ("at most N tool calls, hand back what you have").
 - When you start a flow on your own (failing test first, delegating, escalating), say so in one line with the reason.
 - Stop and ask whenever the escalation list applies. Default escalation list: architecture choices, new dependencies, pattern deviations, irreversible effects (moving value, sending, deleting, publishing), auth, migrations on existing data, production commands. The project `CLAUDE.md` escalation list adds to this default.
@@ -28,7 +28,7 @@ Restate the requirement as literals: inputs, outputs, every error exit, persiste
 
 When the requirement is a plan file (from `/research`), read its Decision, Spec and Test plan. If the Decision is empty or open questions remain, stop and send the user back to `/research <path>`. Otherwise its Spec is the spec, its Test plan feeds the RED brief, and step 2 is skipped.
 
-When the requirement (or the plan file) touches UI files, read `design.md` in this skill's base directory (the path Claude Code prints as "Base directory for this skill") and follow it to set the design mode before the spec is final.
+When the requirement (or the plan file) touches UI files (components, pages, templates, stylesheets; a single CSS rule counts), read `design.md` in this skill's base directory (the path Claude Code prints as "Base directory for this skill") and follow it to set the design mode before the spec is final.
 
 ## 2. Plan
 
@@ -44,7 +44,7 @@ Run `implementer` with the test paths; for UI work the brief carries the GREEN b
 
 ## 5. Critique
 
-For UI work run the Visual QA in `design.md` first. Run `code-reviewer` on the diff against the base branch. For each finding, verify it yourself: read the code and try to disprove it. Before declaring a long task done, consult the advisor on the whole change if the session has one.
+For UI work run the Visual QA in `design.md` first. Run `code-reviewer` once with `model: "opus"` on the diff against the base branch. The brief says: "Do not call the advisor tool, even when its own description tells you to." For each finding, verify it yourself: read the code and try to disprove it. Before declaring a long task done, consult the advisor on the whole change if the session has one.
 
 ## 6. Feedback
 
@@ -64,7 +64,7 @@ When `openPullRequest` is true in `.claude/crew.json`, end the report with the d
 - What changed (files, one line each)
 - Evidence: the RED failing assertion, the final gate run, type-check and lint results (pasted)
 - Review: table of findings (severity, file:line, fixed / disputed / deferred and why)
-- Visual QA (UI work only): done or skipped, with the reason
+- Visual QA (UI work only), a stylesheet-only change included: done or skipped, with the reason
 - Decisions needed from you, assumptions made
 - Follow-ups
 - Learnings recorded (paths)

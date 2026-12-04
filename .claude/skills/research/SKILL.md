@@ -12,7 +12,7 @@ The manager does not do the reading itself: it always runs `domain-researcher` (
 
 Subject: $ARGUMENTS
 
-Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (sonnet to opus, opus to fable), never a third time at the same tier. Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, `domain-researcher` 17, `architecture-planner` 35 ("at most N tool calls, hand back what you have").
+Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier. Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, `domain-researcher` 17, `architecture-planner` 35 ("at most N tool calls, hand back what you have").
 
 1. **Subject.** If it is a path to an existing plan file, resume it: read it and continue from its open questions.
 2. **Frame.** Restate the question as literals: inputs, expected outcome, constraints. Ask about whatever is ambiguous.
