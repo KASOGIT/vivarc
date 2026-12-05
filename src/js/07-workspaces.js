@@ -41,6 +41,18 @@
       ((t.lastAccessed ?? 0) === (best.lastAccessed ?? 0) && t.index > best.index) ? t : best));
   };
 
+  // Before the active tab closes from the sidebar or the command bar: the most recent page of its space to activate
+  // first, as Vivaldi's own Cmd+W does. Closing it outright lets Vivaldi activate the next tab of its strip, often in
+  // another space, which it shows until stayIn brings the space back (a visible switch and return). null when the
+  // active tab stays open or its space has no page left (stayIn then handles the empty space).
+  const successor = (tabs, closingIds) => {
+    const closing = new Set(closingIds);
+    const active = tabs.find((t) => t.active);
+    if (!active || !closing.has(active.id)) return null;
+    const pages = tabs.filter((t) => !closing.has(t.id) && !BLANK.test(t.pendingUrl || t.url || ""));
+    return recentTab(pages, of(active));
+  };
+
   // After the active tab of space `closed` closes or leaves the window, Vivaldi may activate a tab of another space
   // (and the sidebar follows it there). Arc stays in the space: returns the tab to bring back, { empty: true } when
   // the space has no tab left, or null when nothing needs doing. A page wins over the blank landing tab an empty
@@ -163,5 +175,5 @@
     return null;
   };
 
-  window.__vm.workspaces = { of, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
+  window.__vm.workspaces = { of, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
 })();
