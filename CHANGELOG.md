@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
-- **Private windows keep your tab bar settings**: opening a private window no longer resets the tab bar's auto-hide and width (#239, thanks @groenroos for the report).
+## 0.1.43 - 2026-12-05
+- **Closing a tab stays in its space**: closing the active tab from the sidebar or the command bar no longer shows another space for a moment before coming back (#237, thanks @Deimokle).
+- **Private windows keep your tab bar settings**: opening a private window no longer resets the tab bar's auto-hide and width (#241, thanks @groenroos for the report in #239).
 
 ## 0.1.42 - 2026-11-30
 - **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide (#234).
