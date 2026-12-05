@@ -153,6 +153,9 @@ TOUCHED = [
     ("vivaldi", "status_bar", "display"),
     ("vivaldi", "tabs", "bar", "width"),
     ("vivaldi", "tabs", "bar", "position"),
+    # written by the mod while Vivaldi runs (11-autohide.js), not at install: listed so the snapshot keeps the originals
+    ("vivaldi", "biscuit", "auto_hide_close_delay"),
+    ("vivaldi", "biscuit", "auto_hide_closing_animation_speed"),
 ]
 
 
@@ -910,6 +913,27 @@ def permission_hint(error):
         "App Management, allow your terminal app, then run the command again.")
 
 
+def keep_new_keys(kept, snap):
+    """Add to a profile's install snapshot the keys added to TOUCHED since it was taken, never replacing a value it has."""
+    for key, value in snap.items():
+        kept.setdefault(key, value)
+
+
+def snapshot_new_keys(data):
+    """apply after a git pull: the mod may now write prefs the install snapshot lacks. Record their current values,
+    still the originals since the new mod has not run yet, so uninstall can put them back."""
+    state = load_state()
+    changed = False
+    for directory, kept in state["profiles"].items():
+        prefs_path = os.path.join(data, directory, "Preferences")
+        if not os.path.exists(prefs_path) or all(".".join(path) in kept for path in TOUCHED):
+            continue
+        keep_new_keys(kept, _snapshot(read_json(prefs_path)))
+        changed = True
+    if changed:
+        save_state(state)
+
+
 # ---------------------------------------------------------------- commands
 def cmd_install(args):
     app, data = args.app, args.data_dir
@@ -949,7 +973,7 @@ def cmd_install(args):
         shutil.copy2(prefs_path, os.path.join(backup, directory, "Preferences"))
         prefs = read_json(prefs_path)
         new, snap = patch_preferences(prefs, actions, reapply=directory in state["profiles"])
-        state["profiles"].setdefault(directory, snap)
+        keep_new_keys(state["profiles"].setdefault(directory, snap), snap)
         write_json(prefs_path, new)
         say(f"  {name}: configured")
 
@@ -986,6 +1010,7 @@ def cmd_apply(args):
     check_owner(HOME_DIR)
     preflight(resources)
     sync_guide()
+    snapshot_new_keys(args.data_dir)
     try:
         apply_js(args.app, resources, os.path.exists(os.path.join(HOME_DIR, "peek", "VividPeek.js")))
     except PermissionError as error:
