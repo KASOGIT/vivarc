@@ -4,6 +4,7 @@
 (() => {
   const cfg = window.__vm.config;
   window.__vm.communityUrl = "https://www.reddit.com/r/vivarc/";
+  window.__vm.bootstrap = { plan: () => ({}) };
   if (cfg.autoConfigureProfiles === false) return;
 
   const get = async (path) => (await vivaldi.prefs.get(path))?.value;
