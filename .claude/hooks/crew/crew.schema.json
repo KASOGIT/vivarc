@@ -58,6 +58,12 @@
       "type": "boolean",
       "default": false
     },
+    "review": {
+      "description": "When the feature workflow runs its clean-context review in the solo lane: auto lets the review rule decide from the diff (a new source file, 3 or more source files, more than 100 changed lines, the escalation list, a plan file), always reviews every change, off never reviews.",
+      "type": "string",
+      "enum": ["auto", "always", "off"],
+      "default": "auto"
+    },
     "openPullRequest": {
       "description": "When true, the feature workflow ends its report with a drafted PR and, after an explicit OK, pushes the branch and opens a draft pull request.",
       "type": "boolean",
