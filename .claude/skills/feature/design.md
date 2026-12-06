@@ -14,11 +14,11 @@ Do this before the spec is final.
 
 When the requirement links a Figma frame and the Figma MCP tools are available, read `get_variable_defs` and `get_screenshot`, and `get_design_context` for structure. In mode A and Locked, map every value to an existing token and never add a token from Figma; the design system in code wins on conflict. In mode B a Figma frame is an input to the directions, not a lock. Tools absent: write one line in the report that Figma was not read.
 
-## GREEN brief (step 4)
+## GREEN rules (step 4)
 
-Applies in mode A, Locked, and the run right after a mode B pick. The brief carries the token file paths, the lock path when there is one, the nearest existing component to copy, and this rule: no literal color, font, spacing or radius outside the tokens file (not tokens, so fine as literals: hairline border widths such as 1px or 2px, the CSS keywords transparent, currentColor and inherit, and layout values: fr, minmax() and the lengths inside it, auto, a ch measure for content width, and media query breakpoints, which cannot read custom properties; colors of borders still come from a token). A value the tokens cannot express is a design change: stop and ask (escalation), do not add it.
+Applies in mode A, Locked, and the run right after a mode B pick. Before writing GREEN, read the token files, the lock when there is one, and the nearest existing component to copy, then follow this rule: no literal color, font, spacing or radius outside the tokens file (not tokens, so fine as literals: hairline border widths such as 1px or 2px, the CSS keywords transparent, currentColor and inherit, and layout values: fr, minmax() and the lengths inside it, auto, a ch measure for content width, and media query breakpoints, which cannot read custom properties; colors of borders still come from a token). A value the tokens cannot express is a design change: stop and ask (escalation), do not add it.
 
-RED brief: tests assert behavior and structure, never CSS values or token use (review checks token use).
+RED (step 3): tests assert behavior and structure, never CSS values or token use (review checks token use).
 
 ## Mode B: propose, then lock
 
@@ -43,14 +43,14 @@ When AskUserQuestion is unavailable or no developer is in the session (headless,
 
 ## The lock
 
-After the pick, run `implementer` on it as exempt work ("design lock"), committed as `chore(design): ...`. It writes:
+After the pick, the manager writes the lock as exempt work ("design lock"), committed as `chore(design): ...`. It writes:
 
 - .claude/rules/design.md with `paths:` frontmatter on the repo's UI globs, then the heading `# Design lock` right after it, then the direction name, the rationale, the token table, and do and do not lists. The lists include: reuse existing tokens; adding one is a design change, ask first.
 - The tokens in the stack's own file (the Tailwind theme or `@theme`), else `src/styles/tokens.css`.
 
 Later UI runs are Locked.
 
-## Visual QA (after GREEN, before step 5)
+## Visual QA (after GREEN, before step 5, whatever the review setting)
 
 When AskUserQuestion is available (a developer is in the session), the session has a browser tool (Playwright MCP or Claude in Chrome) and the project `CLAUDE.md` has a Run command:
 
