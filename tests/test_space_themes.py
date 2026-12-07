@@ -871,10 +871,21 @@ class SpaceAutoMode(unittest.TestCase):
   assert.equal(sent.at(-1).theme.mode, "auto");
   assert.equal(sent.at(-1).theme.light, 12);""", channel=True)
 
+# The real import module decides which Arc spaces this profile imported; its bookmarks hold "Arc - Work" and
+# "Arc - Home" (Home has no colour), and "Arc - Design" sits in the trash.
 ARC = r'''
+vm.runInThisContext(fs.readFileSync(require("path").join(require("path").dirname(process.argv[1]), "13-arc-import.js"), "utf8"));
+const spaceFolder = (id, title) => ({ id, title, children: [{ id: id + "p", title: "Pinned", children: [] }] });
+global.chrome = { bookmarks: { getTree: async () => [{ id: "0", children: [
+  { id: "1", title: "Bookmarks", children: [spaceFolder("10", "Arc - Work"), spaceFolder("11", "Arc - Home")] },
+  { id: "9", title: "Trash", trash: true, children: [spaceFolder("12", "Arc - Design")] }] }] } };
 window.__vmArcImport = { version: 1, spaces: [
-  { title: "Work", theme: { on: true, hue: 210, sat: 50, light: 40, grain: 0 } }, { title: "Home" }] };
-window.__vm.workspaceList = [{ id: 42, name: " work " }, { id: 43, name: "Home" }, { id: 44, name: "Other" }];
+  { title: 7, theme: { on: true, hue: 1, sat: 1, light: 50, grain: 0 } },
+  { title: "Work", theme: { on: true, hue: 210, sat: 50, light: 40, grain: 0 } }, { title: "Home" },
+  { title: "Design", theme: { on: true, hue: 300, sat: 40, light: 50, grain: 0 } },
+  { title: "Odd", theme: { on: true, hue: 400, sat: 40, light: 50, grain: 0 } }] };
+window.__vm.workspaceList = [{ id: 42, name: " work " }, { id: 43, name: "Home" }, { id: 44, name: "Other" },
+  { id: 45, name: "Design" }, { id: 46, name: "Odd" }];
 '''
 
 
@@ -886,10 +897,21 @@ class ArcThemes(unittest.TestCase):
   await switchTo(42);
   assert.equal(props["--vm-tint"], "hsl(210 50% 40%)");
   assert.equal(saved.size, 0);
-  for (const other of [43, 44, 0]) {
+  for (const other of [43, 44, 45, 46, 0]) {
     await switchTo(other);
     assert.equal(props["--vm-tint"], undefined, `space ${other} has no Arc theme`);
   }
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+''', [])
+
+    def test_opening_the_editor_on_an_arc_colour_saves_nothing(self):
+        run_theme(ARC + r'''
+(async () => {
+  await switchTo(42);
+  await open();
+  await tick();
+  assert.equal(saved.size, 0);
+  assert.equal(props["--vm-tint"], "hsl(210 50% 40%)");
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 ''', [])
 

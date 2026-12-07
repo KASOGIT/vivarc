@@ -154,6 +154,21 @@ class Themes(unittest.TestCase):
     def test_a_space_without_a_colour_has_no_theme(self):
         self.assertNotIn("theme", themed())
 
+    def test_extended_srgb_values_outside_0_to_1_are_clamped(self):
+        self.assertEqual(themed((1.2, -0.1, 0.0))["theme"], themed((1, 0, 0))["theme"])
+
+    def test_a_hue_that_rounds_to_360_is_0(self):
+        self.assertEqual(themed((1, 0, 0.001))["theme"]["hue"], 0)
+
+    def test_a_malformed_colour_gives_no_theme_and_does_not_stop_the_import(self):
+        space = themed((0.2, 0.4, 0.6))
+        sidebar = json.loads(json.dumps(SIDEBAR))
+        sidebar["sidebar"]["containers"][1]["spaces"] = [{"title": "Home", "profile": "p1", "newContainerIDs": ["pinned", "unpinned"],
+            "customInfo": {"windowTheme": {"background": {"single": {"_0": {"style": {"color": {"_0": {
+                "blendedSingleColor": {"_0": {"color": {"red": 0.2, "green": 0.4, "blue": 0.6}, "modifiers": None}}}}}}}}}}}]
+        self.assertNotIn("theme", arc_import.seed(sidebar)["spaces"][0])
+        self.assertEqual(space["theme"]["hue"], 210)
+
 
 if __name__ == "__main__":
     unittest.main()
