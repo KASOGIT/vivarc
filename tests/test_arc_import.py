@@ -131,5 +131,44 @@ class Run(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(home, "import")))
 
 
+def themed(color=None, noise=0):
+    space = {"title": "Home", "profile": "p1", "newContainerIDs": ["pinned", "unpinned"]}
+    if color:
+        r, g, b = color
+        space["customInfo"] = {"windowTheme": {"background": {"single": {"_0": {"style": {"color": {"_0": {
+            "blendedSingleColor": {"_0": {"color": {"red": r, "green": g, "blue": b, "alpha": 1, "colorSpace": "extendedSRGB"},
+                                          "modifiers": {"noiseFactor": noise, "intensityFactor": 0.5, "overlay": "grain"}}}}}}}}}}}
+    sidebar = json.loads(json.dumps(SIDEBAR))
+    sidebar["sidebar"]["containers"][1]["spaces"] = [space]
+    return arc_import.seed(sidebar)["spaces"][0]
+
+
+class Themes(unittest.TestCase):
+    def test_the_space_colour_becomes_a_vivarc_theme(self):
+        self.assertEqual(themed((0.2, 0.4, 0.6))["theme"], {"on": True, "hue": 210, "sat": 50, "light": 40, "grain": 0})
+
+    def test_light_is_kept_inside_the_editor_range_and_grain_follows_the_noise(self):
+        self.assertEqual(themed((1, 1, 1), noise=1)["theme"], {"on": True, "hue": 0, "sat": 0, "light": 90, "grain": 100})
+        self.assertEqual(themed((0, 0, 0))["theme"]["light"], 10)
+
+    def test_a_space_without_a_colour_has_no_theme(self):
+        self.assertNotIn("theme", themed())
+
+    def test_extended_srgb_values_outside_0_to_1_are_clamped(self):
+        self.assertEqual(themed((1.2, -0.1, 0.0))["theme"], themed((1, 0, 0))["theme"])
+
+    def test_a_hue_that_rounds_to_360_is_0(self):
+        self.assertEqual(themed((1, 0, 0.001))["theme"]["hue"], 0)
+
+    def test_a_malformed_colour_gives_no_theme_and_does_not_stop_the_import(self):
+        space = themed((0.2, 0.4, 0.6))
+        sidebar = json.loads(json.dumps(SIDEBAR))
+        sidebar["sidebar"]["containers"][1]["spaces"] = [{"title": "Home", "profile": "p1", "newContainerIDs": ["pinned", "unpinned"],
+            "customInfo": {"windowTheme": {"background": {"single": {"_0": {"style": {"color": {"_0": {
+                "blendedSingleColor": {"_0": {"color": {"red": 0.2, "green": 0.4, "blue": 0.6}, "modifiers": None}}}}}}}}}}}]
+        self.assertNotIn("theme", arc_import.seed(sidebar)["spaces"][0])
+        self.assertEqual(space["theme"]["hue"], 210)
+
+
 if __name__ == "__main__":
     unittest.main()

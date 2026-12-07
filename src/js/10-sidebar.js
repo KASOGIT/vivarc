@@ -1493,6 +1493,7 @@
     state.workspaces = await readWorkspaces();
     ({ active: state.active, tabs: state.tabs } = spacesOf.scope(state.allTabs, state.workspaces));
     // The theme editor (40-theme.js) keeps one theme per space: tell it which space is on screen.
+    window.__vm.workspaceList = state.workspaces;
     if (window.__vm.activeSpace !== state.active) {
       window.__vm.activeSpace = state.active;
       window.dispatchEvent(new CustomEvent("vm-active-space-changed", { detail: state.active }));

@@ -86,7 +86,10 @@ Round 1 (2026-12-07), by the maintainer:
 ## Status (2026-12-07)
 
 - C: merged (#245). H: merged (#247). F: merged (#248).
-- B spike: done, below. A: design in progress.
+- B spike: done, below.
+- A1, one-step import: merged (#250). The seed is bundled by `apply`, Import from Arc creates the folders, a second run skips spaces already there, every Arc profile goes into the current Vivaldi profile, and a plain uninstall keeps the seed (`--purge` removes it).
+- A2, Arc colours: in review. Read-only fallback: a workspace with no saved theme takes the colour of the Arc space with its name, once this profile holds its `Arc - ` folder. Gradient themes are not read.
+- A3, Arc's routing rules: deferred to B, by decision (they only pay off with routing).
 
 ## B spike: telling an external open apart (measured on Vivaldi 8.3.4191, throwaway profile)
 
@@ -146,12 +149,8 @@ For the first candidates, to fill once picked.
 
 ## Open questions
 
-1. A: answered in Round 2. Still open: gradient themes, match kinds other than `contains`, and the contents of `StorableProfiles.json`.
-2. A, one-step import design:
-   - How the seed reaches the mod: a JSON file bundled by `apply`, like the icons.
-   - Idempotence: running the import twice must not duplicate folders.
-   - Which Vivaldi profile receives which Arc profile.
-   - How `uninstall` or an undo removes what was imported, if it should.
+1. A: still open: gradient themes, match kinds other than `contains`, and the contents of `StorableProfiles.json`.
+2. A, one-step import design: settled and shipped in #250 (see Status).
 3. F: merged (#248).
-4. A follows once 1 and 2 are settled.
+4. A3 comes with B.
 5. B: spike done (see above). Next: decide whether to build routing rules, and whether to import Arc's rules with A.
