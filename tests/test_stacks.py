@@ -12,8 +12,8 @@ def tab(id, index, group=None, title=None):
     return {"id": id, "index": index, "title": f"t{id}", "vivExtData": json.dumps(ext)}
 
 
-def web(id, index, url, group=None):
-    return {**tab(id, index, group), "url": url}
+def web(id, index, url, group=None, **extra):
+    return {**tab(id, index, group), "url": url, **extra}
 
 
 def tidy(tabs, bound=()):
@@ -65,3 +65,12 @@ class Stacks(unittest.TestCase):
         self.assertEqual(tidy([]), [])
         self.assertEqual(tidy([web(1, 0, "https://a.com/"), web(2, 1, "https://b.com/")]), [])
         self.assertEqual(tidy([web(1, 0, "https://a.com/1"), web(2, 1, "https://a.com/2")], bound=[1]), [])
+
+    def test_tidy_follows_tab_order_not_array_order(self):
+        tabs = [web(3, 2, "https://a.com/3"), web(1, 0, "https://a.com/1"), web(2, 1, "https://a.com/2")]
+        self.assertEqual(tidy(tabs), [[1, 2, 3]])
+
+    def test_tidy_leaves_vivaldi_pinned_and_split_view_tabs_alone(self):
+        tiled = {**web(3, 2, "https://a.com/3"), "vivExtData": json.dumps({"tiling": {"id": "t", "layout": "row"}})}
+        tabs = [web(1, 0, "https://a.com/1"), web(2, 1, "https://a.com/2", pinned=True), tiled, web(4, 3, "https://a.com/4")]
+        self.assertEqual(tidy(tabs), [[1, 4]])

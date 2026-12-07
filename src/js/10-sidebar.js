@@ -1137,8 +1137,11 @@
   window.__vm.tidyTabs = async () => {
     const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
     const byId = new Map(state.tabs.map((t) => [t.id, t]));
-    for (const ids of groups) await stackTabs(ids.map((id) => byId.get(id)));
-    return { tabs: groups.flat().length, stacks: groups.length };
+    const done = [];
+    for (const ids of groups) {
+      try { await stackTabs(ids.map((id) => byId.get(id))); done.push(ids); } catch (e) { console.warn("Vivarc: tidy", e); }
+    }
+    return { tabs: done.flat().length, stacks: done.length };
   };
 
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
