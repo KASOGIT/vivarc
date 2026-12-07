@@ -252,6 +252,14 @@
   window.__vm.onShortcut((key) => { if (key === "esc") close(); });
   window.addEventListener("vm-open-theme", open);
 
+  // A space with no theme of its own takes the colour of the Arc space with its name, from the Arc import seed.
+  // Nothing is saved: picking a theme in the editor replaces it.
+  const arcTheme = (id) => {
+    const name = (window.__vm.workspaceList || []).find((w) => w.id === id)?.name?.trim().toLowerCase();
+    if (!name) return null;
+    return (window.__vmArcImport?.spaces || []).find((s) => s.title.trim().toLowerCase() === name)?.theme || null;
+  };
+
   const selectSpace = (id) => {
     if (id === activeSpace) return;
     close();
@@ -260,7 +268,7 @@
     const current = ++revision;
     pending = Promise.all([store.get(keyFor(id), null), store.get("theme", null)]).then(([saved, legacy]) => {
       if (current !== revision) return;
-      theme = { ...DEFAULT, ...(saved || legacy || {}) };
+      theme = { ...DEFAULT, ...(saved || legacy || arcTheme(id) || {}) };
       apply({ fade: fade && theme.on && !validStops(theme.stops) });
     });
   };

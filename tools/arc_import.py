@@ -5,6 +5,7 @@ command bar's Import from Arc turns each space into an `Arc - <space>` folder wi
 and Unpinned (today). Nothing in Arc's folders is modified.
 """
 import base64
+import colorsys
 import glob
 import json
 import os
@@ -92,7 +93,24 @@ def seed(sidebar):
             "pinned": nodes(by_id[ids["pinned"]].get("childrenIds", [])),
             "unpinned": nodes(by_id[ids["unpinned"]].get("childrenIds", [])),
         })
+        theme = theme_of(space)
+        if theme:
+            spaces[-1]["theme"] = theme
     return {"version": 1, "spaces": spaces}
+
+
+def theme_of(space):
+    """The space's Arc colour as a Vivarc theme {on, hue, sat, light, grain}, or None when it has none."""
+    try:
+        single = space["customInfo"]["windowTheme"]["background"]["single"]["_0"]
+        blended = single["style"]["color"]["_0"]["blendedSingleColor"]["_0"]
+        color = blended["color"]
+        hue, light, sat = colorsys.rgb_to_hls(*(min(1.0, max(0.0, float(color[k]))) for k in ("red", "green", "blue")))
+        noise = float(blended.get("modifiers", {}).get("noiseFactor", 0))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return {"on": True, "hue": round(hue * 360) % 360, "sat": round(sat * 100),
+            "light": min(90, max(10, round(light * 100))), "grain": round(min(1.0, max(0.0, noise)) * 100)}
 
 
 def urls_of(nodes):
