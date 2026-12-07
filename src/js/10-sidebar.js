@@ -212,6 +212,19 @@
     return chrome.bookmarks.create({ parentId: owner.id, title: name, index: 0 });
   };
 
+  // An archived tab goes back to its space. The onCreated stamp would put it in the space on screen, so it is held off
+  // while the tab is moved.
+  let reopening = false;
+  window.__vm.reopenInSpace = async (url, space) => {
+    const target = spacesOf.resolve(space, state.workspaces, state.active);
+    if (target === state.active) return chrome.tabs.create({ url });
+    reopening = true;
+    try {
+      const tab = await chrome.tabs.create({ url, active: false });
+      await vivaldi.tabsPrivate.move({ tabIds: [tab.id], target: "last", tweaks: ["do-not-reparent"], workspaceId: target || null });
+      await chrome.tabs.update(tab.id, { active: true });
+    } finally { reopening = false; }
+  };
   window.__vm.pinTab = async (tab, kind) => {
     if (!state.space) return false;
     const parent = kind === "Favorites" ? await ensureFolder("Favorites") : (state.pinned || await ensureFolder("Pinned"));
@@ -1572,6 +1585,7 @@
     }
     chrome.tabs.onCreated.addListener((tab) => {
       if (window.__vm.switchingSpace) return; // the landing tab of a space switch belongs to the new space
+      if (reopening) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
       chrome.windows.getCurrent().then((win) => {
