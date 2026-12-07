@@ -9,7 +9,12 @@
   const stale = (tabs, now, hours, keep) => tabs.filter((t) => !t.active && !t.pinned && !t.audible && !keep(t) &&
     t.lastAccessed != null && now - t.lastAccessed > hours * HOUR);
 
-  window.__vm.archive = { stale };
+  const entries = () => [];
+  const trim = () => [];
+  const add = () => [];
+  const remove = () => [];
+
+  window.__vm.archive = { stale, entries, trim, add, remove };
   if (!window.__vm.store) return;
 
   const { settings, pins, tilingOf } = window.__vm;

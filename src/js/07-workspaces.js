@@ -175,5 +175,6 @@
     return null;
   };
 
-  window.__vm.workspaces = { of, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
+  const resolve = () => null;
+  window.__vm.workspaces = { of, resolve, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
 })();
