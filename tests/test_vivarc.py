@@ -295,16 +295,27 @@ class ArcSeedInBundle(unittest.TestCase):
 
 
 class ImportArcCommand(unittest.TestCase):
-    def test_import_arc_writes_the_seed_then_applies_it(self):
+    def import_arc(self, installed):
         calls = []
-        args = mock.Mock(arc_dir="/arc")
+        args = mock.Mock(arc_dir="/arc", app="/app")
         with tempfile.TemporaryDirectory() as d, mock.patch.object(vivarc, "HOME_DIR", d), \
+                mock.patch.object(vivarc, "resources_dir", lambda app: d), mock.patch.object(vivarc, "say", lambda *a: None), \
                 mock.patch.object(vivarc, "cmd_apply", lambda a: calls.append(("apply", a))):
+            with open(os.path.join(d, "window.html"), "w") as f:
+                f.write(vivarc.BEGIN if installed else "<html>")
             sys.path.insert(0, os.path.join(vivarc.HERE, "tools"))
             import arc_import
             with mock.patch.object(arc_import, "run", lambda arc, home: calls.append(("run", arc, home))):
                 vivarc.cmd_import_arc(args)
+        return calls, d, args
+
+    def test_import_arc_writes_the_seed_then_applies_it(self):
+        calls, d, args = self.import_arc(installed=True)
         self.assertEqual(calls, [("run", "/arc", d), ("apply", args)])
+
+    def test_without_vivarc_installed_it_only_writes_the_seed(self):
+        calls, d, _ = self.import_arc(installed=False)
+        self.assertEqual(calls, [("run", "/arc", d)])
 
 
 class StyleScript(unittest.TestCase):

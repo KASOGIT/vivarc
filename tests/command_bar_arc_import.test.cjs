@@ -77,6 +77,14 @@ test('nothing new to import says so', async () => {
   assert.deepEqual(b.toasts, ['Arc spaces already imported']);
 });
 
+test('a failed space says so and asks to try again', async () => {
+  const b = await bar({ result: { spaces: 1, failed: 1 } });
+  await b.type('import');
+  await b.arrowTo('Import from Arc');
+  await b.press('Enter');
+  assert.deepEqual(b.toasts, ['Could not import 1 Arc space (1 imported). Try again.']);
+});
+
 test('typing "copy" still lists Copy Current URL, Copy Clean Link and Duplicate Tab', async () => {
   const b = await bar();
   await b.type('copy');

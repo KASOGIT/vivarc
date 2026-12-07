@@ -12,8 +12,11 @@
       if (node.trash === true || !node.children) return;
       if (node.title?.startsWith(PREFIX)) taken.add(node.title.slice(PREFIX.length));
       for (const child of node.children) {
-        if (child.children?.some((c) => c.children && c.title === "Pinned") && child.trash !== true) parentId = node.id;
-        walk(child);
+        // Like the sidebar's findSpaces, a space folder is not searched further: its pins may hold a "Pinned" list.
+        if (child.trash !== true && child.children?.some((c) => c.children && c.title === "Pinned")) {
+          parentId = node.id;
+          if (child.title?.startsWith(PREFIX)) taken.add(child.title.slice(PREFIX.length));
+        } else walk(child);
       }
     };
     tree.forEach(walk);
@@ -29,15 +32,24 @@
       else await add((await chrome.bookmarks.create({ parentId, title: n.title })).id, n.children);
     }
   };
-  // Pinned is made last: a folder with a Pinned child is a space, so a half-made one is never read as one.
+  // Pinned is made last: a folder with a Pinned child is a space, so the sidebar picks it up once it is complete. A
+  // space that fails halfway is removed, so running the import again retries it.
   window.__vm.arcImport.run = async () => {
     const { parentId, spaces } = plan(await chrome.bookmarks.getTree(), window.__vmArcImport);
+    let done = 0;
     for (const s of spaces) {
-      const folder = await chrome.bookmarks.create({ parentId, title: PREFIX + s.title });
-      for (const [title, nodes] of [["Favorites", s.favorites], ["Unpinned (today)", s.unpinned], ["Pinned", s.pinned]]) {
-        await add((await chrome.bookmarks.create({ parentId: folder.id, title })).id, nodes);
+      let folder = null;
+      try {
+        folder = await chrome.bookmarks.create({ parentId, title: PREFIX + s.title });
+        for (const [title, nodes] of [["Favorites", s.favorites], ["Unpinned (today)", s.unpinned], ["Pinned", s.pinned]]) {
+          await add((await chrome.bookmarks.create({ parentId: folder.id, title })).id, nodes);
+        }
+        done++;
+      } catch (e) {
+        console.warn("Vivarc: Arc import", s.title, e);
+        if (folder) await chrome.bookmarks.removeTree(folder.id).catch(() => {});
       }
     }
-    return { spaces: spaces.length };
+    return { spaces: done, failed: spaces.length - done };
   };
 })();

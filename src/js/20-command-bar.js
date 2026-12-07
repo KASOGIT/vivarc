@@ -220,8 +220,9 @@
       toast("Expanded all folders");
     } },
     { label: "Import from Arc", words: "import arc", when: () => !!window.__vmArcImport, run: async () => {
-      const { spaces } = await window.__vm.arcImport.run();
-      toast(!spaces ? "Arc spaces already imported" : spaces === 1
+      const { spaces, failed } = await window.__vm.arcImport.run();
+      if (failed) toast(`Could not import ${failed} Arc ${failed === 1 ? "space" : "spaces"}${spaces ? ` (${spaces} imported)` : ""}. Try again.`);
+      else toast(!spaces ? "Arc spaces already imported" : spaces === 1
         ? "Imported 1 Arc space. A workspace with the same name shows it."
         : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`);
     } },

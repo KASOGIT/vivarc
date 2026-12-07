@@ -23,6 +23,49 @@ def tree(bar=(), other=(), trash=()):
                              folder("9", "Trash", trash, trash=True)])]
 
 
+# A fake chrome.bookmarks that records each create; a create of a url containing "refused" rejects.
+RUN = """(async () => {
+  const made = [], removed = [];
+  let next = 100;
+  globalThis.chrome = { bookmarks: {
+    getTree: async () => tree,
+    create: async (b) => { if ((b.url || "").includes("refused")) throw new Error("refused"); const id = String(next++); made.push([id, b.parentId, b.title, b.url || null]); return { id }; },
+    removeTree: async (id) => { removed.push(id); },
+  } };
+  window.__vmArcImport = seed;
+  const result = await window.__vm.arcImport.run();
+  return { result, made, removed };
+})()"""
+
+
+def run(tree, spaces):
+    return run_js("13-arc-import.js", RUN, _vm={"store": {}}, tree=tree, seed={"version": 1, "spaces": spaces})
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the Arc import's JavaScript")
+class Run(unittest.TestCase):
+    def test_creates_the_space_folder_with_pinned_last_and_nested_folders(self):
+        home = {"title": "Home", "favorites": [{"title": "Mail", "url": "https://mail.example/"}],
+                "pinned": [{"title": "Split: A + B", "children": [{"title": "A", "url": "https://a.example/"}]}],
+                "unpinned": [{"title": "C", "url": "https://c.example/"}]}
+        out = run(tree(bar=[space("10", "Vivaldi")]), [home])
+        self.assertEqual(out["result"], {"spaces": 1, "failed": 0})
+        self.assertEqual(out["made"], [
+            ["100", "1", "Arc - Home", None],
+            ["101", "100", "Favorites", None], ["102", "101", "Mail", "https://mail.example/"],
+            ["103", "100", "Unpinned (today)", None], ["104", "103", "C", "https://c.example/"],
+            ["105", "100", "Pinned", None], ["106", "105", "Split: A + B", None], ["107", "106", "A", "https://a.example/"],
+        ])
+
+    def test_a_space_that_fails_halfway_is_removed_and_the_next_one_still_comes_in(self):
+        bad = {"title": "Bad", "favorites": [], "pinned": [{"title": "X", "url": "https://refused.example/"}], "unpinned": []}
+        good = {"title": "Good", "favorites": [], "pinned": [], "unpinned": []}
+        out = run(tree(bar=[space("10", "Vivaldi")]), [bad, good])
+        self.assertEqual(out["result"], {"spaces": 1, "failed": 1})
+        self.assertEqual(out["removed"], ["100"])
+        self.assertIn(["104", "1", "Arc - Good", None], out["made"])
+
+
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Arc import's JavaScript")
 class Plan(unittest.TestCase):
     def test_a_space_not_imported_yet_goes_next_to_the_existing_spaces(self):
@@ -42,6 +85,10 @@ class Plan(unittest.TestCase):
 
     def test_an_arc_folder_in_the_trash_is_imported_again(self):
         self.assertEqual(plan(tree(bar=[space("10", "Vivaldi")], trash=[space("90", "Arc - Home")]), ["Home"]), ("1", ["Home"]))
+
+    def test_a_pinned_list_inside_a_space_does_not_move_the_parent(self):
+        nested = folder("11", "Arc - Home", [folder("11p", "Pinned", [folder("12", "Work", [folder("12p", "Pinned")])])])
+        self.assertEqual(plan(tree(bar=[space("10", "Vivaldi"), nested]), ["Home", "Next"]), ("1", ["Next"]))
 
     def test_nothing_left_to_import(self):
         self.assertEqual(plan(tree(bar=[space("11", "Arc - Home")]), ["Home"])[1], [])

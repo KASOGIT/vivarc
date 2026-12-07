@@ -1164,7 +1164,11 @@ def cmd_import_arc(args):
     sys.path.insert(0, os.path.join(HERE, "tools"))
     import arc_import
     arc_import.run(args.arc_dir, HOME_DIR)
-    cmd_apply(args)
+    html_path = os.path.join(resources_dir(args.app), "window.html")
+    if os.path.exists(html_path) and BEGIN in read_text(html_path):
+        cmd_apply(args)
+    else:
+        say("Vivarc is not installed yet: run ./vivarc.py install, then Import from Arc in Vivaldi.")
 
 
 def main(argv=None):

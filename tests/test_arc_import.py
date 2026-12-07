@@ -121,7 +121,12 @@ class Run(unittest.TestCase):
             with open(os.path.join(home, "arc-import.js"), encoding="utf8") as f:
                 text = f.read()
             self.assertTrue(text.startswith("window.__vmArcImport = "))
-            self.assertEqual(json.loads(text[len("window.__vmArcImport = "):].rstrip(";\n")), arc_import.seed(SIDEBAR))
+            self.assertEqual(json.loads(text[len("window.__vmArcImport = "):].rstrip(";\n")), {"version": 1, "spaces": [{
+                "title": "Home",
+                "favorites": [link("Mail", "https://mail.example/")],
+                "pinned": [{"title": "Work", "children": [link("B", "https://b.example/")]}, link("A & B", "https://a.example/x")],
+                "unpinned": [link("C", "https://c.example/")],
+            }]})
             self.assertTrue(os.path.exists(os.path.join(home, "icons.js")))
             self.assertFalse(os.path.exists(os.path.join(home, "import")))
 
