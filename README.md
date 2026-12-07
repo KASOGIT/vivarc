@@ -184,7 +184,7 @@ Cmd+T opens it over the page you are on. Type to jump to an open tab, a bookmark
 
 - **Search shortcuts.** Type `yt` then Tab to search YouTube. 18 are built in (`g`, `gm` Gmail, `gd` Drive, `gc` Calendar, `gh`, `so`, `npm`, `mdn`, `li`, `x`, `w`, `r`, `m`, `az`, `tr`, `d`, `b`). The search engine keywords you already set in Vivaldi work too.
 - **Tab completes.** In the command bar, Tab accepts the address completed inline (type `cl`, Tab keeps `claude.ai`), or fills in the suggestion, tab, bookmark or history row picked with the arrow keys so you can keep typing. A search shortcut still wins: `yt` then Tab searches YouTube.
-- **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), Collapse / Expand All Folders, **Tidy Tabs** (stacks the space's loose tabs by site, two tabs or more per site; type `tidy`), Copy Current URL, **Copy Clean Link** (the page's link without `utm_*`, `fbclid`, `gclid` and other tracking parameters; type `clean`), **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
+- **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), Collapse / Expand All Folders, **Tidy Tabs** (stacks the space's loose tabs by site, two tabs or more per site; type `tidy`), **Archive Tab** and **View Archived Tabs** (reopen a tab archived in the last 7 days, back in its space; type `archive`), Copy Current URL, **Copy Clean Link** (the page's link without `utm_*`, `fbclid`, `gclid` and other tracking parameters; type `clean`), **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
 
 ### Split view
 
@@ -226,7 +226,7 @@ Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*)
 - **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L).
 - **Edit the address in the command bar:** Cmd+L opens the address in the command bar instead, like Arc. Off by default.
 - **Space bar** and **Compact bottom bar:** the row of space tiles and a tighter row for profiles and downloads.
-- **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept.
+- **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept. Archived tabs stay listed for 7 days in the command bar (**View Archived Tabs**).
 - **Appearance:** Liquid glass, Glass opacity, Space gradient, Density, Corners and Motion (see above).
 - **Search suggestions**, **Check for updates** and **Show release notes after an update**.
 

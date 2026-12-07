@@ -175,5 +175,7 @@
     return null;
   };
 
-  window.__vm.workspaces = { of, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
+  // The space an archived tab goes back to: its own if it still exists (the default space 0 always does), else the one on screen.
+  const resolve = (space, list, active) => (space === 0 || (list || []).some((w) => w.id === space) ? space : active);
+  window.__vm.workspaces = { of, resolve, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
 })();

@@ -433,5 +433,17 @@ class FindManager(unittest.TestCase):
         self.assertIsNone(js("workspaces.findRemover({ push: ([a, b, run]) => run(Object.assign(() => ({}), { m: { 1: function () {} } })) })"))
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the workspaces' JavaScript")
+class Resolve(unittest.TestCase):
+    def test_the_default_space_always_exists(self):
+        self.assertEqual(js("workspaces.resolve(0, [{ id: 5 }], 5)"), 0)
+
+    def test_a_listed_space_is_kept(self):
+        self.assertEqual(js("workspaces.resolve(5, [{ id: 5 }, { id: 6 }], 0)"), 5)
+
+    def test_a_deleted_space_falls_back_to_the_active_one(self):
+        self.assertEqual(js("workspaces.resolve(7, [{ id: 5 }], 5)"), 5)
+        self.assertEqual(js("workspaces.resolve(7, null, 0)"), 0)
+
 if __name__ == "__main__":
     unittest.main()
