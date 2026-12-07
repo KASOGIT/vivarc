@@ -1,12 +1,11 @@
-"""Read-only export of Arc spaces to Netscape bookmark files (one per space) plus a site-icon seed.
+"""Read-only export of Arc spaces for the mod, plus a site-icon seed.
 
-Each file contains `Arc - <space>` with Favorites, Pinned (folder tree kept) and Unpinned (today).
-Import a file into the matching Vivaldi profile: Cmd+Shift+B > Import Bookmarks and Settings > HTML file.
-Nothing in Arc's folders is modified.
+Writes ~/.vivarc/arc-import.js (the spaces, bundled into the mod by apply) and ~/.vivarc/icons.js. In Vivaldi, the
+command bar's Import from Arc turns each space into an `Arc - <space>` folder with Favorites, Pinned (folder tree kept)
+and Unpinned (today). Nothing in Arc's folders is modified.
 """
 import base64
 import glob
-import html
 import json
 import os
 import re
@@ -16,10 +15,6 @@ import tempfile
 from urllib.parse import urlsplit
 
 MAX_ICON_BYTES = 12000
-
-
-def _escape(text):
-    return html.escape(text or "", quote=True)
 
 
 def _container(sidebar):
@@ -51,69 +46,57 @@ def containers(new_container_ids):
     return {"pinned": ids[0], "unpinned": ids[1]}
 
 
-def spaces_to_html(sidebar):
-    """Return {space title: (html text, [urls])}."""
+def seed(sidebar):
+    """The Arc spaces as {version, spaces: [{title, favorites, pinned, unpinned}]}, for the mod to turn into bookmarks.
+
+    A node is {title, url} or {title, children}. Folders keep their tree; a split view becomes a folder of its links.
+    Two spaces with one name stay apart ("Home", "Home (2)").
+    """
     c = _container(sidebar)
     by_id = {i["id"]: i for i in c["items"] if isinstance(i, dict)}
     kind = lambda item: next(iter(item.get("data", {})), "?")
 
-    def entries(item_id, out, urls, depth):
-        item = by_id[item_id]
-        pad = "    " * depth
-        k = kind(item)
-        if k == "tab":
-            tab = item["data"]["tab"]
-            if tab.get("savedURL"):
-                urls.append(tab["savedURL"])
-                title = item.get("title") or tab.get("savedTitle") or tab["savedURL"]
-                out.append(f'{pad}<DT><A HREF="{_escape(tab["savedURL"])}">{_escape(title)}</A>')
-            return
-        if k == "list":
-            out.append(f'{pad}<DT><H3>{_escape(item.get("title") or "Untitled")}</H3>')
-            out.append(f"{pad}<DL><p>")
-            for child in item.get("childrenIds", []):
-                if child in by_id:
-                    entries(child, out, urls, depth + 1)
-            out.append(f"{pad}</DL><p>")
-        else:  # split views and anything else: flatten the children
-            for child in item.get("childrenIds", []):
-                if child in by_id:
-                    entries(child, out, urls, depth)
-
-    def folder(name, node, out, urls, depth):
-        pad = "    " * depth
-        out.append(f"{pad}<DT><H3>{_escape(name)}</H3>")
-        out.append(f"{pad}<DL><p>")
-        for child in node.get("childrenIds", []):
-            if child in by_id:
-                entries(child, out, urls, depth + 1)
-        out.append(f"{pad}</DL><p>")
+    def nodes(ids):
+        out = []
+        for item_id in ids:
+            if item_id not in by_id:
+                continue
+            item = by_id[item_id]
+            k = kind(item)
+            if k == "tab":
+                tab = item["data"]["tab"]
+                if tab.get("savedURL"):
+                    out.append({"title": item.get("title") or tab.get("savedTitle") or tab["savedURL"], "url": tab["savedURL"]})
+            elif k == "list":
+                out.append({"title": item.get("title") or "Untitled", "children": nodes(item.get("childrenIds", []))})
+            elif k == "splitView":
+                links = nodes(item.get("childrenIds", []))
+                if links:
+                    out.append({"title": "Split: " + " + ".join(n["title"] for n in links), "children": links})
+            else:
+                out += nodes(item.get("childrenIds", []))
+        return out
 
     top = c.get("topAppsContainerIDs", [])
     # profile markers are strings or small dicts (e.g. {"default": true}), so compare with ==
     favorites = [(top[i], by_id[top[i + 1]]) for i in range(0, len(top) - 1, 2) if top[i + 1] in by_id]
-    result = {}
+    spaces, seen = [], {}
     for space in (s for s in c["spaces"] if isinstance(s, dict)):
         ids = containers(space["newContainerIDs"])
-        out = ["<!DOCTYPE NETSCAPE-Bookmark-file-1>",
-               '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
-               "<TITLE>Bookmarks</TITLE>", "<H1>Bookmarks</H1>", "<DL><p>",
-               f'    <DT><H3>Arc - {_escape(space["title"])}</H3>', "    <DL><p>"]
-        urls = []
+        title = space.get("title") or "Space"
+        seen[title] = seen.get(title, 0) + 1
         fav = next((node for profile, node in favorites if profile == space.get("profile")), None)
-        if fav is not None:
-            folder("Favorites", fav, out, urls, 2)
-        else:
-            out += ["        <DT><H3>Favorites</H3>", "        <DL><p>", "        </DL><p>"]
-        folder("Pinned", by_id[ids["pinned"]], out, urls, 2)
-        folder("Unpinned (today)", by_id[ids["unpinned"]], out, urls, 2)
-        out += ["    </DL><p>", "</DL><p>"]
-        result[space["title"]] = ("\n".join(out) + "\n", urls)
-    return result
+        spaces.append({
+            "title": title if seen[title] == 1 else f"{title} ({seen[title]})",
+            "favorites": nodes(fav.get("childrenIds", [])) if fav else [],
+            "pinned": nodes(by_id[ids["pinned"]].get("childrenIds", [])),
+            "unpinned": nodes(by_id[ids["unpinned"]].get("childrenIds", [])),
+        })
+    return {"version": 1, "spaces": spaces}
 
 
-def seed(sidebar):
-    return {}
+def urls_of(nodes):
+    return [u for n in nodes for u in (urls_of(n["children"]) if "children" in n else [n["url"]])]
 
 
 def origin(url):
@@ -153,20 +136,19 @@ def collect_icons(arc_user_data, wanted_origins):
     return {o: "data:image/png;base64," + base64.b64encode(d).decode() for o, (_, d) in best.items()}
 
 
-def run(arc_dir, out_dir, home_dir):
+def run(arc_dir, home_dir):
     with open(os.path.join(arc_dir, "StorableSidebar.json"), encoding="utf8") as f:
-        sidebar = json.load(f)
-    os.makedirs(out_dir, exist_ok=True)
+        data = seed(json.load(f))
+    os.makedirs(home_dir, exist_ok=True)
+    with open(os.path.join(home_dir, "arc-import.js"), "w", encoding="utf8") as f:
+        f.write("window.__vmArcImport = " + json.dumps(data, separators=(",", ":")) + ";\n")
     all_urls = set()
-    for title, (text, urls) in spaces_to_html(sidebar).items():
-        name = re.sub(r"[^\w.-]+", "-", title.lower()).strip("-") or "space"
-        path = os.path.join(out_dir, f"arc-{name}.html")
-        with open(path, "w", encoding="utf8") as f:
-            f.write(text)
+    for space in data["spaces"]:
+        urls = urls_of(space["favorites"] + space["pinned"] + space["unpinned"])
         all_urls.update(urls)
-        print(f"{title}: {len(urls)} links -> {path}")
+        print(f"{space['title']}: {len(urls)} links")
     icons = collect_icons(os.path.join(arc_dir, "User Data"), {origin(u) for u in all_urls} - {""})
     with open(os.path.join(home_dir, "icons.js"), "w", encoding="utf8") as f:
         f.write("window.__vmIcons = " + json.dumps(icons, separators=(",", ":")) + ";\n")
-    print(f"{len(icons)} site icons saved. Import each HTML file in the matching Vivaldi profile,"
-          " then run: ./vivarc.py apply")
+    print(f"{len(icons)} site icons saved. In each Vivaldi profile that should get these spaces,"
+          " open the command bar and run Import from Arc.")

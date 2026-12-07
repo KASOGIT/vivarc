@@ -40,21 +40,21 @@ async function bar({ seed = true, result = { spaces: 2 } } = {}) {
   return { type, press, arrowTo, actionLabels, runs, toasts };
 }
 
-test('typing "import arc" lists Import from Arc when an import was bundled', async () => {
+test('typing "import" lists Import from Arc when an import was bundled', async () => {
   const b = await bar();
-  await b.type('import arc');
+  await b.type('import');
   assert.ok(b.actionLabels().includes('Import from Arc'), `rows: ${b.actionLabels()}`);
 });
 
 test('without a bundled import the action is hidden', async () => {
   const b = await bar({ seed: false });
-  await b.type('import arc');
+  await b.type('import');
   assert.ok(!b.actionLabels().includes('Import from Arc'), `rows: ${b.actionLabels()}`);
 });
 
 test('running it imports and says how many spaces came in', async () => {
   const b = await bar();
-  await b.type('import arc');
+  await b.type('import');
   await b.arrowTo('Import from Arc');
   await b.press('Enter');
   assert.equal(b.runs.length, 1);
@@ -63,7 +63,7 @@ test('running it imports and says how many spaces came in', async () => {
 
 test('one space reads in the singular', async () => {
   const b = await bar({ result: { spaces: 1 } });
-  await b.type('import arc');
+  await b.type('import');
   await b.arrowTo('Import from Arc');
   await b.press('Enter');
   assert.deepEqual(b.toasts, ['Imported 1 Arc space. A workspace with the same name shows it.']);
@@ -71,7 +71,7 @@ test('one space reads in the singular', async () => {
 
 test('nothing new to import says so', async () => {
   const b = await bar({ result: { spaces: 0 } });
-  await b.type('import arc');
+  await b.type('import');
   await b.arrowTo('Import from Arc');
   await b.press('Enter');
   assert.deepEqual(b.toasts, ['Arc spaces already imported']);
