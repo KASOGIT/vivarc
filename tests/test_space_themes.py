@@ -870,3 +870,42 @@ class SpaceAutoMode(unittest.TestCase):
   modeButton(pop, "Auto").listeners.click();
   assert.equal(sent.at(-1).theme.mode, "auto");
   assert.equal(sent.at(-1).theme.light, 12);""", channel=True)
+
+ARC = r'''
+window.__vmArcImport = { version: 1, spaces: [
+  { title: "Work", theme: { on: true, hue: 210, sat: 50, light: 40, grain: 0 } }, { title: "Home" }] };
+window.__vm.workspaceList = [{ id: 42, name: " work " }, { id: 43, name: "Home" }, { id: 44, name: "Other" }];
+'''
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the theme editor")
+class ArcThemes(unittest.TestCase):
+    def test_a_space_with_no_saved_theme_takes_the_arc_theme_of_its_name_and_saves_nothing(self):
+        run_theme(ARC + r'''
+(async () => {
+  await switchTo(42);
+  assert.equal(props["--vm-tint"], "hsl(210 50% 40%)");
+  assert.equal(saved.size, 0);
+  for (const other of [43, 44, 0]) {
+    await switchTo(other);
+    assert.equal(props["--vm-tint"], undefined, `space ${other} has no Arc theme`);
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+''', [])
+
+    def test_a_saved_space_theme_wins_over_the_arc_theme(self):
+        run_theme(ARC + r'''
+(async () => {
+  await switchTo(42);
+  assert.equal(props["--vm-tint"], "hsl(131 46% 78%)");
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+''', [["theme:space:42", {"on": True, "hue": 131, "sat": 46, "light": 78, "grain": 30}]])
+
+    def test_the_theme_saved_before_space_themes_wins_over_the_arc_theme(self):
+        run_theme(ARC + r'''
+(async () => {
+  await switchTo(42);
+  assert.equal(props["--vm-tint"], "hsl(250 28% 20%)");
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+''', LEGACY)
+
