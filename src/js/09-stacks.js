@@ -34,5 +34,6 @@
     const [a, b] = [order.indexOf(from), order.indexOf(to)].sort((x, y) => x - y);
     return a < 0 || b < 0 ? [to] : order.slice(a, b + 1);
   };
-  window.__vm.stacks = { groupOf, nameOf, layout, range };
+  const tidyPlan = (tabs, isBound) => [];
+  window.__vm.stacks = { groupOf, nameOf, layout, range, tidyPlan };
 })();
