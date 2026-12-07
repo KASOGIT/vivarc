@@ -212,12 +212,15 @@
     return chrome.bookmarks.create({ parentId: owner.id, title: name, index: 0 });
   };
 
-  // An archived tab goes back to its space. The onCreated stamp would put it in the space on screen, so it is held off
-  // while the tab is moved.
+  // An archived tab goes back to its space. Vivaldi 8.3 refuses tabsPrivate.move into a space with no tab ("invalid
+  // workspaceId"), so an empty space is switched to and its landing tab opens the page. Otherwise the onCreated stamp
+  // would put the new tab in the space on screen, so it is held off while the tab is moved.
   let reopening = false;
   window.__vm.reopenInSpace = async (url, space) => {
     const target = spacesOf.resolve(space, state.workspaces, state.active);
     if (target === state.active) return chrome.tabs.create({ url });
+    const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
+    if (!spacesOf.tabsIn(tabs, target).length) return switchSpace({ id: target }, { url });
     reopening = true;
     try {
       const tab = await chrome.tabs.create({ url, active: false });
@@ -919,7 +922,8 @@
   // neither stamped with the old space nor taken by the command bar for a new-tab request.
   // The space Vivaldi's own switch action was last told, which is where Vivaldi opens new tabs (see workspaces.follow).
   let toldSpace = null;
-  const switchSpace = async (item, { force = false } = {}) => {
+  // url: open it on the landing tab of an empty space instead of the command bar (reopening an archived tab).
+  const switchSpace = async (item, { force = false, url = null } = {}) => {
     if (item.id === state.active && !force) return;
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
     const pages = spacesOf.tabsIn(tabs, item.id).filter((t) => !BLANK.test(t.pendingUrl || t.url || ""));
@@ -927,6 +931,7 @@
     if (tab) { await chrome.tabs.update(tab.id, { active: true }); return; }
     const activate = spacesOf.findSwitcher(chrome.extension.getBackgroundPage?.()?.webpackChunkgapp_browser_react);
     if (!activate) {
+      if (url) { await chrome.tabs.create({ url }); return; }
       const blank = spacesOf.recentTab(tabs, item.id);
       if (blank) await chrome.tabs.update(blank.id, { active: true });
       else window.dispatchEvent(new CustomEvent("vm-toast", { detail: "Could not switch space. Use Vivaldi's Workspaces button." }));
@@ -947,9 +952,9 @@
     refresh(false);
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     // Not if the user switched again while the activation was in flight.
-    if (active && spacesOf.of(active) === item.id && BLANK.test(active.pendingUrl || active.url || "")) {
-      window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
-    }
+    const landed = active && spacesOf.of(active) === item.id && BLANK.test(active.pendingUrl || active.url || "");
+    if (url) await (landed ? chrome.tabs.update(active.id, { url }) : chrome.tabs.create({ url }));
+    else if (landed) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
   };
 
   const spacePill = (item) => {
