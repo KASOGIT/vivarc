@@ -83,6 +83,27 @@ Round 1 (2026-12-07), by the maintainer:
 - Arc data folder: the crew may read it, read-only, to find where themes, split views and ATC rules are stored (round 2).
 - C then H go to `/feature` now, each as its own PR.
 
+## Round 2: Arc data format (read-only pass over the maintainer's Arc folder)
+
+Only structure is recorded here, no personal values.
+
+- **ATC rules**: `StorableLinkRouting.json`, which the importer does not read yet.
+  - Top level: `{version: 1, defaultDestination, rules: [...]}`.
+  - A rule is `{id, destination, sourceComponents: [{componentType: {urlMatch: {_0: {contains: {}}, _1: "<pattern>"}}}]}`.
+  - `destination` is a space uuid (`space._0.space._0`) or `mostRecent`.
+  - No profile is stored in a rule. Only `contains` was seen; other match kinds are unconfirmed.
+- **Themes**: `sidebar.containers[i].spaces[j].customInfo.windowTheme`.
+  - It holds `semanticColorPalette` (dark and light), `primaryColorPalette`, and a `background` of kind `single`: one blended color with grain `noiseFactor` and `intensityFactor`.
+  - Colors are `{red, green, blue, alpha}` floats from 0 to 1, in `extendedSRGB`.
+  - Gradient backgrounds were not seen. Some spaces have no `windowTheme`.
+- **Split views**: an item with `data.splitView`.
+  - Fields: `itemWidthFactors` (an alternating list of child uuid and width), `layoutOrientation` (`horizontal` seen), `focusItemID`.
+  - Children are in `childrenIds`. A 4-pane case had no `layoutOrientation`.
+- **Space to profile**: `space.profile` is `{default: true}` or an id. `StorableProfiles.json` (not read) likely maps ids to names.
+- **Format**: Swift Codable enums (`{case: {_0: ...}}`), Apple reference-date timestamps, `version: 1` markers. Read the unsuffixed files, not the dated backups.
+
+Consequence for A: themes map to Vivarc's per-space tint and grain (one color plus a grain amount). Split views can keep their URLs and orientation. ATC rules map to space-routing rules, which only have a target once B lands.
+
 ## Spec (literals)
 
 For the first candidates, to fill once picked.
@@ -109,7 +130,7 @@ For the first candidates, to fill once picked.
 
 ## Open questions
 
-1. A: where does Arc store space themes, split views and ATC rules? Round 2 is reading the Arc data folder, read-only (approved).
+1. A: answered in Round 2. Still open: gradient themes, match kinds other than `contains`, and the contents of `StorableProfiles.json`.
 2. A, one-step import design:
    - How the seed reaches the mod: a JSON file bundled by `apply`, like the icons.
    - Idempotence: running the import twice must not duplicate folders.
