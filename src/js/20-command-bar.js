@@ -185,6 +185,10 @@
       window.__vm.copyText(tab.url);
       toast("Copied Current URL");
     } },
+    { label: "Copy Clean Link", words: "copy link clean trackers strip utm share", tab: true, run: (tab) => {
+      window.__vm.copyText(window.__vm.cleanUrl(tab.url));
+      toast("Copied Clean Link");
+    } },
     { label: "Split View: Side by Side", words: "split tile vertical columns", tab: true, run: (tab) => splitView(tab, "row") },
     { label: "Split View: Top and Bottom", words: "split tile horizontal rows", tab: true, run: (tab) => splitView(tab, "column") },
     { label: "Close Split View", words: "unsplit untile split", tab: true, when: (tab) => !!window.__vm.tilingOf(tab), run: closeSplitView },

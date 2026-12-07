@@ -81,6 +81,22 @@
     document.removeEventListener("copy", onCopy);
   };
 
+  const TRACKERS = new Set(["fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "ref_src"]);
+  // Filters the raw query so the parameters that stay keep their exact encoding.
+  const cleanUrl = (url) => {
+    let parsed;
+    try { parsed = new URL(url); } catch (_) { return url; }
+    if (!/^https?:$/.test(parsed.protocol) || !parsed.search) return url;
+    const pairs = parsed.search.slice(1).split("&");
+    const kept = pairs.filter((pair) => {
+      const key = pair.split("=")[0].toLowerCase();
+      return pair && !key.startsWith("utm_") && !TRACKERS.has(key);
+    });
+    if (kept.length === pairs.length) return url;
+    parsed.search = kept.length ? `?${kept.join("&")}` : "";
+    return parsed.toString();
+  };
+
   // An overlay fades out (inert meanwhile), then goes: removed on its own transition's end, or after 250 ms if none runs.
   const leave = (node) => {
     if (!node) return;
@@ -92,7 +108,7 @@
     setTimeout(done, 250);
   };
 
-  window.__vm = { config, store, normalise, tilingOf, platform, keys, keyLabel, copyText, leave,
+  window.__vm = { config, store, normalise, tilingOf, platform, keys, keyLabel, copyText, cleanUrl, leave,
     onShortcut: (fn) => subscribers.add(fn) };
   document.documentElement.classList.add(`vm-platform-${platform}`);
 
