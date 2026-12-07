@@ -274,6 +274,39 @@ class Bundle(unittest.TestCase):
             self.assertFalse(self.read_config(d)["peekInstalled"])
 
 
+class ArcSeedInBundle(unittest.TestCase):
+    def bundle(self, seed):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(vivarc, "HOME_DIR", os.path.join(d, "home")):
+            os.makedirs(os.path.join(d, "home"))
+            if seed:
+                with open(os.path.join(d, "home", "arc-import.js"), "w") as f:
+                    f.write("ARCSEED();")
+            vivarc.write_bundle(d, with_peek=False)
+            with open(os.path.join(d, "vivarc.js"), encoding="utf8") as f:
+                return f.read()
+
+    def test_the_arc_seed_runs_before_the_modules(self):
+        out = self.bundle(True)
+        self.assertIn("ARCSEED();", out)
+        self.assertLess(out.index("ARCSEED();"), out.index("window.__vm = {"))
+
+    def test_no_seed_file_leaves_it_out(self):
+        self.assertNotIn("ARCSEED", self.bundle(False))
+
+
+class ImportArcCommand(unittest.TestCase):
+    def test_import_arc_writes_the_seed_then_applies_it(self):
+        calls = []
+        args = mock.Mock(arc_dir="/arc")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(vivarc, "HOME_DIR", d), \
+                mock.patch.object(vivarc, "cmd_apply", lambda a: calls.append(("apply", a))):
+            sys.path.insert(0, os.path.join(vivarc.HERE, "tools"))
+            import arc_import
+            with mock.patch.object(arc_import, "run", lambda arc, home: calls.append(("run", arc, home))):
+                vivarc.cmd_import_arc(args)
+        self.assertEqual(calls, [("run", "/arc", d), ("apply", args)])
+
+
 class StyleScript(unittest.TestCase):
     def test_embeds_the_css_as_a_style_element_with_the_text_intact(self):
         css = "#browser.vm-on { --vm-css: 1; content: \"x\"; }"

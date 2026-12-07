@@ -112,6 +112,10 @@ def spaces_to_html(sidebar):
     return result
 
 
+def seed(sidebar):
+    return {}
+
+
 def origin(url):
     p = urlsplit(url)
     return f"{p.scheme}://{p.netloc}" if p.scheme and p.netloc else ""

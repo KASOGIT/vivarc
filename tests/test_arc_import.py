@@ -1,5 +1,7 @@
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
@@ -26,6 +28,14 @@ SIDEBAR = {"sidebar": {"containers": [{}, {
 }]}}
 
 
+def link(title, url):
+    return {"title": title, "url": url}
+
+
+def space_of(sidebar, title):
+    return next(s for s in arc_import.seed(sidebar)["spaces"] if s["title"] == title)
+
+
 class ProfileMarkers(unittest.TestCase):
     def test_accepts_dict_profile_markers_like_arcs_default_profile(self):
         sidebar = {"sidebar": {"containers": [{"spaces": [{"title": "S", "profile": {"default": True},
@@ -35,8 +45,7 @@ class ProfileMarkers(unittest.TestCase):
                                                          {"id": "f", "data": {"list": {}}, "childrenIds": ["t"]},
                                                          tab("t", "https://x.example/", "X")],
                                                "topAppsContainerIDs": [{"default": True}, "f"]}]}}
-        text, urls = arc_import.spaces_to_html(sidebar)["S"]
-        self.assertEqual(urls, ["https://x.example/"])
+        self.assertEqual(space_of(sidebar, "S")["favorites"], [link("X", "https://x.example/")])
 
 
 class ContainerMarkers(unittest.TestCase):
@@ -53,18 +62,13 @@ class ContainerMarkers(unittest.TestCase):
                         "newContainerIDs": [{"unpinned": {"_0": {"shared": {}}}}, "U", {"pinned": {}}, "P"]}],
             "topAppsContainerIDs": [],
         }]}}
-        self.text, _ = arc_import.spaces_to_html(sidebar)["S"]
-
-    def section(self, heading):
-        start = self.text.index(f"<H3>{heading}</H3>")
-        return self.text[start:self.text.index("</DL><p>", start)]
+        self.space = space_of(sidebar, "S")
 
     def test_the_pinned_marker_picks_the_pinned_folder_even_when_unpinned_comes_first(self):
-        self.assertIn("https://kept.example/", self.section("Pinned"))
-        self.assertNotIn("https://today.example/", self.section("Pinned"))
+        self.assertEqual(self.space["pinned"], [link("Kept", "https://kept.example/")])
 
     def test_the_unpinned_marker_picks_the_unpinned_folder(self):
-        self.assertIn("https://today.example/", self.section("Unpinned (today)"))
+        self.assertEqual(self.space["unpinned"], [link("Today", "https://today.example/")])
 
     def test_the_pinned_marker_first_is_read_the_same_way(self):
         ids = [{"pinned": {}}, "P", {"unpinned": {"_0": {"shared": {}}}}, "U"]
@@ -75,25 +79,51 @@ class ContainerMarkers(unittest.TestCase):
         self.assertEqual(arc_import.containers(["U", {"pinned": {}}, "P"]), {"pinned": "P", "unpinned": "U"})
 
 
-class ArcImport(unittest.TestCase):
-    def setUp(self):
-        self.text, self.urls = arc_import.spaces_to_html(SIDEBAR)["Home"]
+class Seed(unittest.TestCase):
+    def test_a_space_has_its_favorites_pinned_tree_and_unpinned_links(self):
+        self.assertEqual(arc_import.seed(SIDEBAR), {"version": 1, "spaces": [{
+            "title": "Home",
+            "favorites": [link("Mail", "https://mail.example/")],
+            "pinned": [{"title": "Work", "children": [link("B", "https://b.example/")]}, link("A & B", "https://a.example/x")],
+            "unpinned": [link("C", "https://c.example/")],
+        }]})
 
-    def test_wraps_the_space_in_an_arc_folder_with_favorites_pinned_and_unpinned(self):
-        for heading in ("Arc - Home", "Favorites", "Pinned", "Unpinned (today)"):
-            self.assertIn(f"<H3>{heading}</H3>", self.text)
+    def test_a_split_view_becomes_one_subfolder_holding_its_links(self):
+        sidebar = json.loads(json.dumps(SIDEBAR))
+        items = sidebar["sidebar"]["containers"][1]["items"]
+        items[0]["childrenIds"] = ["split"]
+        items.append({"id": "split", "data": {"splitView": {"layoutOrientation": "horizontal"}}, "childrenIds": ["t1", "t2"]})
+        self.assertEqual(space_of(sidebar, "Home")["pinned"], [
+            {"title": "Split: A & B + B", "children": [link("A & B", "https://a.example/x"), link("B", "https://b.example/")]}])
 
-    def test_keeps_the_folder_tree_and_escapes_titles(self):
-        self.assertIn("<H3>Work</H3>", self.text)
-        self.assertIn('<A HREF="https://a.example/x">A &amp; B</A>', self.text)
-        self.assertLess(self.text.index("<H3>Work</H3>"), self.text.index("https://b.example/"))
+    def test_two_spaces_with_one_name_stay_two_spaces(self):
+        sidebar = json.loads(json.dumps(SIDEBAR))
+        spaces = sidebar["sidebar"]["containers"][1]["spaces"]
+        spaces.append(dict(spaces[0]))
+        self.assertEqual([s["title"] for s in arc_import.seed(sidebar)["spaces"]], ["Home", "Home (2)"])
 
-    def test_lists_every_link_once(self):
-        self.assertCountEqual(self.urls, ["https://mail.example/", "https://a.example/x", "https://b.example/", "https://c.example/"])
+    def test_a_tab_without_a_saved_url_is_left_out(self):
+        sidebar = json.loads(json.dumps(SIDEBAR))
+        sidebar["sidebar"]["containers"][1]["items"][6]["data"]["tab"]["savedURL"] = ""
+        self.assertEqual(space_of(sidebar, "Home")["unpinned"], [])
 
     def test_origin_strips_the_path(self):
         self.assertEqual(arc_import.origin("https://a.example/x?y=1"), "https://a.example")
         self.assertEqual(arc_import.origin("not a url"), "")
+
+
+class Run(unittest.TestCase):
+    def test_writes_the_seed_for_the_mod_and_the_icons_and_no_html(self):
+        with tempfile.TemporaryDirectory() as arc, tempfile.TemporaryDirectory() as home:
+            with open(os.path.join(arc, "StorableSidebar.json"), "w", encoding="utf8") as f:
+                json.dump(SIDEBAR, f)
+            arc_import.run(arc, home)
+            with open(os.path.join(home, "arc-import.js"), encoding="utf8") as f:
+                text = f.read()
+            self.assertTrue(text.startswith("window.__vmArcImport = "))
+            self.assertEqual(json.loads(text[len("window.__vmArcImport = "):].rstrip(";\n")), arc_import.seed(SIDEBAR))
+            self.assertTrue(os.path.exists(os.path.join(home, "icons.js")))
+            self.assertFalse(os.path.exists(os.path.join(home, "import")))
 
 
 if __name__ == "__main__":
