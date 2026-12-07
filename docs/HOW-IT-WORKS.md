@@ -54,7 +54,7 @@ Set `"autoConfigureProfiles": false` to skip this and configure profiles only wi
 
 ## Files in `~/.vivarc/`
 
-`start/` (guide page), `peek/` (downloaded Peek), `icons.js` (Arc site icons), `import/`, `backup/`, `config.json`, `state.json`.
+`start/` (guide page), `peek/` (downloaded Peek), `icons.js` (Arc site icons), `arc-import.js` (Arc spaces from `import-arc`, bundled like the icons and read by `13-arc-import.js`; the bundle is shared by every profile, so it holds the Arc titles and URLs until the next import or `uninstall --purge`; a plain uninstall keeps the file), `import/` (HTML files from older versions), `backup/`, `config.json`, `state.json`.
 `apply` refreshes `start/` and rebuilds the bundle (stylesheet included).
 
 ## Limits

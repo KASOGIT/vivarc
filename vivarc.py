@@ -5,7 +5,7 @@
     ./vivarc.py update         fetch the latest Vivarc and re-apply it (also after a Vivaldi update)
     ./vivarc.py apply          re-inject the JS only
     ./vivarc.py status         show what is installed
-    ./vivarc.py import-arc     export your Arc spaces for import into Vivaldi
+    ./vivarc.py import-arc     bring your Arc spaces into the mod (then run Import from Arc in Vivaldi)
     ./vivarc.py uninstall      put everything back
 
 Standard library only. Every file it changes is backed up under ~/.vivarc/backup first.
@@ -581,6 +581,9 @@ def write_bundle(resources, with_peek):
     icons = os.path.join(HOME_DIR, "icons.js")
     if os.path.exists(icons):
         pre.append(("icons.js", read_text(icons)))
+    arc_seed = os.path.join(HOME_DIR, "arc-import.js")
+    if os.path.exists(arc_seed):
+        pre.append(("arc-import.js", read_text(arc_seed)))
     peek_dir = os.path.join(HOME_DIR, "peek")
     peek_installed = with_peek and os.path.exists(os.path.join(peek_dir, "VividPeek.js"))
     if peek_installed:
@@ -1160,7 +1163,12 @@ def default_arc_dir():
 def cmd_import_arc(args):
     sys.path.insert(0, os.path.join(HERE, "tools"))
     import arc_import
-    arc_import.run(args.arc_dir, os.path.join(HOME_DIR, "import"), HOME_DIR)
+    arc_import.run(args.arc_dir, HOME_DIR)
+    html_path = os.path.join(resources_dir(args.app), "window.html")
+    if os.path.exists(html_path) and BEGIN in read_text(html_path):
+        cmd_apply(args)
+    else:
+        say("Vivarc is not installed yet: run ./vivarc.py install, then Import from Arc in Vivaldi.")
 
 
 def main(argv=None):

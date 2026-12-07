@@ -259,11 +259,11 @@ On Windows, Win+Ctrl+arrows belong to virtual desktops, so the profile keys add 
 **From Arc:** an importer brings your Arc spaces and site icons.
 
 ```sh
-./vivarc.py import-arc     # reads Arc's data (read only), writes ~/.vivarc/import/arc-<space>.html and your site icons
+./vivarc.py import-arc     # reads Arc's data (read only) and puts your spaces and site icons into Vivarc
 # Windows: python vivarc.py import-arc  (close Arc first; pass --arc-dir if Arc's data is not found)
 ```
 
-In each Vivaldi profile: **File > Import Bookmarks and Settings… > HTML file**, pick the matching file. Quit Vivaldi and run `./vivarc.py apply` once to include the icons. Each Arc profile goes to a Vivaldi profile; its spaces become `Arc - <space>` folders, which a Vivaldi workspace with the same name picks up as that space's pinned links.
+Restart Vivaldi if it was open, then in the profile that should get your spaces, type `import` in the command bar and run **Import from Arc**. Every Arc space, from every Arc profile, becomes an `Arc - <space>` folder with Favorites, Pinned (folders and split views kept as subfolders) and Unpinned (today). A Vivaldi workspace with the same name picks a folder up as that space's pinned links. Running it again only adds spaces that are not there yet; delete an `Arc - <space>` folder to import it again. The imported titles and URLs stay in Vivarc's bundle, which every Vivaldi profile on the Mac or PC can read, until you import again or run `./vivarc.py uninstall --purge`.
 
 ### Where Vivaldi differs from Arc
 
