@@ -18,7 +18,9 @@
   // sort is stable: entries archived together keep their order.
   const trim = (list, now) => list.filter((e) => now - e.at <= DAYS * 24 * HOUR)
     .sort((a, b) => b.at - a.at).slice(0, KEEP);
-  const add = (list, fresh, now) => trim([...fresh, ...list], now);
+  // A page archived again replaces its older entry in the same space.
+  const add = (list, fresh, now) => trim([...fresh,
+    ...list.filter((e) => !fresh.some((f) => f.url === e.url && f.space === e.space))], now);
   const remove = (list, entry) => {
     const i = list.findIndex((e) => e.url === entry.url && e.at === entry.at && e.space === entry.space);
     return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)];
@@ -32,7 +34,7 @@
   const list = async () => trim(await store.get(KEY, []), Date.now());
   const record = async (tabs) => {
     const fresh = entries(tabs, Date.now(), workspaces.of);
-    if (fresh.length) await store.set(KEY, add(await store.get(KEY, []), fresh, Date.now()));
+    if (fresh.length) await store.update(KEY, (listed) => add(listed, fresh, Date.now()), []);
   };
   const archiveTab = async (tab) => {
     await record([tab]);
@@ -40,7 +42,7 @@
   };
   const restore = async (entry) => {
     await window.__vm.reopenInSpace(entry.url, entry.space);
-    await store.set(KEY, remove(await list(), entry));
+    await store.update(KEY, (listed) => remove(listed, entry), []);
   };
   Object.assign(window.__vm.archive, { list, record, archiveTab, restore });
   const keep = (tab) => pins.pinOf(tab) !== undefined || !!tilingOf(tab);

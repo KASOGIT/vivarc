@@ -215,18 +215,24 @@
   // An archived tab goes back to its space. Vivaldi 8.3 refuses tabsPrivate.move into a space with no tab ("invalid
   // workspaceId"), so an empty space is switched to and its landing tab opens the page. Otherwise the onCreated stamp
   // would put the new tab in the space on screen, so it is held off while the tab is moved.
-  let reopening = false;
+  let reopening = null;
   window.__vm.reopenInSpace = async (url, space) => {
     const target = spacesOf.resolve(space, state.workspaces, state.active);
     if (target === state.active) return chrome.tabs.create({ url });
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
     if (!spacesOf.tabsIn(tabs, target).length) return switchSpace({ id: target }, { url });
-    reopening = true;
+    reopening = url;
+    let tab = null;
     try {
-      const tab = await chrome.tabs.create({ url, active: false });
-      await vivaldi.tabsPrivate.move({ tabIds: [tab.id], target: "last", tweaks: ["do-not-reparent"], workspaceId: target || null });
+      tab = await chrome.tabs.create({ url, active: false });
+      const moved = await vivaldi.tabsPrivate.move({ tabIds: [tab.id], target: "last", tweaks: ["do-not-reparent"], workspaceId: target || null });
+      if (moved?.success === false) throw new Error(moved.message);
       await chrome.tabs.update(tab.id, { active: true });
-    } finally { reopening = false; }
+    } catch (e) {
+      // The entry stays archived: drop the half-opened tab so a retry does not open a second copy.
+      if (tab) chrome.tabs.remove(tab.id).catch(() => {});
+      throw e;
+    } finally { reopening = null; }
   };
   window.__vm.pinTab = async (tab, kind) => {
     if (!state.space) return false;
@@ -1590,7 +1596,7 @@
     }
     chrome.tabs.onCreated.addListener((tab) => {
       if (window.__vm.switchingSpace) return; // the landing tab of a space switch belongs to the new space
-      if (reopening) return;
+      if (reopening && (tab.pendingUrl || tab.url) === reopening) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
       chrome.windows.getCurrent().then((win) => {

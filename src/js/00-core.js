@@ -48,6 +48,15 @@
       t.oncomplete = () => resolve();
       t.onerror = () => resolve();
     })).catch(() => {}),
+    // Read and write in one transaction: every window runs the mod, and IndexedDB serializes these across them.
+    update: (key, fn, fallback) => dbReady.then((db) => new Promise((resolve) => {
+      const t = db.transaction("kv", "readwrite");
+      const kv = t.objectStore("kv");
+      const q = kv.get(key);
+      q.onsuccess = () => kv.put(fn(q.result ?? fallback), key);
+      t.oncomplete = () => resolve();
+      t.onerror = () => resolve();
+    })).catch(() => {}),
   };
 
   const normalise = (combo) => String(combo).toLowerCase().split("+").map((s) => s.trim()).sort().join("+");

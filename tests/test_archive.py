@@ -76,6 +76,11 @@ class ArchivedList(unittest.TestCase):
         added = run_js("12-archive.js", "archive.add(list, fresh, now)", list=[entry(NOW - HOUR, url="https://old.com/")], fresh=[entry(NOW)], now=NOW)
         self.assertEqual([e["url"] for e in added], ["https://a.com/", "https://old.com/"])
 
+    def test_add_replaces_an_older_entry_for_the_same_page_and_space(self):
+        listed = [entry(NOW - HOUR), entry(NOW - HOUR, space=4), entry(NOW - HOUR, url="https://b.com/")]
+        added = run_js("12-archive.js", "archive.add(list, fresh, now)", list=listed, fresh=[entry(NOW)], now=NOW)
+        self.assertEqual(added, [entry(NOW), entry(NOW - HOUR, space=4), entry(NOW - HOUR, url="https://b.com/")])
+
     def test_add_to_an_empty_list(self):
         self.assertEqual(run_js("12-archive.js", "archive.add([], fresh, now)", fresh=[entry(NOW)], now=NOW), [entry(NOW)])
 
