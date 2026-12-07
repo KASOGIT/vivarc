@@ -81,6 +81,8 @@
     document.removeEventListener("copy", onCopy);
   };
 
+  const cleanUrl = (url) => url;
+
   // An overlay fades out (inert meanwhile), then goes: removed on its own transition's end, or after 250 ms if none runs.
   const leave = (node) => {
     if (!node) return;
@@ -92,7 +94,7 @@
     setTimeout(done, 250);
   };
 
-  window.__vm = { config, store, normalise, tilingOf, platform, keys, keyLabel, copyText, leave,
+  window.__vm = { config, store, normalise, tilingOf, platform, keys, keyLabel, copyText, cleanUrl, leave,
     onShortcut: (fn) => subscribers.add(fn) };
   document.documentElement.classList.add(`vm-platform-${platform}`);
 
