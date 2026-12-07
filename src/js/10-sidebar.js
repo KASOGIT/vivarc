@@ -1134,6 +1134,13 @@
     closeTabs(loose.map((t) => t.id));
   };
 
+  window.__vm.tidyTabs = async () => {
+    const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
+    const byId = new Map(state.tabs.map((t) => [t.id, t]));
+    for (const ids of groups) await stackTabs(ids.map((id) => byId.get(id)));
+    return { tabs: groups.flat().length, stacks: groups.length };
+  };
+
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
   // and swaps the grid, update pill and space bar around the body. Detaching the body would reset its scroll.
   // The divider and the New Tab row hold no data (they only call clearTabs, unpin and the command bar), so their

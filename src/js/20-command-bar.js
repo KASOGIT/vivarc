@@ -212,6 +212,11 @@
       window.dispatchEvent(new CustomEvent("vm-folders", { detail: "expand" }));
       toast("Expanded all folders");
     } },
+    { label: "Tidy Tabs", words: "tidy organize organise group stack domain", run: async () => {
+      const done = await window.__vm.tidyTabs?.();
+      if (!done) return;
+      toast(done.stacks ? `Tidied ${done.tabs} tabs into ${done.stacks} ${done.stacks === 1 ? "stack" : "stacks"}` : "Nothing to tidy");
+    } },
     { label: "Clear All Tabs", words: "clear close tabs sidebar today", run: () => window.dispatchEvent(new CustomEvent("vm-clear-tabs")) },
     { label: "Vivarc Settings", words: "preferences options configure features toggle glass", run: () => window.dispatchEvent(new CustomEvent("vm-open-settings")) },
     { label: "Edit Theme", words: "color appearance sidebar", run: () => window.dispatchEvent(new CustomEvent("vm-open-theme")) },
