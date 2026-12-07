@@ -49,6 +49,13 @@ class CleanUrl(unittest.TestCase):
     def test_param_that_only_resembles_a_tracker_stays(self):
         self.assertEqual(clean("https://a.com/?utm=1&xfbclid=2"), ["https://a.com/?utm=1&xfbclid=2"])
 
+    def test_empty_pairs_leave_no_stray_separator(self):
+        self.assertEqual(clean("https://a.com/?utm_source=x&", "https://a.com/?&utm_source=x", "https://a.com/?a=1&&utm_source=x"),
+                         ["https://a.com/", "https://a.com/", "https://a.com/?a=1"])
+
+    def test_tracker_names_match_in_any_case(self):
+        self.assertEqual(clean("https://a.com/?UTM_Source=x&FBCLID=1&id=2"), ["https://a.com/?id=2"])
+
     def test_non_http_or_unparseable_value_is_unchanged(self):
         self.assertEqual(clean("vivaldi://settings?utm_source=x", "not a url", ""),
                          ["vivaldi://settings?utm_source=x", "not a url", ""])

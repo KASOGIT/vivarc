@@ -89,8 +89,8 @@
     if (!/^https?:$/.test(parsed.protocol) || !parsed.search) return url;
     const pairs = parsed.search.slice(1).split("&");
     const kept = pairs.filter((pair) => {
-      const key = pair.split("=")[0];
-      return !key.startsWith("utm_") && !TRACKERS.has(key);
+      const key = pair.split("=")[0].toLowerCase();
+      return pair && !key.startsWith("utm_") && !TRACKERS.has(key);
     });
     if (kept.length === pairs.length) return url;
     parsed.search = kept.length ? `?${kept.join("&")}` : "";

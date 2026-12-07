@@ -53,10 +53,10 @@ test('typing "tracker" lists Copy Clean Link', async () => {
   assert.ok(b.actionLabels().includes(LABEL), `rows: ${b.actionLabels()}`);
 });
 
-test('typing "copy" keeps Copy Current URL first and lists Copy Clean Link second', async () => {
+test('typing "copy" lists Copy Current URL, Copy Clean Link and still Duplicate Tab', async () => {
   const b = await bar();
   await b.type('copy');
-  assert.deepEqual(b.actionLabels().slice(0, 2), ['Copy Current URL', LABEL]);
+  assert.deepEqual(b.actionLabels(), ['Copy Current URL', LABEL, 'Duplicate Tab']);
 });
 
 test('running it copies the cleaned URL of the page behind the bar and toasts', async () => {
