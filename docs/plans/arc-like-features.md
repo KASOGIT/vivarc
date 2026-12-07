@@ -83,6 +83,22 @@ Round 1 (2026-12-07), by the maintainer:
 - Arc data folder: the crew may read it, read-only, to find where themes, split views and ATC rules are stored (round 2).
 - C then H go to `/feature` now, each as its own PR.
 
+## Status (2026-12-07)
+
+- C: merged (#245). H: merged (#247). F: merged (#248).
+- B spike: done, below. A: design in progress.
+
+## B spike: telling an external open apart (measured on Vivaldi 8.3.4191, throwaway profile)
+
+The mod logged `chrome.tabs.onCreated` and `chrome.windows.onFocusChanged` while a URL was opened from outside, by launching the Vivaldi binary with the profile's `--user-data-dir` and the URL, which is what macOS does for a link clicked in another app.
+
+- External open: `onCreated` arrives with `openerTabId` unset and `active: true`, already stamped with the space on screen (`workspaceId` in `vivExtData`). Then `onFocusChanged` arrives for the window, 1 ms later. `document.hasFocus()` was false until then.
+- Tab created by the mod: `openerTabId` was unset even when one was passed, and `active` was whatever the call asked for.
+- Signal for B: a tab created with no `openerTabId` while the Vivaldi window does not have focus. A tab opened from Vivaldi's own UI (bookmark, Cmd+T, link) needs the window focused first. A tab Vivarc creates itself is excluded by flagging it at the call site, like `reopenInSpace` holds off the stamp.
+- Not covered: a link opened from another app while Vivaldi is already focused (the other app has focus, so this should not happen), extension-opened background tabs (not measured), Windows.
+- Moving the tab: `tabsPrivate.move` refuses a space with no tab (see HOW-IT-WORKS); routing into an empty space goes through the space switch, as `reopenInSpace` does.
+- Verdict: B is feasible as a heuristic. It needs an ATC-style rule list (Arc's `StorableLinkRouting.json` maps to it) and its own `/feature` round.
+
 ## Round 2: Arc data format (read-only pass over the maintainer's Arc folder)
 
 Only structure is recorded here, no personal values.
@@ -136,6 +152,6 @@ For the first candidates, to fill once picked.
    - Idempotence: running the import twice must not duplicate folders.
    - Which Vivaldi profile receives which Arc profile.
    - How `uninstall` or an undo removes what was imported, if it should.
-3. F: ready for `/feature` once C and H are merged (cap settled: 100 tabs, 7 days).
+3. F: merged (#248).
 4. A follows once 1 and 2 are settled.
-5. B spike: confirm it can run as a throwaway branch with logging only (which tabs `onCreated` sees from an external open, a bookmark, an extension), with nothing merged.
+5. B: spike done (see above). Next: decide whether to build routing rules, and whether to import Arc's rules with A.
