@@ -198,6 +198,33 @@ class Routes(unittest.TestCase):
                                                  rule("", "A"), rule("d.com", "A")))
         self.assertEqual(out["routes"], [{"contains": "d.com", "space": "Home"}])
 
+    def test_a_rule_with_a_second_condition_is_skipped_rather_than_widened(self):
+        from_slack = rule("zoom.us", "A")
+        from_slack["sourceComponents"].append({"id": "s", "componentType": {"sourceApp": {"_0": "com.tinyspeck.slackmacgap"}}})
+        two_texts = rule("acme", "A")
+        two_texts["sourceComponents"].append(rule("github.com", "A")["sourceComponents"][0])
+        out = arc_import.seed(TWO_HOMES, routing(from_slack, two_texts, rule("d.com", "A")))
+        self.assertEqual(out["routes"], [{"contains": "d.com", "space": "Home"}])
+
+    def test_malformed_rules_are_skipped(self):
+        no_components, junk_component = rule("a.com", "A"), rule("b.com", "A")
+        no_components["sourceComponents"] = None
+        junk_component["sourceComponents"] = ["x"]
+        out = arc_import.seed(TWO_HOMES, {"rules": [no_components, junk_component, "y", rule("d.com", "A")]})
+        self.assertEqual(out["routes"], [{"contains": "d.com", "space": "Home"}])
+        self.assertEqual(arc_import.seed(TWO_HOMES, ["not", "a", "dict"])["routes"], [])
+
+    def test_an_unreadable_routing_file_still_imports_the_spaces(self):
+        with tempfile.TemporaryDirectory() as arc, tempfile.TemporaryDirectory() as home:
+            with open(os.path.join(arc, "StorableSidebar.json"), "w", encoding="utf8") as f:
+                json.dump(TWO_HOMES, f)
+            with open(os.path.join(arc, "StorableLinkRouting.json"), "w", encoding="utf8") as f:
+                f.write("{not json")
+            arc_import.run(arc, home)
+            with open(os.path.join(home, "arc-import.js"), encoding="utf8") as f:
+                data = json.loads(f.read()[len("window.__vmArcImport = "):].rstrip(";\n"))
+            self.assertEqual(([s["title"] for s in data["spaces"]], data["routes"]), (["Home", "Home (2)"], []))
+
     def test_no_routing_file_gives_no_routes(self):
         self.assertEqual(arc_import.seed(TWO_HOMES)["routes"], [])
 
