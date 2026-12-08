@@ -1615,12 +1615,16 @@
     for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onImportEnded"]) {
       chrome.bookmarks[ev]?.addListener(() => refresh(true));
     }
+    // Whether this window has focus, for link rules. Not document.hasFocus(): it is false whenever a web page has
+    // the focus. macOS creates an external link's tab before it focuses the window, so the flag is still false then.
+    let windowFocused = true;
+    chrome.windows.onFocusChanged.addListener((id) => { windowFocused = id === window.vivaldiWindowId; });
     chrome.tabs.onCreated.addListener((tab) => {
       if (window.__vm.switchingSpace) return; // the landing tab of a space switch belongs to the new space
       if (reopening && (tab.pendingUrl || tab.url) === reopening) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
-      const focused = document.hasFocus();
+      const focused = windowFocused;
       chrome.windows.getCurrent().then(async (win) => {
         if (window.__vm.routes.external(tab, focused, win.id)
           && await routeTab(tab).catch((e) => { console.warn("[vivarc] link rule:", e); return true; })) return;
