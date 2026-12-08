@@ -47,7 +47,7 @@ def containers(new_container_ids):
     return {"pinned": ids[0], "unpinned": ids[1]}
 
 
-def seed(sidebar):
+def seed(sidebar, routing=None):
     """The Arc spaces as {version, spaces: [{title, favorites, pinned, unpinned}]}, for the mod to turn into bookmarks.
 
     A node is {title, url} or {title, children}. Folders keep their tree; a split view becomes a folder of its links.
@@ -96,7 +96,7 @@ def seed(sidebar):
         theme = theme_of(space)
         if theme:
             spaces[-1]["theme"] = theme
-    return {"version": 1, "spaces": spaces}
+    return {"version": 1, "spaces": spaces, "routes": []}
 
 
 def theme_of(space):

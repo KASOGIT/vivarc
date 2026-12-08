@@ -89,7 +89,29 @@ Round 1 (2026-12-07), by the maintainer:
 - B spike: done, below.
 - A1, one-step import: merged (#250). The seed is bundled by `apply`, Import from Arc creates the folders, a second run skips spaces already there, every Arc profile goes into the current Vivaldi profile, and a plain uninstall keeps the seed (`--purge` removes it).
 - A2, Arc colours: in review. Read-only fallback: a workspace with no saved theme takes the colour of the Arc space with its name, once this profile holds its `Arc - ` folder. Gradient themes are not read.
-- A3, Arc's routing rules: deferred to B, by decision (they only pay off with routing).
+- A3, Arc's routing rules: built with B (branch `feat/link-routing`).
+
+## B and A3: decision and spec (2026-12-08)
+
+Decided by the maintainer:
+- Rules live in the profile's store (`routes`), edited from the command bar: **Always Open This Site Here** adds a rule for the current tab's site and space, **Link Rules** lists them and Enter removes one.
+- Only tabs from the spike heuristic are routed: a new tab with no opener, created while the window has no focus. Tabs Vivarc opens itself are excluded.
+- A rule matches when its text is found anywhere in the URL, case-insensitive. The first matching rule wins.
+- Arc's rules go into the seed and Import from Arc adds them to the profile's rules, with no duplicates. Rules pointing to "most recent space" are skipped.
+
+Spec (pure, `window.__vm.routes` in `src/js/14-routes.js`):
+- Rule: `{contains, space, name}`. `space` is a workspace id (0 is the default space) or null, and `name` is the space name when the rule was made.
+- `match(rules, url)`: first rule with non-empty `contains` found in `url`, ignoring case, else null.
+- `target(rule, workspaces, defaultName)`: `space` when it is 0 or a workspace with that id still exists. Otherwise the workspace whose name matches `name` (trimmed, case-insensitive), or 0 when `name` matches `defaultName`. Else null.
+- `add(rules, rule)`: replaces the rule with the same `contains` (trimmed, case-insensitive), else appends.
+- `remove(rules, contains)`.
+- `merge(rules, arcRoutes)`: `{contains, space: title}` from the seed becomes `{contains, space: null, name: title}`. Returns `{rules, added}`, skipping an empty or already present `contains`.
+- `external(tab, focused, windowId)`: the tab is in this window, has no `openerTabId`, and the window was not focused.
+- `siteOf(url)`: the host of an http(s) URL without `www.`, else null.
+
+Routing (10-sidebar.js `onCreated`): when `external` holds and a rule's target differs from the tab's space, the tab moves there with `tabsPrivate.move` and becomes active. An empty target space is switched to with the URL, and the original tab closes. No match, a missing target, or the tab's own space: nothing changes.
+
+Arc (tools/arc_import.py): `seed()` adds `routes: [{contains, space}]` from `StorableLinkRouting.json`: only `urlMatch` / `contains` with text, and a destination that is one of the seed's spaces (using its deduplicated title).
 
 ## B spike: telling an external open apart (measured on Vivaldi 8.3.4191, throwaway profile)
 
@@ -152,5 +174,5 @@ For the first candidates, to fill once picked.
 1. A: still open: gradient themes, match kinds other than `contains`, and the contents of `StorableProfiles.json`.
 2. A, one-step import design: settled and shipped in #250 (see Status).
 3. F: merged (#248).
-4. A3 comes with B.
-5. B: spike done (see above). Next: decide whether to build routing rules, and whether to import Arc's rules with A.
+4. A3 is built with B.
+5. B: decided (see "B and A3"). Not covered: Windows (unmeasured), a tab with no URL at creation.

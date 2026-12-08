@@ -90,3 +90,19 @@ test('typing "copy" still lists Copy Current URL, Copy Clean Link and Duplicate 
   await b.type('copy');
   assert.deepEqual(b.actionLabels(), ['Copy Current URL', 'Copy Clean Link', 'Duplicate Tab']);
 });
+
+test('Arc link rules added on their own are counted', async () => {
+  const b = await bar({ result: { spaces: 0, failed: 0, routes: 2 } });
+  await b.type('import');
+  await b.arrowTo('Import from Arc');
+  await b.press('Enter');
+  assert.deepEqual(b.toasts, ['Added 2 Arc link rules.']);
+});
+
+test('spaces and one link rule are both counted', async () => {
+  const b = await bar({ result: { spaces: 1, failed: 0, routes: 1 } });
+  await b.type('import');
+  await b.arrowTo('Import from Arc');
+  await b.press('Enter');
+  assert.deepEqual(b.toasts, ['Imported 1 Arc space. A workspace with the same name shows it. Added 1 Arc link rule.']);
+});

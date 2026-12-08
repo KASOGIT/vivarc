@@ -121,7 +121,7 @@ class Run(unittest.TestCase):
             with open(os.path.join(home, "arc-import.js"), encoding="utf8") as f:
                 text = f.read()
             self.assertTrue(text.startswith("window.__vmArcImport = "))
-            self.assertEqual(json.loads(text[len("window.__vmArcImport = "):].rstrip(";\n")), {"version": 1, "spaces": [{
+            self.assertEqual(json.loads(text[len("window.__vmArcImport = "):].rstrip(";\n")), {"version": 1, "routes": [], "spaces": [{
                 "title": "Home",
                 "favorites": [link("Mail", "https://mail.example/")],
                 "pinned": [{"title": "Work", "children": [link("B", "https://b.example/")]}, link("A & B", "https://a.example/x")],
@@ -168,6 +168,49 @@ class Themes(unittest.TestCase):
                 "blendedSingleColor": {"_0": {"color": {"red": 0.2, "green": 0.4, "blue": 0.6}, "modifiers": None}}}}}}}}}}}]
         self.assertNotIn("theme", arc_import.seed(sidebar)["spaces"][0])
         self.assertEqual(space["theme"]["hue"], 210)
+
+
+def routing(*rules, default="mostRecent"):
+    return {"version": 1, "defaultDestination": {"space": {"_0": {default: {}}}}, "rules": list(rules)}
+
+
+def rule(text, space=None, kind="contains"):
+    destination = {"space": {"_0": {"space": {"_0": space}}}} if space else {"space": {"_0": {"mostRecent": {}}}}
+    return {"id": "r", "destination": destination,
+            "sourceComponents": [{"id": "c", "componentType": {"urlMatch": {"_0": {kind: {}}, "_1": text}}}]}
+
+
+TWO_HOMES = {"sidebar": {"containers": [{}, {
+    "spaces": ["A", {"id": "A", "title": "Home", "profile": "p1", "newContainerIDs": ["pinned", "unpinned"]},
+               "B", {"id": "B", "title": "Home", "profile": "p1", "newContainerIDs": ["pinned", "unpinned"]}],
+    "items": SIDEBAR["sidebar"]["containers"][1]["items"],
+    "topAppsContainerIDs": [],
+}]}}
+
+
+class Routes(unittest.TestCase):
+    def test_contains_rules_point_to_the_space_title_of_the_seed(self):
+        out = arc_import.seed(TWO_HOMES, routing(rule("github.com/acme", "A"), rule("figma.com", "B")))
+        self.assertEqual(out["routes"], [{"contains": "github.com/acme", "space": "Home"}, {"contains": "figma.com", "space": "Home (2)"}])
+
+    def test_most_recent_unknown_spaces_other_kinds_and_empty_text_are_skipped(self):
+        out = arc_import.seed(TWO_HOMES, routing(rule("a.com"), rule("b.com", "Z"), rule("c.com", "A", kind="exact"),
+                                                 rule("", "A"), rule("d.com", "A")))
+        self.assertEqual(out["routes"], [{"contains": "d.com", "space": "Home"}])
+
+    def test_no_routing_file_gives_no_routes(self):
+        self.assertEqual(arc_import.seed(TWO_HOMES)["routes"], [])
+
+    def test_run_reads_the_routing_file_next_to_the_sidebar(self):
+        with tempfile.TemporaryDirectory() as arc, tempfile.TemporaryDirectory() as home:
+            with open(os.path.join(arc, "StorableSidebar.json"), "w", encoding="utf8") as f:
+                json.dump(TWO_HOMES, f)
+            with open(os.path.join(arc, "StorableLinkRouting.json"), "w", encoding="utf8") as f:
+                json.dump(routing(rule("github.com", "B")), f)
+            arc_import.run(arc, home)
+            with open(os.path.join(home, "arc-import.js"), encoding="utf8") as f:
+                text = f.read()
+            self.assertEqual(json.loads(text[len("window.__vmArcImport = "):].rstrip(";\n"))["routes"], [{"contains": "github.com", "space": "Home (2)"}])
 
 
 if __name__ == "__main__":
