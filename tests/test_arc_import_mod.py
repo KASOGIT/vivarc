@@ -1,7 +1,8 @@
+import os
 import shutil
 import unittest
 
-from jsrun import run_js
+from jsrun import JS_DIR, run_js
 
 
 def plan(tree, titles):
@@ -32,14 +33,18 @@ RUN = """(async () => {
     create: async (b) => { if ((b.url || "").includes("refused")) throw new Error("refused"); const id = String(next++); made.push([id, b.parentId, b.title, b.url || null]); return { id }; },
     removeTree: async (id) => { removed.push(id); },
   } };
+  let rules = typeof existing === "undefined" ? [] : existing;
+  window.__vm.store = { update: async (key, fn, fallback) => { if (key === "routes") rules = fn(rules ?? fallback); } };
   window.__vmArcImport = seed;
   const result = await window.__vm.arcImport.run();
-  return { result, made, removed };
+  return { result, made, removed, rules };
 })()"""
 
 
-def run(tree, spaces):
-    return run_js("13-arc-import.js", RUN, _vm={"store": {}}, tree=tree, seed={"version": 1, "spaces": spaces})
+def run(tree, spaces, routes=(), existing=()):
+    source = open(os.path.join(JS_DIR, "14-routes.js"), encoding="utf8").read()
+    return run_js("13-arc-import.js", "(vm.runInThisContext(source), " + RUN + ")", _vm={"store": {}}, tree=tree, source=source,
+                  existing=list(existing), seed={"version": 1, "spaces": spaces, "routes": list(routes)})
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Arc import's JavaScript")
@@ -49,7 +54,7 @@ class Run(unittest.TestCase):
                 "pinned": [{"title": "Split: A + B", "children": [{"title": "A", "url": "https://a.example/"}]}],
                 "unpinned": [{"title": "C", "url": "https://c.example/"}]}
         out = run(tree(bar=[space("10", "Vivaldi")]), [home])
-        self.assertEqual(out["result"], {"spaces": 1, "failed": 0})
+        self.assertEqual(out["result"], {"spaces": 1, "failed": 0, "routes": 0})
         self.assertEqual(out["made"], [
             ["100", "1", "Arc - Home", None],
             ["101", "100", "Favorites", None], ["102", "101", "Mail", "https://mail.example/"],
@@ -61,9 +66,18 @@ class Run(unittest.TestCase):
         bad = {"title": "Bad", "favorites": [], "pinned": [{"title": "X", "url": "https://refused.example/"}], "unpinned": []}
         good = {"title": "Good", "favorites": [], "pinned": [], "unpinned": []}
         out = run(tree(bar=[space("10", "Vivaldi")]), [bad, good])
-        self.assertEqual(out["result"], {"spaces": 1, "failed": 1})
+        self.assertEqual(out["result"], {"spaces": 1, "failed": 1, "routes": 0})
         self.assertEqual(out["removed"], ["100"])
         self.assertIn(["104", "1", "Arc - Good", None], out["made"])
+
+
+    def test_arc_link_rules_are_added_to_the_profile_rules_once(self):
+        mine = {"contains": "github.com", "space": 7, "name": "Work"}
+        routes = [{"contains": "GitHub.com", "space": "Home"}, {"contains": "figma.com", "space": "Design"}]
+        out = run(tree(bar=[space("10", "Arc - Home")]), [{"title": "Home", "favorites": [], "pinned": [], "unpinned": []}],
+                  routes=routes, existing=[mine])
+        self.assertEqual(out["result"], {"spaces": 0, "failed": 0, "routes": 1})
+        self.assertEqual(out["rules"], [mine, {"contains": "figma.com", "space": None, "name": "Design"}])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Arc import's JavaScript")

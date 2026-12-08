@@ -182,6 +182,30 @@
     if (activate) await chrome.tabs.update(tab.id, { active: true });
   };
   const defaultSpaceName = () => (state.defaultSpace ? spacesOf.label(state.defaultSpace) : "Home");
+  window.__vm.spaceName = (id) => (id === 0 ? defaultSpaceName() : state.workspaces.find((w) => w.id === id)?.name ?? "");
+
+  // A link from another app that a link rule (14-routes.js) sends to another space goes there: moved when the space
+  // has tabs, else opened on the landing tab of a switch to it (tabsPrivate.move refuses an empty space). The URL is
+  // held like a reopened tab, so the tab a switch may create is neither routed again nor stamped.
+  // One at a time: two links to an empty space would both switch to it, and the second switch drops the first page.
+  let routing = Promise.resolve();
+  const routeTab = (tab) => (routing = routing.catch(() => {}).then(() => routeOne(tab)));
+  const routeOne = async (tab) => {
+    const url = tab.pendingUrl || tab.url || "";
+    const target = await window.__vm.routes.spaceFor(url);
+    if (target == null || target === spacesOf.of(tab)) return false;
+    const others = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== tab.id);
+    reopening.add(url);
+    try {
+      if (spacesOf.tabsIn(others, target).length) await moveTabToSpace(tab.id, target);
+      else {
+        await switchSpace({ id: target }, { force: true, url });
+        routedAway.add(tab.id);
+        await chrome.tabs.remove(tab.id);
+      }
+    } finally { reopening.delete(url); }
+    return true;
+  };
 
   const backToPin = (tab, node) => chrome.tabs.update(tab.id, { url: node.url });
 
@@ -215,13 +239,16 @@
   // An archived tab goes back to its space. Vivaldi 8.3 refuses tabsPrivate.move into a space with no tab ("invalid
   // workspaceId"), so an empty space is switched to and its landing tab opens the page. Otherwise the onCreated stamp
   // would put the new tab in the space on screen, so it is held off while the tab is moved.
-  let reopening = null;
+  // URLs being opened in another space (one per link, links can arrive together), and tabs closed once their page was
+  // opened there, which leftSpace must not take as the user closing the active tab.
+  const reopening = new Set();
+  const routedAway = new Set();
   window.__vm.reopenInSpace = async (url, space) => {
     const target = spacesOf.resolve(space, state.workspaces, state.active);
     if (target === state.active) return chrome.tabs.create({ url });
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
     if (!spacesOf.tabsIn(tabs, target).length) return switchSpace({ id: target }, { url });
-    reopening = url;
+    reopening.add(url);
     let tab = null;
     try {
       tab = await chrome.tabs.create({ url, active: false });
@@ -232,7 +259,7 @@
       // The entry stays archived: drop the half-opened tab so a retry does not open a second copy.
       if (tab) chrome.tabs.remove(tab.id).catch(() => {});
       throw e;
-    } finally { reopening = null; }
+    } finally { reopening.delete(url); }
   };
   window.__vm.pinTab = async (tab, kind) => {
     if (!state.space) return false;
@@ -1595,12 +1622,19 @@
     for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onImportEnded"]) {
       chrome.bookmarks[ev]?.addListener(() => refresh(true));
     }
+    // Whether this window has focus, for link rules. Not document.hasFocus(): it is false whenever a web page has
+    // the focus. macOS creates an external link's tab before it focuses the window, so the flag is still false then.
+    let windowFocused = true;
+    chrome.windows.onFocusChanged.addListener((id) => { windowFocused = id === window.vivaldiWindowId; });
     chrome.tabs.onCreated.addListener((tab) => {
       if (window.__vm.switchingSpace) return; // the landing tab of a space switch belongs to the new space
-      if (reopening && (tab.pendingUrl || tab.url) === reopening) return;
+      if (reopening.has(tab.pendingUrl || tab.url)) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
-      chrome.windows.getCurrent().then((win) => {
+      const focused = windowFocused;
+      chrome.windows.getCurrent().then(async (win) => {
+        if (window.__vm.routes.external(tab, focused, win.id)
+          && await routeTab(tab).catch((e) => { console.warn("[vivarc] link rule:", e); return true; })) return;
         const data = spacesOf.stamp(tab, active, win.id);
         if (data) chrome.tabs.update(tab.id, { vivExtData: data });
       }).catch(() => {});
@@ -1622,7 +1656,7 @@
     let leaving = null;
     const leftSpace = (tabId) => {
       const tab = state.allTabs.find((t) => t.id === tabId);
-      if (!tab || !state.workspaces?.length || window.__vm.switchingSpace) return;
+      if (routedAway.delete(tabId) || !tab || !state.workspaces?.length || window.__vm.switchingSpace) return;
       leaving ||= { space: spacesOf.of(tab), removed: new Set(), wasActive: false };
       leaving.removed.add(tabId);
       leaving.wasActive ||= !!tab.active;

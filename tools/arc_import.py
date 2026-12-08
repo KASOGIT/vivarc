@@ -47,7 +47,7 @@ def containers(new_container_ids):
     return {"pinned": ids[0], "unpinned": ids[1]}
 
 
-def seed(sidebar):
+def seed(sidebar, routing=None):
     """The Arc spaces as {version, spaces: [{title, favorites, pinned, unpinned}]}, for the mod to turn into bookmarks.
 
     A node is {title, url} or {title, children}. Folders keep their tree; a split view becomes a folder of its links.
@@ -81,7 +81,7 @@ def seed(sidebar):
     top = c.get("topAppsContainerIDs", [])
     # profile markers are strings or small dicts (e.g. {"default": true}), so compare with ==
     favorites = [(top[i], by_id[top[i + 1]]) for i in range(0, len(top) - 1, 2) if top[i + 1] in by_id]
-    spaces, seen = [], {}
+    spaces, seen, title_of = [], {}, {}
     for space in (s for s in c["spaces"] if isinstance(s, dict)):
         ids = containers(space["newContainerIDs"])
         title = space.get("title") or "Space"
@@ -93,10 +93,30 @@ def seed(sidebar):
             "pinned": nodes(by_id[ids["pinned"]].get("childrenIds", [])),
             "unpinned": nodes(by_id[ids["unpinned"]].get("childrenIds", [])),
         })
+        title_of[space.get("id")] = spaces[-1]["title"]
         theme = theme_of(space)
         if theme:
             spaces[-1]["theme"] = theme
-    return {"version": 1, "spaces": spaces}
+    return {"version": 1, "spaces": spaces, "routes": routes_of(routing, title_of)}
+
+
+def routes_of(routing, title_of):
+    """Arc's Air Traffic Control rules as [{contains, space}], space being the seed title. Only rules made of a single
+    "URL contains" condition that send to one of the imported spaces are kept: a rule with another condition (the app
+    the link comes from...) would match more links here than in Arc, and "most recent space" has no equivalent."""
+    out = []
+    for rule in (routing.get("rules") if isinstance(routing, dict) else None) or []:
+        try:
+            space = title_of.get(rule["destination"]["space"]["_0"]["space"]["_0"])
+            (component,) = rule["sourceComponents"]
+            match = component["componentType"]["urlMatch"]
+            text = match["_1"]
+            contains = "contains" in match["_0"]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if space and contains and isinstance(text, str) and text.strip():
+            out.append({"contains": text.strip(), "space": space})
+    return out
 
 
 def theme_of(space):
@@ -156,7 +176,16 @@ def collect_icons(arc_user_data, wanted_origins):
 
 def run(arc_dir, home_dir):
     with open(os.path.join(arc_dir, "StorableSidebar.json"), encoding="utf8") as f:
-        data = seed(json.load(f))
+        sidebar = json.load(f)
+    routing_path = os.path.join(arc_dir, "StorableLinkRouting.json")
+    routing = None
+    if os.path.exists(routing_path):
+        try:
+            with open(routing_path, encoding="utf8") as f:
+                routing = json.load(f)
+        except (OSError, ValueError):  # link rules are optional: an unreadable file must not stop the spaces
+            print("Arc's link rules could not be read, skipped.")
+    data = seed(sidebar, routing)
     os.makedirs(home_dir, exist_ok=True)
     with open(os.path.join(home_dir, "arc-import.js"), "w", encoding="utf8") as f:
         f.write("window.__vmArcImport = " + json.dumps(data, separators=(",", ":")) + ";\n")
@@ -168,5 +197,6 @@ def run(arc_dir, home_dir):
     icons = collect_icons(os.path.join(arc_dir, "User Data"), {origin(u) for u in all_urls} - {""})
     with open(os.path.join(home_dir, "icons.js"), "w", encoding="utf8") as f:
         f.write("window.__vmIcons = " + json.dumps(icons, separators=(",", ":")) + ";\n")
+    print(f"{len(data['routes'])} link rules")
     print(f"{len(icons)} site icons saved. In each Vivaldi profile that should get these spaces,"
           " open the command bar and run Import from Arc.")

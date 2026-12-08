@@ -170,6 +170,7 @@
   // Quick actions, matched against what is typed. `tab` actions apply to the page behind the bar.
   // The command bar's archived-tabs list is a mode, like a search engine's: chip, Backspace and Escape work the same.
   const ARCHIVED = { name: "Archived Tabs", placeholder: "Search archived tabs…" };
+  const ROUTES = { name: "Link Rules", placeholder: "Search link rules…" };
   const ACTIONS = [
     { label: "View History", words: "history visited", run: () => openPage("vivaldi://history") },
     { label: "View Downloads", words: "downloads files", run: openDownloads },
@@ -204,6 +205,12 @@
       toast("Archived Tab");
     } },
     { label: "View Archived Tabs", words: "archived archive history restore", mode: ARCHIVED },
+    { label: "Always Open This Site Here", words: "always route link rule site space", tab: true,
+      when: (tab) => !tab.incognito && !!window.__vm.routes?.siteOf(tab.url), run: async (tab) => {
+        const { contains, name } = await window.__vm.routes.addHere(tab);
+        toast(`Links to ${contains} now open in ${name}`);
+      } },
+    { label: "Link Rules", words: "rules route routing links", mode: ROUTES },
     { label: "New Window", words: "open window", run: () => chrome.windows.create({}) },
     { label: "New Private Window", words: "incognito private", run: () => chrome.windows.create({ incognito: true }) },
     { label: "Vivarc Guide", words: "welcome help shortcuts tour start", run: () => {
@@ -220,8 +227,12 @@
       toast("Expanded all folders");
     } },
     { label: "Import from Arc", words: "import arc", when: () => !!window.__vmArcImport, run: async () => {
-      const { spaces, failed } = await window.__vm.arcImport.run();
+      const { spaces, failed, routes } = await window.__vm.arcImport.run();
+      const rules = routes ? `Added ${routes} Arc link ${routes === 1 ? "rule" : "rules"}.` : "";
       if (failed) toast(`Could not import ${failed} Arc ${failed === 1 ? "space" : "spaces"}${spaces ? ` (${spaces} imported)` : ""}. Try again.`);
+      else if (!spaces && rules) toast(rules);
+      else if (rules) toast(`${spaces === 1 ? "Imported 1 Arc space. A workspace with the same name shows it."
+        : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`} ${rules}`);
       else toast(!spaces ? "Arc spaces already imported" : spaces === 1
         ? "Imported 1 Arc space. A workspace with the same name shows it."
         : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`);
@@ -272,7 +283,7 @@
   };
   const ENTER_LABEL = {
     tab: "Switch to Tab", action: "Run", engine: "Search with", search: "Search", suggest: "Search",
-    bookmark: "Open", history: "Open", url: "Open", archived: "Reopen",
+    bookmark: "Open", history: "Open", url: "Open", archived: "Reopen", route: "Remove",
   };
   const footerHints = (row, platform) => {
     const mac = platform === "mac";
@@ -374,6 +385,10 @@
     } else if (row.type === "action") {
       close(true);
       Promise.resolve(row.action.run(row.tab)).catch((e) => console.warn("[vivarc] action:", e));
+    } else if (row.type === "route") {
+      close(true);
+      window.__vm.routes.removeRule(row.rule).then(() => toast(`Removed the link rule for ${row.rule.contains}`))
+        .catch((e) => console.warn("[vivarc] link rule:", e));
     } else if (row.type === "archived") {
       close(true);
       window.__vm.archive.restore(row.entry).catch((e) => console.warn("[vivarc] restore:", e));
@@ -385,6 +400,11 @@
   const render = () => {
     if (!list) return;
     renderFoot();
+    if (!rows.length && mode === ROUTES) {
+      list.replaceChildren(el("div", "vm-cmd-empty", input.value.trim() ? "No matching link rules."
+        : "No link rules. Run Always Open This Site Here on a page to add one."));
+      return;
+    }
     if (!rows.length && mode === ARCHIVED) {
       list.replaceChildren(el("div", "vm-cmd-empty", input.value.trim() ? "No matching archived tabs." : "No archived tabs."));
       return;
@@ -467,6 +487,11 @@
       (await window.__vm.archive.list())
         .filter((e) => `${e.title} ${e.url}`.toLowerCase().includes(needle))
         .forEach((entry) => out.push({ type: "archived", entry, url: entry.url, label: entry.title || entry.url, sub: hostOf(entry.url) }));
+    } else if (mode === ROUTES) {
+      const needle = text.toLowerCase();
+      (await window.__vm.routes.list())
+        .filter((r) => `${r.contains} ${r.spaceName}`.toLowerCase().includes(needle))
+        .forEach((rule) => out.push({ type: "route", rule, label: `${rule.contains} → ${rule.spaceName}` }));
     } else if (mode) {
       out.push({ type: "search", engine: mode, query: text, label: text || "%s" });
     } else if (!text) {
