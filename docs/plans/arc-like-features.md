@@ -88,8 +88,8 @@ Round 1 (2026-12-07), by the maintainer:
 - C: merged (#245). H: merged (#247). F: merged (#248).
 - B spike: done, below.
 - A1, one-step import: merged (#250). The seed is bundled by `apply`, Import from Arc creates the folders, a second run skips spaces already there, every Arc profile goes into the current Vivaldi profile, and a plain uninstall keeps the seed (`--purge` removes it).
-- A2, Arc colours: in review. Read-only fallback: a workspace with no saved theme takes the colour of the Arc space with its name, once this profile holds its `Arc - ` folder. Gradient themes are not read.
-- A3, Arc's routing rules: built with B (branch `feat/link-routing`).
+- A2, Arc colours: merged (#251). Read-only fallback: a workspace with no saved theme takes the colour of the Arc space with its name, once this profile holds its `Arc - ` folder. Gradient themes are not read.
+- B and A3, link rules with Arc's rules imported: in review (branch `feat/link-routing`). Window focus is tracked with `chrome.windows.onFocusChanged`, since `document.hasFocus()` is false whenever a page has focus. Links are routed one at a time. Arc rules with a condition other than one "URL contains" are skipped.
 
 ## B and A3: decision and spec (2026-12-08)
 
