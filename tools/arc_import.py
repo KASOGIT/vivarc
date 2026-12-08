@@ -101,19 +101,21 @@ def seed(sidebar, routing=None):
 
 
 def routes_of(routing, title_of):
-    """Arc's Air Traffic Control rules as [{contains, space}], space being the seed title. Only "URL contains" rules
-    that send to one of the imported spaces are kept ("most recent space" and other match kinds have no equivalent)."""
+    """Arc's Air Traffic Control rules as [{contains, space}], space being the seed title. Only rules made of a single
+    "URL contains" condition that send to one of the imported spaces are kept: a rule with another condition (the app
+    the link comes from...) would match more links here than in Arc, and "most recent space" has no equivalent."""
     out = []
-    for rule in (routing or {}).get("rules", []):
+    for rule in (routing.get("rules") if isinstance(routing, dict) else None) or []:
         try:
             space = title_of.get(rule["destination"]["space"]["_0"]["space"]["_0"])
-            components = rule["sourceComponents"]
-        except (KeyError, TypeError):
+            (component,) = rule["sourceComponents"]
+            match = component["componentType"]["urlMatch"]
+            text = match["_1"]
+            contains = "contains" in match["_0"]
+        except (KeyError, TypeError, ValueError):
             continue
-        for component in components if space else []:
-            match = (component.get("componentType") or {}).get("urlMatch") or {}
-            if "contains" in (match.get("_0") or {}) and isinstance(match.get("_1"), str) and match["_1"].strip():
-                out.append({"contains": match["_1"].strip(), "space": space})
+        if space and contains and isinstance(text, str) and text.strip():
+            out.append({"contains": text.strip(), "space": space})
     return out
 
 
@@ -178,8 +180,11 @@ def run(arc_dir, home_dir):
     routing_path = os.path.join(arc_dir, "StorableLinkRouting.json")
     routing = None
     if os.path.exists(routing_path):
-        with open(routing_path, encoding="utf8") as f:
-            routing = json.load(f)
+        try:
+            with open(routing_path, encoding="utf8") as f:
+                routing = json.load(f)
+        except (OSError, ValueError):  # link rules are optional: an unreadable file must not stop the spaces
+            print("Arc's link rules could not be read, skipped.")
     data = seed(sidebar, routing)
     os.makedirs(home_dir, exist_ok=True)
     with open(os.path.join(home_dir, "arc-import.js"), "w", encoding="utf8") as f:
