@@ -50,6 +50,13 @@
         if (folder) await chrome.bookmarks.removeTree(folder.id).catch(() => {});
       }
     }
-    return { spaces: done, failed: spaces.length - done };
+    // Arc's link rules join this profile's rules (14-routes.js); a second import adds none twice.
+    let routes = 0;
+    await window.__vm.store.update("routes", (rules) => {
+      const merged = window.__vm.routes.merge(rules, window.__vmArcImport.routes);
+      routes = merged.added;
+      return merged.rules;
+    }, []);
+    return { spaces: done, failed: spaces.length - done, routes };
   };
 })();

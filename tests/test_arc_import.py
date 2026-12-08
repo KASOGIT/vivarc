@@ -81,7 +81,7 @@ class ContainerMarkers(unittest.TestCase):
 
 class Seed(unittest.TestCase):
     def test_a_space_has_its_favorites_pinned_tree_and_unpinned_links(self):
-        self.assertEqual(arc_import.seed(SIDEBAR), {"version": 1, "spaces": [{
+        self.assertEqual(arc_import.seed(SIDEBAR), {"version": 1, "routes": [], "spaces": [{
             "title": "Home",
             "favorites": [link("Mail", "https://mail.example/")],
             "pinned": [{"title": "Work", "children": [link("B", "https://b.example/")]}, link("A & B", "https://a.example/x")],

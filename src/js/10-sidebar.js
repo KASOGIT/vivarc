@@ -182,6 +182,26 @@
     if (activate) await chrome.tabs.update(tab.id, { active: true });
   };
   const defaultSpaceName = () => (state.defaultSpace ? spacesOf.label(state.defaultSpace) : "Home");
+  window.__vm.spaceName = (id) => (id === 0 ? defaultSpaceName() : state.workspaces.find((w) => w.id === id)?.name ?? "");
+
+  // A link from another app that a link rule (14-routes.js) sends to another space goes there: moved when the space
+  // has tabs, else opened on the landing tab of a switch to it (tabsPrivate.move refuses an empty space). The URL is
+  // held like a reopened tab, so the tab a switch may create is neither routed again nor stamped.
+  const routeTab = async (tab) => {
+    const url = tab.pendingUrl || tab.url || "";
+    const target = await window.__vm.routes.spaceFor(url);
+    if (target == null || target === spacesOf.of(tab)) return false;
+    const others = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== tab.id);
+    reopening = url;
+    try {
+      if (spacesOf.tabsIn(others, target).length) await moveTabToSpace(tab.id, target);
+      else {
+        await switchSpace({ id: target }, { force: true, url });
+        await chrome.tabs.remove(tab.id);
+      }
+    } finally { reopening = null; }
+    return true;
+  };
 
   const backToPin = (tab, node) => chrome.tabs.update(tab.id, { url: node.url });
 
@@ -1600,7 +1620,10 @@
       if (reopening && (tab.pendingUrl || tab.url) === reopening) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
-      chrome.windows.getCurrent().then((win) => {
+      const focused = document.hasFocus();
+      chrome.windows.getCurrent().then(async (win) => {
+        if (window.__vm.routes.external(tab, focused, win.id)
+          && await routeTab(tab).catch((e) => { console.warn("[vivarc] link rule:", e); return true; })) return;
         const data = spacesOf.stamp(tab, active, win.id);
         if (data) chrome.tabs.update(tab.id, { vivExtData: data });
       }).catch(() => {});

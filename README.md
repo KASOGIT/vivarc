@@ -226,6 +226,7 @@ Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*)
 - **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L).
 - **Edit the address in the command bar:** Cmd+L opens the address in the command bar instead, like Arc. Off by default.
 - **Space bar** and **Compact bottom bar:** the row of space tiles and a tighter row for profiles and downloads.
+- **Link rules:** like Arc's Air Traffic Control, a link opened from another app (Mail, Slack...) goes to the space a rule names. On a page, run **Always Open This Site Here** from the command bar (type `always`): links to that site then open in the space on screen. **Link Rules** (type `rules`) lists them; Enter removes one. A rule matches when its text is found anywhere in the link. Links you open inside Vivaldi stay where you open them. Import from Arc adds your Arc rules too. Tested on macOS only.
 - **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept. Archived tabs stay listed for 7 days in the command bar (**View Archived Tabs**).
 - **Appearance:** Liquid glass, Glass opacity, Space gradient, Density, Corners and Motion (see above).
 - **Search suggestions**, **Check for updates** and **Show release notes after an update**.

@@ -34,9 +34,11 @@ async function bar({ page = PAGE, rules = RULES } = {}) {
     await flush();
   };
   const part = (row, cls) => row.children.find(c => c.className === cls);
-  const rows = () => list.children.filter(row => part(row, 'vm-cmd-title'))
-    .map(row => [part(row, 'vm-cmd-title').textContent, part(row, 'vm-cmd-hint') && part(row, 'vm-cmd-hint').textContent]);
-  const actionLabels = () => rows().filter(([, hint]) => hint === 'Run Action').map(([title]) => title);
+  const rows = () => list.children.filter(row => part(row, 'vm-cmd-title')).map(row => part(row, 'vm-cmd-title').textContent);
+  const actionLabels = () => list.children
+    .filter(row => part(row, 'vm-cmd-hint') && part(row, 'vm-cmd-hint').textContent === 'Run Action')
+    .map(row => part(row, 'vm-cmd-title').textContent);
+  const enterLabel = (row) => env.context.window.__vm.commandBar.footerHints(row, 'mac')[0].label;
   const highlighted = () => {
     const row = list.children.find(c => /\bsel\b/.test(c.className));
     return row && part(row, 'vm-cmd-title').textContent;
@@ -52,7 +54,7 @@ async function bar({ page = PAGE, rules = RULES } = {}) {
     await arrowTo('Link Rules');
     await press('Enter');
   };
-  return { type, press, arrowTo, rows, actionLabels, highlighted, chips, empty, openRules, calls, toasts };
+  return { enterLabel, type, press, arrowTo, rows, actionLabels, highlighted, chips, empty, openRules, calls, toasts };
 }
 
 test('Always Open This Site Here adds a rule for the tab and says where its links go', async () => {
@@ -74,7 +76,8 @@ test('Link Rules lists each rule with the space it opens in, and Enter removes o
   const b = await bar();
   await b.openRules();
   assert.ok(b.chips().includes('Link Rules'), `chips: ${b.chips()}`);
-  assert.deepEqual(b.rows(), [['github.com/acme → Work', 'Remove'], ['figma.com → Design', 'Remove']]);
+  assert.deepEqual(b.rows(), ['github.com/acme → Work', 'figma.com → Design']);
+  assert.equal(b.enterLabel({ type: 'route' }), 'Remove');
   await b.arrowTo('figma.com → Design');
   await b.press('Enter');
   assert.deepEqual(b.calls.removeRule, ['figma.com']);
@@ -85,7 +88,7 @@ test('typing in Link Rules filters by site or space', async () => {
   const b = await bar();
   await b.openRules();
   await b.type('design');
-  assert.deepEqual(b.rows(), [['figma.com → Design', 'Remove']]);
+  assert.deepEqual(b.rows(), ['figma.com → Design']);
 });
 
 test('with no rules Link Rules says how to add one', async () => {
