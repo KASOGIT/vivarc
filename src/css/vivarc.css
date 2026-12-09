@@ -51,7 +51,13 @@
 #browser.vm-on #tabs-tabbar-container .button-toolbar.newtab { display: none !important; }
 /* Vivaldi lets the side tab bar shrink to a few pixels; the sidebar is unusable below this width */
 #browser.vm-on #tabs-tabbar-container:is(.left, .right) { min-width: 220px; }
-#browser.vm-on:not(.vm-url-bar) #tabs-container > .vm-collapsed:not(:focus-within) {
+/* Collapse a bare top tabbar row that only holds the hidden AddressField. Also match it structurally with :has()
+   because Vivaldi's Toolbar component rewrites its own className on modifier-key (Cmd) presses, wiping out
+   .vm-collapsed and causing the sidebar and bottom bar to jump vertically by the toolbar's 6px bottom padding. */
+#browser.vm-on:not(.vm-url-bar, .toolbar-edit-mode) #tabs-container > :is(
+  .vm-collapsed,
+  .toolbar-tabbar-before:has(> .UrlBar-AddressField):not(:has(> :not(.UrlBar-AddressField)))
+):not(:focus-within, :has(.addressfield-popup-container)) {
   height: 0 !important;
   min-height: 0 !important;
   margin: 0 !important;
