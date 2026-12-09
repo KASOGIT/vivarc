@@ -584,8 +584,9 @@
     const title = el("span", "vm-title", away ? (tab.title || tab.url) : (node.title || node.url));
     row.append(title, ...soundButton(tab));
     if (away) row.append(actionButton("↩", "Back to pinned page", () => backToPin(tab, node)));
-    if (!tab) row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
-    else if (away) row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
+    const trailing = pinLinks.minusAction(!!tab, away, window.__vm.settings.get("closeAwayPin"));
+    if (trailing === "remove") row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
+    else if (trailing === "separate") row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
     else row.append(actionButton("–", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", () => focusOrOpen(node));
     row.addEventListener("contextmenu", bookmarkMenu(node, false));
@@ -1618,7 +1619,7 @@
     place();
     window.addEventListener("resize", fitHeight);
     for (const ev of ["pointerup", "pointercancel", "dragstart", "blur"]) window.addEventListener(ev, () => setTimeout(released), true);
-    window.__vm.settings.onChange(fitHeight);
+    window.__vm.settings.onChange(() => { fitHeight(); render(); });
     for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onImportEnded"]) {
       chrome.bookmarks[ev]?.addListener(() => refresh(true));
     }

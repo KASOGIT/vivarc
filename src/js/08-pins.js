@@ -108,5 +108,13 @@
   const pinFor = (tab, leaves, bound) =>
     leaves.find((l) => bound.get(l.id)?.id === tab.id) ?? leaves.find((l) => l.url === tab.url) ?? null;
 
-  window.__vm.pins = { pinFor, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  // What the trailing button on a pinned row does: remove an unloaded pin, separate a navigated-away tab unless the
+  // user prefers closing it instead, or close a loaded tab on its pinned page.
+  const minusAction = (hasTab, isAway, closeAway = false) => {
+    if (!hasTab) return "remove";
+    if (isAway && !closeAway) return "separate";
+    return "close";
+  };
+
+  window.__vm.pins = { pinFor, minusAction, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
