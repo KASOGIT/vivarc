@@ -729,6 +729,16 @@
   min-width: 0 !important;
 }
 #browser.vm-on .toolbar-tabbar-after > .vm-spaces { margin-bottom: 6px; }
+/* Vivaldi 8.3 wraps buttons after the first FlexibleSpacer in .tabbar-nested-buttons, so a horizontal FlexibleSpacer
+   between them (as in Vivarc's default bottom bar or a Toolbar Editor layout) is no longer a sibling of the first one
+   and gets hidden by Vivaldi's narrow_toolbar (max-height: 60px) container query. Keep it visible in single-profile
+   mode so the bottom row stays spread instead of collapsing and expanding whenever the toolbar height crosses 60px. */
+#browser.vm-on:not(.toolbar-edit-mode) #tabs-tabbar-container .toolbar-tabbar-after:not(:has(> .vm-spaces)) .tabbar-nested-buttons > .toolbar-spacer-flexible {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
 #browser.vm-on .vm-space-chip {
   display: flex;
   align-items: center;
