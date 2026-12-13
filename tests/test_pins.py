@@ -274,5 +274,24 @@ class PinFor(unittest.TestCase):
         self.assertIsNone(self.pick([{"id": "p2", "url": "https://b.test/page?x=1"}]))
 
 
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class MinusAction(unittest.TestCase):
+    def action(self, has_tab, is_away, close_away=False):
+        return js("pins.minusAction(hasTab, isAway, closeAway)", hasTab=has_tab, isAway=is_away, closeAway=close_away)
+
+    def test_an_unloaded_pin_is_removed_whatever_the_setting(self):
+        self.assertEqual(self.action(False, False, False), "remove")
+        self.assertEqual(self.action(False, False, True), "remove")
+        self.assertEqual(self.action(False, True, True), "remove")
+
+    def test_a_tab_on_its_pinned_page_closes_whatever_the_setting(self):
+        self.assertEqual(self.action(True, False, False), "close")
+        self.assertEqual(self.action(True, False, True), "close")
+
+    def test_a_navigated_away_tab_separates_by_default_and_closes_when_the_setting_is_on(self):
+        self.assertEqual(self.action(True, True, False), "separate")
+        self.assertEqual(self.action(True, True, True), "close")
+
+
 if __name__ == "__main__":
     unittest.main()
