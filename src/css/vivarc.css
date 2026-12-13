@@ -51,7 +51,13 @@
 #browser.vm-on #tabs-tabbar-container .button-toolbar.newtab { display: none !important; }
 /* Vivaldi lets the side tab bar shrink to a few pixels; the sidebar is unusable below this width */
 #browser.vm-on #tabs-tabbar-container:is(.left, .right) { min-width: 220px; }
-#browser.vm-on:not(.vm-url-bar) #tabs-container > .vm-collapsed:not(:focus-within) {
+/* Collapse a bare top tabbar row that only holds the hidden AddressField. Also match it structurally with :has()
+   because Vivaldi's Toolbar component rewrites its own className on modifier-key (Cmd) presses, wiping out
+   .vm-collapsed and causing the sidebar and bottom bar to jump vertically by the toolbar's 6px bottom padding. */
+#browser.vm-on:not(.vm-url-bar, .toolbar-edit-mode) #tabs-container > :is(
+  .vm-collapsed,
+  .toolbar-tabbar-before:has(> .UrlBar-AddressField):not(:has(> :not(.UrlBar-AddressField)))
+):not(:focus-within, :has(.addressfield-popup-container)) {
   height: 0 !important;
   min-height: 0 !important;
   margin: 0 !important;
@@ -729,6 +735,16 @@
   min-width: 0 !important;
 }
 #browser.vm-on .toolbar-tabbar-after > .vm-spaces { margin-bottom: 6px; }
+/* Vivaldi 8.3 wraps buttons after the first FlexibleSpacer in .tabbar-nested-buttons, so a horizontal FlexibleSpacer
+   between them (as in Vivarc's default bottom bar or a Toolbar Editor layout) is no longer a sibling of the first one
+   and gets hidden by Vivaldi's narrow_toolbar (max-height: 60px) container query. Keep it visible in single-profile
+   mode so the bottom row stays spread instead of collapsing and expanding whenever the toolbar height crosses 60px. */
+#browser.vm-on:not(.toolbar-edit-mode) #tabs-tabbar-container .toolbar-tabbar-after:not(:has(> .vm-spaces)) .tabbar-nested-buttons > .toolbar-spacer-flexible {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
 #browser.vm-on .vm-space-chip {
   display: flex;
   align-items: center;
