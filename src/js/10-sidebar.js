@@ -1619,7 +1619,11 @@
     place();
     window.addEventListener("resize", fitHeight);
     for (const ev of ["pointerup", "pointercancel", "dragstart", "blur"]) window.addEventListener(ev, () => setTimeout(released), true);
-    window.__vm.settings.onChange(() => { fitHeight(); render(); });
+    let closeAwayPin = window.__vm.settings.get("closeAwayPin");
+    window.__vm.settings.onChange((values) => {
+      fitHeight();
+      if (values.closeAwayPin !== closeAwayPin) { closeAwayPin = values.closeAwayPin; render(); }
+    });
     for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onImportEnded"]) {
       chrome.bookmarks[ev]?.addListener(() => refresh(true));
     }
