@@ -15,9 +15,9 @@
     .map((k) => k.replace(/^arrow|arrow$/, "")).filter(Boolean).sort().join("+");
 
   // Only chords: Backspace and Z are Back too when Vivaldi's single-key shortcuts are on, but they are also typing.
-  const DEFAULT_KEYS = { mac: ["meta+left", "meta+["], win: ["alt+left", "ctrl+left"] };
-  const backKeys = (shortcuts, platform) => [...new Set([...(Array.isArray(shortcuts) ? shortcuts : DEFAULT_KEYS[platform] || []),
-    ...(platform === "mac" ? ["meta+["] : [])].filter((s) => String(s).includes("+")).map(comboKey))];
+  const DEFAULT_KEYS = { mac: ["meta+left"], win: ["alt+left", "ctrl+left"] };
+  const backKeys = (shortcuts, platform) => [...new Set((Array.isArray(shortcuts) ? shortcuts : DEFAULT_KEYS[platform] || [])
+    .filter((s) => String(s).includes("+")).map(comboKey))];
 
   // Asked in the page when a shortcut comes in: a key that is Back for Vivaldi also moves the caret in a text field.
   const EDITING = `(() => { const a = document.activeElement;

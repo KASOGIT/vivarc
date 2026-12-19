@@ -40,8 +40,8 @@ class Keys(unittest.TestCase):
         self.assertEqual(run_js("13-back.js", "[back.comboKey('Meta+ArrowLeft'), back.comboKey('Left+Alt'), back.comboKey('meta+[')]"),
                          ["left+meta", "alt+left", "[+meta"])
 
-    def test_defaults_per_platform_and_mac_always_has_cmd_bracket(self):
-        self.assertEqual(run_js("13-back.js", "back.backKeys(null, 'mac')"), ["left+meta", "[+meta"])
+    def test_defaults_per_platform(self):
+        self.assertEqual(run_js("13-back.js", "back.backKeys(null, 'mac')"), ["left+meta"])
         self.assertEqual(run_js("13-back.js", "back.backKeys(undefined, 'win')"), ["alt+left", "ctrl+left"])
 
     def test_single_keys_are_left_out(self):
