@@ -1,8 +1,10 @@
 // One-time content for a fresh demo profile: spaces with pins and tabs. Run in window.html after `demo.sh setup`
 // relaunched Vivaldi. Learned on Vivaldi 8.3:
-// - workspaces written into Preferences, or a workspaceId put in a tab's vivExtData (create or update), are ignored;
-//   tabsPrivate.move({workspaceId}) to a hand-made id also does nothing. Spaces come from Vivaldi's own workspace
-//   manager (webpack module with addWorkspace) and tabs land in a space by being created while it is active.
+// - workspaces written into Preferences, or a workspaceId put in a tab's vivExtData, are ignored. Spaces come from
+//   Vivaldi's own workspace manager (webpack module with addWorkspace); tabsPrivate.move({workspaceId}) moves a tab
+//   into one of them, but only once that space was on screen in the window ("invalid workspaceId" before).
+// - Vivarc stamps a tab with no workspace into the space on screen, and switching back to an empty default space does
+//   nothing, so the Home tabs are opened first, while no space exists yet.
 (async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const chunks = chrome.extension.getBackgroundPage().webpackChunkgapp_browser_react;
@@ -14,6 +16,15 @@
     try { manager = Object.values(load(id) || {}).find((m) => typeof m?.addWorkspace === "function"); } catch (_) {}
   }
   const switchTo = window.__vm.workspaces.findSwitcher(chunks);
+  const urlOf = (t) => t.pendingUrl || t.url;
+  const win = await chrome.windows.getCurrent();
+  const HOME = ["https://excalidraw.com/", "https://en.wikipedia.org/wiki/Web_browser", "https://github.com/KASOGIT/vivarc", "https://vivaldi.com/blog/"];
+  const before = await chrome.tabs.query({});
+  for (const url of HOME) if (!before.some((t) => urlOf(t).startsWith(url))) await chrome.tabs.create({ windowId: win.id, url, active: false });
+  await wait(800);
+  const home = (await chrome.tabs.query({})).find((t) => urlOf(t).startsWith("https://github.com/KASOGIT/vivarc"));
+  await chrome.tabs.update(home.id, { active: true });
+  for (const t of await chrome.tabs.query({})) if (!HOME.some((u) => urlOf(t).startsWith(u))) await chrome.tabs.remove(t.id).catch(() => {});
 
   const SPACES = [
     ["Work", "💼", [], []],
@@ -39,17 +50,21 @@
     for (const [title, url] of pins) await chrome.bookmarks.create({ parentId: pinned.id, title, url });
   }
 
-  const win = await chrome.windows.getCurrent();
   const open = await chrome.tabs.query({});
   for (const [name, , , tabs] of SPACES) {
     if (!tabs.length || open.some((t) => window.__vm.workspaces.of(t) === ids[name])) continue;
     await switchTo(window.vivaldiWindowId, ids[name]);
     await wait(1500);
-    for (const url of tabs) { await chrome.tabs.create({ windowId: win.id, url }); await wait(800); }
+    for (const url of tabs) {
+      const tab = await chrome.tabs.create({ windowId: win.id, url, active: false });
+      await vivaldi.tabsPrivate.move({ tabIds: [tab.id], target: "last", tweaks: ["do-not-reparent"], workspaceId: ids[name] });
+      await wait(300);
+    }
   }
-  await switchTo(window.vivaldiWindowId, 0);
+  // A Home tab brings the default space back (switching to it by id does nothing); the reset closes the start pages
+  // the spaces opened.
+  await chrome.tabs.update(home.id, { active: true });
   await wait(1500);
-  // Switching to an empty space opens a start page there; the reset closes them.
   window.__vm.settings.set("updateCheck", false);
   return "seeded: " + JSON.stringify(ids);
 })()

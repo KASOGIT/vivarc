@@ -15,6 +15,7 @@ Applies to feature and fix work that changes behavior. Exempt: pure refactors, l
 - One test: add `-k <name>` to the line above
 - All tests: `python3 -m unittest discover -s tests`
 - Type-check, lint: none
+- The suites print app output (`Vivarc removed...`), so `| tail` can miss the runner's summary. Capture it with `python3 -m unittest discover -s tests 2>err.txt; grep -E '^(Ran|OK|FAILED)' err.txt`.
 
 Run from the repo root with `discover -s tests`: there is no `tests/__init__.py` and the suites import `jsrun` and `platforms` as top-level modules. The JS suites skip without `node`, so check it is on PATH before trusting a green run.
 
@@ -36,3 +37,4 @@ Run from the repo root with `discover -s tests`: there is no `tests/__init__.py`
 - Behavior that only exists in Vivaldi's UI (DOM, drag and drop, toolbars) cannot be unit tested: extract the decision into a pure function on `window.__vm` and test that, then check the rest in a throwaway Vivaldi profile after `./vivarc.py apply`.
 - Tests must pass on macOS and Windows: gate OS-specific tests with `mac_only`, `windows_only` or `posix_only` from `tests/platforms.py`.
 - A hook blocking exempt work is not a reason to touch an unrelated test. Ask the user.
+- Command bar node tests: the default search row is selected first, so a test reaches an action row with ArrowDown before Enter (`arrowTo` in `tests/command_bar_tab.test.cjs`). Quick actions keep only the first 3 matches: an action built from user data (folder names) must match narrowly, or it pushes built-in actions out.

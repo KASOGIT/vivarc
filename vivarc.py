@@ -5,7 +5,7 @@
     ./vivarc.py update         fetch the latest Vivarc and re-apply it (also after a Vivaldi update)
     ./vivarc.py apply          re-inject the JS only
     ./vivarc.py status         show what is installed
-    ./vivarc.py import-arc     export your Arc spaces for import into Vivaldi
+    ./vivarc.py import-arc     bring your Arc spaces into the mod (then run Import from Arc in Vivaldi)
     ./vivarc.py uninstall      put everything back
 
 Standard library only. Every file it changes is backed up under ~/.vivarc/backup first.
@@ -28,7 +28,7 @@ import sys
 import time
 import urllib.request
 
-VERSION = "0.1.34"
+VERSION = "0.1.44"
 IS_WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -396,8 +396,18 @@ def die(message):
     sys.exit(1)
 
 
+EXIT_WARNED = 3  # die uses 1 and argparse 2
+warned = False
+
+
 def say(message):
     print(message)
+
+
+def warn(message):
+    global warned
+    warned = True
+    say(message)
 
 
 SETTINGS_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
@@ -571,6 +581,9 @@ def write_bundle(resources, with_peek):
     icons = os.path.join(HOME_DIR, "icons.js")
     if os.path.exists(icons):
         pre.append(("icons.js", read_text(icons)))
+    arc_seed = os.path.join(HOME_DIR, "arc-import.js")
+    if os.path.exists(arc_seed):
+        pre.append(("arc-import.js", read_text(arc_seed)))
     peek_dir = os.path.join(HOME_DIR, "peek")
     peek_installed = with_peek and os.path.exists(os.path.join(peek_dir, "VividPeek.js"))
     if peek_installed:
@@ -629,6 +642,23 @@ def _cmd_quote(path):
     return '"' + path.replace("%", "%%") + '"'
 
 
+CLOSE_TERMINAL_WINDOW = [
+    "on run argv",
+    "delay 2",
+    'tell application "Terminal"',
+    "repeat with w in windows",
+    "try",
+    "if (tty of selected tab of w) is (item 1 of argv) and (count of tabs of w) is 1 then",
+    "close w",
+    "exit repeat",
+    "end if",
+    "end try",
+    "end repeat",
+    "end tell",
+    "end run",
+]
+
+
 def command_script(purpose, subcommand, app=None, python=None, data=None):
     if IS_WIN:
         app, data = app or DEFAULT_APP, data or DEFAULT_DATA
@@ -643,11 +673,19 @@ def command_script(purpose, subcommand, app=None, python=None, data=None):
             "if not %status%==0 pause",
             "exit /b %status%",
             ""])
+    close = ""
+    if subcommand == "update":
+        close = ('if [ "$TERM_PROGRAM" = Apple_Terminal ] && [ "$status" -eq 0 ] && tty=$(tty); then\n'
+                 "  nohup osascript"
+                 + "".join(f" -e {shlex.quote(line)}" for line in CLOSE_TERMINAL_WINDOW) +
+                 ' "$tty" >/dev/null 2>&1 &\n'
+                 "fi\n")
     return ("#!/bin/bash\n"
             f"{UPDATE_MARK}: {purpose}.\n"
             f"/usr/bin/python3 {shlex.quote(os.path.join(HERE, 'vivarc.py'))} {subcommand}\n"
             "status=$?\n"
             "open -a Vivaldi\n"
+            + close +
             "exit $status\n")
 
 
@@ -785,8 +823,11 @@ def prompt_update(message):
 
 
 def notify_quiet(message):
-    if not IS_WIN:
-        subprocess.run(["osascript", "-e", f'display notification "{message}" with title "Vivarc"'], capture_output=True)
+    if IS_WIN:
+        # No notification centre call in the standard library: a plain notice that closes itself after a while.
+        message_box(message, MB_OK | MB_ICONINFORMATION)
+        return
+    subprocess.run(["osascript", "-e", f'display notification "{message}" with title "Vivarc"'], capture_output=True)
 
 
 def notify(message):
@@ -900,7 +941,7 @@ def cmd_install(args):
             fetch_peek()
             say("Peek (community mod, GPL-3.0) downloaded and verified")
         except Exception as error:  # network or checksum problem: Peek is optional
-            say(f"Peek skipped: {error}")
+            warn(f"Peek skipped: {error}")
 
     actions = default_actions(resources)
     for directory, name in profiles:
@@ -956,21 +997,27 @@ def cmd_apply(args):
 
 
 def cmd_update(args):
+    # survives the exec into the installer, which exits EXIT_WARNED on a warning
+    os.environ["VIVARC_UPDATING"] = "1"
     if vivaldi_running():
         say("Closing Vivaldi...")
         quit_vivaldi()
         if vivaldi_running():
             die(f"Vivaldi did not close. Quit it yourself ({QUIT_KEYS}), then run this again. Nothing was changed.")
     extra = ["--no-peek"] if args.no_peek else []
+    pulled = None
     if os.path.isdir(os.path.join(HERE, ".git")):
         try:
             pulled = subprocess.run(["git", "-C", HERE, "pull", "--ff-only"], capture_output=True, text=True)
-        except FileNotFoundError:  # no git on PATH (common on Windows)
-            pulled = subprocess.CompletedProcess([], 1, "", "git is not installed")
+        except FileNotFoundError:
+            # No git on PATH (common on Windows, where the checkout may come from a GUI client): re-applying this
+            # code would keep the user on it forever, so update from the latest release like a normal install.
+            say("git is not installed, so this copy cannot pull: updating from the latest release instead.")
+    if pulled is not None:
         if pulled.returncode == 0:
             argv = [sys.executable, os.path.join(HERE, "vivarc.py"), "--app", args.app, "--data-dir", args.data_dir, "install", *extra]
             run_instead(sys.executable, argv, os.environ)
-        say(f"git pull did not work ({pulled.stderr.strip()}); re-applying the code you have.")
+        warn(f"git pull did not work ({pulled.stderr.strip()}); re-applying the code you have.")
     else:
         latest = latest_release_tag()
         if is_newer(latest, VERSION):
@@ -982,7 +1029,7 @@ def cmd_update(args):
                 argv = ["/bin/bash", os.path.join(HERE, "install.sh"), *extra]
             run_instead(argv[0], argv, env)
         elif latest is None:
-            say("Could not check for a new version (offline?). Re-applying the one you have.")
+            warn("Could not check for a new version (offline?). Re-applying the one you have.")
         else:
             say(f"Vivarc {VERSION} is up to date. Re-applying it.")
     cmd_install(args)
@@ -1116,10 +1163,17 @@ def default_arc_dir():
 def cmd_import_arc(args):
     sys.path.insert(0, os.path.join(HERE, "tools"))
     import arc_import
-    arc_import.run(args.arc_dir, os.path.join(HOME_DIR, "import"), HOME_DIR)
+    arc_import.run(args.arc_dir, HOME_DIR)
+    html_path = os.path.join(resources_dir(args.app), "window.html")
+    if os.path.exists(html_path) and BEGIN in read_text(html_path):
+        cmd_apply(args)
+    else:
+        say("Vivarc is not installed yet: run ./vivarc.py install, then Import from Arc in Vivaldi.")
 
 
 def main(argv=None):
+    global warned
+    warned = False
     parser = argparse.ArgumentParser(prog="vivarc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--app", default=DEFAULT_APP)
     parser.add_argument("--data-dir", default=DEFAULT_DATA)
@@ -1147,6 +1201,8 @@ def main(argv=None):
     check_not_root()
     {"install": cmd_install, "apply": cmd_apply, "update": cmd_update, "remind": cmd_remind, "reminder": cmd_reminder, "uninstall": cmd_uninstall,
      "status": cmd_status, "import-arc": cmd_import_arc}[args.command](args)
+    if warned and os.environ.get("VIVARC_UPDATING") == "1":
+        sys.exit(EXIT_WARNED)
 
 
 if __name__ == "__main__":

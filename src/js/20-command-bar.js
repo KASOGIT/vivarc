@@ -122,7 +122,55 @@
     await Promise.all(peers.map((t) => setExtData(t, { tiling: undefined })));
   };
 
+  // Dropping a tab on the left or right half of the page puts it in a tile group with the active tab. Returns the
+  // tiling to write per tab (null removes it), or null when nothing should happen. A group holds at most 4 tabs. The
+  // dragged tab leaves its own group, which is dissolved when only one tab would remain. Tabs take their order from
+  // tiling.index alone (measured in Vivaldi 8.3).
+  const MAX_PANES = 4;
+  const splitDropPlan = ({ active, dragged, side, tabs, newId }) => {
+    if (active.id === dragged.id) return null;
+    const tilingOfExt = (t) => {
+      try { return JSON.parse(t.vivExtData || "{}").tiling || null; } catch (_) { return null; }
+    };
+    const byIndex = (a, b) => tilingOfExt(a).index - tilingOfExt(b).index;
+    const known = (t) => (t.id === active.id ? active : t.id === dragged.id ? dragged : t);
+    const inGroup = (id) => tabs.map(known).filter((t) => tilingOfExt(t)?.id === id).sort(byIndex);
+    const activeOwn = tilingOfExt(active);
+    const activeTiling = activeOwn && inGroup(activeOwn.id).length > 1 ? activeOwn : null;
+    const draggedTiling = tilingOfExt(dragged);
+    const members = activeTiling ? inGroup(activeTiling.id).filter((t) => t.id !== dragged.id) : [active];
+    if (members.length >= MAX_PANES) return null;
+    const at = members.findIndex((t) => t.id === active.id);
+    const ordered = [...members];
+    ordered.splice(side === "left" ? at : at + 1, 0, dragged);
+    const layout = activeTiling?.layout || "row";
+    const plan = ordered.map((t, index) => ({ id: t.id, tiling: { id: newId, layout, type: "selection", index } }));
+    if (draggedTiling && draggedTiling.id !== activeTiling?.id) {
+      const left = inGroup(draggedTiling.id).filter((t) => t.id !== dragged.id);
+      if (left.length === 1) plan.push({ id: left[0].id, tiling: null });
+      else left.forEach((t, index) => plan.push({ id: t.id, tiling: { ...tilingOfExt(t), index } }));
+    }
+    return plan;
+  };
+  // Applies the plan above to the real tabs, then shows the dragged one. Like splitView, the tiles are written
+  // together and once more shortly after, because Vivaldi only honours the layout when every tile gets its data at once.
+  const splitDrop = async (activeTab, draggedTab, side) => {
+    const [tabs, active, dragged] = await Promise.all([
+      chrome.tabs.query({ currentWindow: true }), chrome.tabs.get(activeTab.id), chrome.tabs.get(draggedTab.id)]);
+    const newId = crypto.randomUUID();
+    const plan = splitDropPlan({ active, dragged, side, tabs, newId });
+    if (!plan) return false;
+    const write = (entries) => Promise.all(entries.map(({ id, tiling }) => setExtData({ id }, { tiling })));
+    await write(plan);
+    setTimeout(() => write(plan.filter(({ tiling }) => tiling?.id === newId)).catch(() => {}), 400);
+    await chrome.tabs.update(dragged.id, { active: true });
+    return true;
+  };
+
   // Quick actions, matched against what is typed. `tab` actions apply to the page behind the bar.
+  // The command bar's archived-tabs list is a mode, like a search engine's: chip, Backspace and Escape work the same.
+  const ARCHIVED = { name: "Archived Tabs", placeholder: "Search archived tabs…" };
+  const ROUTES = { name: "Link Rules", placeholder: "Search link rules…" };
   const ACTIONS = [
     { label: "View History", words: "history visited", run: () => openPage("vivaldi://history") },
     { label: "View Downloads", words: "downloads files", run: openDownloads },
@@ -140,20 +188,36 @@
       window.__vm.copyText(tab.url);
       toast("Copied Current URL");
     } },
+    { label: "Copy Clean Link", words: "copy link clean trackers strip utm share", tab: true, run: (tab) => {
+      window.__vm.copyText(window.__vm.cleanUrl(tab.url));
+      toast("Copied Clean Link");
+    } },
     { label: "Split View: Side by Side", words: "split tile vertical columns", tab: true, run: (tab) => splitView(tab, "row") },
     { label: "Split View: Top and Bottom", words: "split tile horizontal rows", tab: true, run: (tab) => splitView(tab, "column") },
     { label: "Close Split View", words: "unsplit untile split", tab: true, when: (tab) => !!window.__vm.tilingOf(tab), run: closeSplitView },
     { label: "Duplicate Tab", words: "clone copy", tab: true, run: (tab) => chrome.tabs.duplicate(tab.id) },
     { label: "Mute / Unmute Tab", words: "sound audio silence", tab: true, run: (tab) =>
       chrome.tabs.update(tab.id, { muted: !tab.mutedInfo?.muted }) },
-    { label: "Close Tab", words: "quit remove", tab: true, run: (tab) => chrome.tabs.remove(tab.id) },
+    { label: "Close Tab", words: "quit remove", tab: true, run: (tab) => (window.__vm.closeTabs ? window.__vm.closeTabs(tab.id) : chrome.tabs.remove(tab.id)) },
     { label: "Reopen Closed Tab", words: "restore undo", run: () => chrome.sessions.restore() },
+    { label: "Archive Tab", words: "archive stash", tab: true, when: (tab) => !tab.incognito, run: async (tab) => {
+      await window.__vm.archive.archiveTab(tab);
+      toast("Archived Tab");
+    } },
+    { label: "View Archived Tabs", words: "archived archive history restore", mode: ARCHIVED },
+    { label: "Always Open This Site Here", words: "always route link rule site space", tab: true,
+      when: (tab) => !tab.incognito && !!window.__vm.routes?.siteOf(tab.url), run: async (tab) => {
+        const { contains, name } = await window.__vm.routes.addHere(tab);
+        toast(`Links to ${contains} now open in ${name}`);
+      } },
+    { label: "Link Rules", words: "rules route routing links", mode: ROUTES },
     { label: "New Window", words: "open window", run: () => chrome.windows.create({}) },
     { label: "New Private Window", words: "incognito private", run: () => chrome.windows.create({ incognito: true }) },
     { label: "Vivarc Guide", words: "welcome help shortcuts tour start", run: () => {
       const url = window.__vm.config.startUrl;
       if (url) openPage(url);
     } },
+    { label: "Vivarc on Reddit", words: "reddit community subreddit forum", run: () => openPage(window.__vm.communityUrl) },
     { label: "Collapse All Folders", words: "close fold folders pinned sidebar", run: () => {
       window.dispatchEvent(new CustomEvent("vm-folders", { detail: "collapse" }));
       toast("Collapsed all folders");
@@ -161,6 +225,22 @@
     { label: "Expand All Folders", words: "open unfold folders pinned sidebar", run: () => {
       window.dispatchEvent(new CustomEvent("vm-folders", { detail: "expand" }));
       toast("Expanded all folders");
+    } },
+    { label: "Import from Arc", words: "import arc", when: () => !!window.__vmArcImport, run: async () => {
+      const { spaces, failed, routes } = await window.__vm.arcImport.run();
+      const rules = routes ? `Added ${routes} Arc link ${routes === 1 ? "rule" : "rules"}.` : "";
+      if (failed) toast(`Could not import ${failed} Arc ${failed === 1 ? "space" : "spaces"}${spaces ? ` (${spaces} imported)` : ""}. Try again.`);
+      else if (!spaces && rules) toast(rules);
+      else if (rules) toast(`${spaces === 1 ? "Imported 1 Arc space. A workspace with the same name shows it."
+        : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`} ${rules}`);
+      else toast(!spaces ? "Arc spaces already imported" : spaces === 1
+        ? "Imported 1 Arc space. A workspace with the same name shows it."
+        : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`);
+    } },
+    { label: "Tidy Tabs", words: "tidy organize organise group stack domain", run: async () => {
+      const done = await window.__vm.tidyTabs?.();
+      if (!done) return;
+      toast(done.stacks ? `Tidied ${done.tabs} tabs into ${done.stacks} ${done.stacks === 1 ? "stack" : "stacks"}` : "Nothing to tidy");
     } },
     { label: "Clear All Tabs", words: "clear close tabs sidebar today", run: () => window.dispatchEvent(new CustomEvent("vm-clear-tabs")) },
     { label: "Vivarc Settings", words: "preferences options configure features toggle glass", run: () => window.dispatchEvent(new CustomEvent("vm-open-settings")) },
@@ -172,6 +252,7 @@
   let bar = null;
   let input = null;
   let list = null;
+  let foot = null;
   let chipHolder = null;
   let targetTab = null;
   let mode = null;
@@ -179,7 +260,54 @@
   let selected = 0;
   let seq = 0;
   let autoCompleted = false;
+  let arrowed = false;
+  let pick = null;
   let computedFor = null;
+  let typed = "";
+
+  // Splits a label into segments, marking every occurrence of each word of the query.
+  const highlight = (label, query) => {
+    const words = query.trim().split(/\s+/).filter(Boolean);
+    const marked = new Array(label.length).fill(false);
+    for (const word of words) {
+      const re = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      for (let m = re.exec(label); m; m = re.exec(label)) marked.fill(true, m.index, m.index + m[0].length);
+    }
+    const out = [];
+    for (let i = 0; i < label.length; i++) {
+      const last = out[out.length - 1];
+      if (last && last.match === marked[i]) last.text += label[i];
+      else out.push({ text: label[i], match: marked[i] });
+    }
+    return out.length ? out : [{ text: label, match: false }];
+  };
+  const ENTER_LABEL = {
+    tab: "Switch to Tab", action: "Run", engine: "Search with", search: "Search", suggest: "Search",
+    bookmark: "Open", history: "Open", url: "Open", archived: "Reopen", route: "Remove",
+  };
+  const footerHints = (row, platform) => {
+    const mac = platform === "mac";
+    return [
+      ...(row && !(row.type === "search" && !row.query) ? [{ keys: mac ? "↵" : "Enter", label: ENTER_LABEL[row.type] ?? "Open" }] : []),
+      { keys: "↑↓", label: "Select" },
+      { keys: mac ? "esc" : "Esc", label: "Close" },
+    ];
+  };
+  const renderFoot = () => {
+    foot?.replaceChildren(...footerHints(rows[selected] ?? null, window.__vm.platform).map((h) => {
+      const item = el("span", "vm-cmd-hint-item");
+      item.append(el("kbd", "vm-cmd-key", h.keys), document.createTextNode(h.label));
+      return item;
+    }));
+  };
+  const titleOf = (row, query) => {
+    const title = el("span", "vm-cmd-title");
+    const typedRow = row.label.toLowerCase() === query.trim().toLowerCase();
+    title.append(...highlight(row.label, row.type === "engine" || typedRow ? "" : query).map((s) => (s.match
+      ? el("mark", "vm-cmd-match", s.text)
+      : document.createTextNode(s.text))));
+    return title;
+  };
 
   const iconFor = (url, favicon) => {
     const wrap = el("span", "vm-cmd-ico");
@@ -204,8 +332,8 @@
 
   const close = (removeBlank) => {
     const blank = targetTab;
-    bar?.remove();
-    bar = input = list = chipHolder = targetTab = mode = null;
+    window.__vm.leave(bar);
+    bar = input = list = foot = chipHolder = targetTab = mode = null;
     rows = [];
     seq++;
     computedFor = null;
@@ -252,9 +380,18 @@
     } else if (row.type === "engine") {
       input.value = "";
       setMode(row.engine);
+    } else if (row.type === "action" && row.action.mode) {
+      setMode(row.action.mode);
     } else if (row.type === "action") {
       close(true);
       Promise.resolve(row.action.run(row.tab)).catch((e) => console.warn("[vivarc] action:", e));
+    } else if (row.type === "route") {
+      close(true);
+      window.__vm.routes.removeRule(row.rule).then(() => toast(`Removed the link rule for ${row.rule.contains}`))
+        .catch((e) => console.warn("[vivarc] link rule:", e));
+    } else if (row.type === "archived") {
+      close(true);
+      window.__vm.archive.restore(row.entry).catch((e) => console.warn("[vivarc] restore:", e));
     } else {
       go(row.url);
     }
@@ -262,18 +399,32 @@
 
   const render = () => {
     if (!list) return;
+    renderFoot();
+    if (!rows.length && mode === ROUTES) {
+      list.replaceChildren(el("div", "vm-cmd-empty", input.value.trim() ? "No matching link rules."
+        : "No link rules. Run Always Open This Site Here on a page to add one."));
+      return;
+    }
+    if (!rows.length && mode === ARCHIVED) {
+      list.replaceChildren(el("div", "vm-cmd-empty", input.value.trim() ? "No matching archived tabs." : "No archived tabs."));
+      return;
+    }
+    if (!rows.length && !input.value.trim()) {
+      list.replaceChildren(el("div", "vm-cmd-empty", "Type to search tabs, bookmarks and history, or enter an address."));
+      return;
+    }
     list.replaceChildren(...rows.map((row, i) => {
       const item = el("div", `vm-cmd-row${i === selected ? " sel" : ""}`);
       if (row.type === "action" || row.type === "engine") {
         const glyph = el("span", "vm-cmd-ico vm-cmd-glyph");
         glyph.innerHTML = ACTION_SVG;
-        item.append(glyph, el("span", "vm-cmd-title", row.label));
+        item.append(glyph, titleOf(row, typed));
       } else if (row.type === "search" || row.type === "suggest") {
         const glyph = el("span", "vm-cmd-ico vm-cmd-glyph");
         glyph.innerHTML = SEARCH_SVG;
         item.append(glyph, el("span", "vm-cmd-title", row.label));
       } else {
-        item.append(iconFor(row.url, row.favicon), el("span", "vm-cmd-title", row.label));
+        item.append(iconFor(row.url, row.favicon), titleOf(row, typed));
         if (row.sub) item.append(el("span", "vm-cmd-sub", `— ${row.sub}`));
       }
       if (row.type === "tab" || row.type === "action" || row.type === "engine") {
@@ -289,6 +440,7 @@
         selected = i;
         list.querySelector(".sel")?.classList.remove("sel");
         item.classList.add("sel");
+        renderFoot();
       });
       item.addEventListener("click", () => run(row));
       return item;
@@ -306,21 +458,41 @@
     return last != null ? chrome.tabs.get(last).catch(() => null) : null;
   };
 
+  const withFolderActions = () => {
+    const pinTo = (window.__vm.pinFolders?.() ?? []).map((f) => ({ label: `Pin to ${f.title || "Untitled"}`, folder: true, tab: true, run: async (tab) => {
+      if (await window.__vm.pinTabTo(tab, f.id)) toast(`Pinned to ${f.title || "Untitled"}`);
+    } }));
+    const at = ACTIONS.findIndex((a) => a.label === "Add This Tab to Favorites") + 1;
+    return [...ACTIONS.slice(0, at), ...pinTo, ...ACTIONS.slice(at)];
+  };
+
   const matchingActions = async (needle) => {
-    const hits = ACTIONS.filter((a) => `${a.label} ${a.words}`.toLowerCase().split(/\s+/)
-      .some((w) => w.startsWith(needle)) || a.label.toLowerCase().includes(needle));
+    const hits = withFolderActions().filter((a) => a.folder ? a.label.toLowerCase().startsWith(needle)
+      : `${a.label} ${a.words}`.toLowerCase().split(/\s+/).some((w) => w.startsWith(needle)) || a.label.toLowerCase().includes(needle));
     if (!hits.length) return [];
     const tab = hits.some((a) => a.tab) ? await pageBehindBar() : null;
     return hits.filter((a) => (!a.tab || tab) && (!a.when || a.when(tab))).slice(0, 3)
       .map((action) => ({ type: "action", action, tab, label: action.label }));
   };
 
+  const isPick = (r) => pick && r.type === pick.type && (pick.type === "search" ? r.query === pick.query : r.url === pick.url);
+
   const compute = async () => {
     const id = ++seq;
     const value = input ? input.value : "";
     const text = value.trim();
     const out = [];
-    if (mode) {
+    if (mode === ARCHIVED) {
+      const needle = text.toLowerCase();
+      (await window.__vm.archive.list())
+        .filter((e) => `${e.title} ${e.url}`.toLowerCase().includes(needle))
+        .forEach((entry) => out.push({ type: "archived", entry, url: entry.url, label: entry.title || entry.url, sub: hostOf(entry.url) }));
+    } else if (mode === ROUTES) {
+      const needle = text.toLowerCase();
+      (await window.__vm.routes.list())
+        .filter((r) => `${r.contains} ${r.spaceName}`.toLowerCase().includes(needle))
+        .forEach((rule) => out.push({ type: "route", rule, label: `${rule.contains} → ${rule.spaceName}` }));
+    } else if (mode) {
       out.push({ type: "search", engine: mode, query: text, label: text || "%s" });
     } else if (!text) {
       (await allTabs()).slice(0, 7).forEach((tab) =>
@@ -359,8 +531,11 @@
       out.push(...matches.filter((m) => m !== prefix));
       if (id !== seq) return;
       rows = out.slice();
-      selected = 0;
+      selected = Math.max(0, rows.findIndex(isPick));
+      pick = null;
+      arrowed = false;
       computedFor = value;
+      typed = value;
       render();
 
       const suggest = window.__vm.settings.get("searchSuggestions") && !looksLikeUrl(text) && text.length > 1
@@ -385,8 +560,10 @@
     }
     if (id !== seq) return;
     rows = out.slice();
-    selected = 0;
+    selected = Math.max(0, rows.findIndex(isPick));
+    arrowed = false;
     computedFor = value;
+    typed = value;
     render();
   };
 
@@ -398,7 +575,7 @@
       chip.style.backgroundColor = CHIP_COLORS[engine.keyword] || "#5b5670";
       chipHolder.append(chip);
     }
-    input.placeholder = engine ? "Search…" : "Search or Enter URL…";
+    input.placeholder = engine ? engine.placeholder || "Search…" : "Search or Enter URL…";
     input.value = "";
     computedFor = null;
     compute();
@@ -427,6 +604,7 @@
       e.preventDefault();
       if (!rows.length) return;
       selected = (selected + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+      arrowed = true;
       render();
       return;
     }
@@ -441,9 +619,26 @@
     }
     if (e.key === "Tab") {
       e.preventDefault();
-      const keyword = input.value.trim().toLowerCase();
+      const row = arrowed ? rows[selected] : null;
+      if (row) {
+        if (row.type === "engine") { setMode(row.engine); return; }
+        const text = { search: row.query, url: row.label, tab: row.url, bookmark: row.url, history: row.url }[row.type];
+        if (text == null) return;
+        input.value = text;
+        input.setSelectionRange(text.length, text.length);
+        pick = row;
+        await compute();
+        return;
+      }
+      const completing = autoCompleted && input.selectionStart < input.selectionEnd && input.selectionEnd === input.value.length;
+      const keyword = (completing ? input.value.slice(0, input.selectionStart) : input.value).trim().toLowerCase();
       const engine = !mode && keyword && engines.find((en) => en.keyword.toLowerCase() === keyword);
-      if (engine) setMode(engine);
+      if (engine) { setMode(engine); return; }
+      if (completing) {
+        const end = input.value.length;
+        input.setSelectionRange(end, end);
+        if (!rows[0]?.url || hostOf(rows[0].url) !== input.value) computedFor = null;
+      }
       return;
     }
     if (e.key === "Backspace" && mode && !input.value) { e.preventDefault(); setMode(null); return; }
@@ -451,13 +646,27 @@
   };
 
   // edit: the page's address to edit (Cmd+L). The target is then the page itself: Enter loads into it, and closing
-  // the bar never closes it (only a blank tab is closed, see removeBlankTab).
-  const open = (tabId, { edit = null } = {}) => {
-    if (!window.__vm.cssLoaded) return;
-    if (bar) { targetTab = tabId; return; }
+  // the bar never closes it (only a blank tab is closed, see removeBlankTab). windowId: the window of the tab event
+  // that asked for the bar, if any; only a normal, focused window opens it.
+  const open = async (tabId, { edit = null, windowId = null } = {}) => {
+    if (!window.__vm.cssLoaded || window.__vm.settings.isOpen?.()) return false;
+    try {
+      const win = await chrome.windows.getCurrent();
+      const kind = win.vivExtData ? JSON.parse(win.vivExtData).windowType : null;
+      if (win.type !== "normal" || (kind && kind !== "normal") || win.focused === false ||
+          (windowId != null && windowId !== win.id)) return false;
+    } catch (error) {
+      console.warn("[vivarc] cannot determine command bar window:", error);
+      return false;
+    }
+    if (!window.__vm.cssLoaded || window.__vm.settings.isOpen?.()) return false;
+    if (bar) { targetTab = tabId; return true; }
     targetTab = tabId;
     mode = null;
     computedFor = null;
+    autoCompleted = false;
+    arrowed = false;
+    pick = null;
     bar = el("div");
     bar.id = "vm-cmd";
     const box = el("div", "vm-cmd-box");
@@ -471,7 +680,8 @@
     input.autocomplete = "off";
     head.append(glyph, chipHolder, input);
     list = el("div", "vm-cmd-list");
-    box.append(head, list);
+    foot = el("div", "vm-cmd-foot");
+    box.append(head, list, foot);
     bar.append(box);
     // A click outside the box closes the bar and still reaches what it was on in the sidebar (a space, a tab),
     // instead of taking two clicks.
@@ -486,6 +696,7 @@
     });
     input.addEventListener("keydown", onKey);
     input.addEventListener("input", async () => {
+      pick = null;
       await compute();
       autocomplete();
     });
@@ -501,9 +712,10 @@
     setTimeout(focus, 250);
     compute();
     window.dispatchEvent(new CustomEvent("vm-command-bar-opened"));
+    return true;
   };
 
-  window.__vm.commandBar = { suggestionRow, splitView, closeSplitView };
+  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView, splitDropPlan, splitDrop };
   if (!window.addEventListener || !window.__vm?.onShortcut) return;
 
   window.addEventListener("vm-open-command-bar", () => open(null));
@@ -526,11 +738,11 @@
     if (activeHistory.length > 6) activeHistory.shift();
   });
 
-  chrome.tabs.onCreated.addListener((tab) => {
+  chrome.tabs.onCreated.addListener(async (tab) => {
     // The landing tab of a space switch is not a new-tab request (the sidebar opens the bar on it once it is active).
     if (window.__vm.switchingSpace || Date.now() - startedAt < 5000 || !isBlank(tab) || tab.active === false) return;
     const previous = activeHistory.filter((id) => id !== tab.id).pop();
-    open(tab.id);
+    if (!(await open(tab.id, { windowId: tab.windowId }))) return;
     if (previous != null) {
       setTimeout(() => {
         if (bar && targetTab === tab.id) {

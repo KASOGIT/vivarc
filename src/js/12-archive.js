@@ -9,17 +9,51 @@
   const stale = (tabs, now, hours, keep) => tabs.filter((t) => !t.active && !t.pinned && !t.audible && !keep(t) &&
     t.lastAccessed != null && now - t.lastAccessed > hours * HOUR);
 
-  window.__vm.archive = { stale };
+  // The archived list: closed tabs kept for a week, newest first, so they can be reopened from the command bar.
+  const KEEP = 100;
+  const DAYS = 7;
+  const BLANK = /^(chrome|vivaldi):\/\/(newtab|vivaldi-webui\/startpage)/;
+  const entries = (tabs, now, spaceOf) => tabs.filter((t) => !t.incognito && t.url && !BLANK.test(t.url))
+    .map((t) => ({ url: t.url, title: t.title || "", space: spaceOf(t), at: now }));
+  // sort is stable: entries archived together keep their order.
+  const trim = (list, now) => list.filter((e) => now - e.at <= DAYS * 24 * HOUR)
+    .sort((a, b) => b.at - a.at).slice(0, KEEP);
+  // A page archived again replaces its older entry in the same space.
+  const add = (list, fresh, now) => trim([...fresh,
+    ...list.filter((e) => !fresh.some((f) => f.url === e.url && f.space === e.space))], now);
+  const remove = (list, entry) => {
+    const i = list.findIndex((e) => e.url === entry.url && e.at === entry.at && e.space === entry.space);
+    return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)];
+  };
+
+  window.__vm.archive = { stale, entries, trim, add, remove };
   if (!window.__vm.store) return;
 
-  const { settings, pins, tilingOf } = window.__vm;
+  const { settings, pins, tilingOf, store, workspaces } = window.__vm;
+  const KEY = "archived";
+  const list = async () => trim(await store.get(KEY, []), Date.now());
+  const record = async (tabs) => {
+    const fresh = entries(tabs, Date.now(), workspaces.of);
+    if (fresh.length) await store.update(KEY, (listed) => add(listed, fresh, Date.now()), []);
+  };
+  const archiveTab = async (tab) => {
+    await record([tab]);
+    await window.__vm.closeTabs(tab.id);
+  };
+  const restore = async (entry) => {
+    await window.__vm.reopenInSpace(entry.url, entry.space);
+    await store.update(KEY, (listed) => remove(listed, entry), []);
+  };
+  Object.assign(window.__vm.archive, { list, record, archiveTab, restore });
   const keep = (tab) => pins.pinOf(tab) !== undefined || !!tilingOf(tab);
 
   const sweep = async () => {
     if (!settings.get("archive")) return;
     const tabs = await chrome.tabs.query({ currentWindow: true });
-    const ids = stale(tabs, Date.now(), settings.get("archiveHours"), keep).map((t) => t.id);
-    if (ids.length) chrome.tabs.remove(ids);
+    const old = stale(tabs, Date.now(), settings.get("archiveHours"), keep);
+    if (!old.length) return;
+    await record(old);
+    chrome.tabs.remove(old.map((t) => t.id));
   };
 
   window.__vm.ready.then((ok) => {

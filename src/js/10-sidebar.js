@@ -14,6 +14,17 @@
   const state = { space: null, defaultSpace: null, folders: [], favs: null, pinned: null, trash: null, tabs: [], allTabs: [], bound: new Map(),
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
+  // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, a page of
+  // its space is activated first, so Vivaldi never shows another space in between (workspaces.successor).
+  const closeTabs = async (ids) => {
+    const list = [].concat(ids);
+    if (state.workspaces?.length) {
+      const next = spacesOf.successor(window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })), list);
+      if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
+    }
+    return chrome.tabs.remove(list);
+  };
+  window.__vm.closeTabs = closeTabs;
   let panel = null;
   let renderedSpace = null;
   let spaceAnimations = [];
@@ -23,7 +34,7 @@
   const animateSpaceChange = () => {
     spaceAnimations.forEach((animation) => animation.cancel());
     spaceAnimations = [];
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (document.querySelector("#browser")?.classList.contains("vm-reduce-motion")) return;
     const page = document.querySelector("#webpage-stack");
     if (panel?.animate) spaceAnimations.push(panel.animate(
       [{ opacity: 0.72, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }],
@@ -133,10 +144,11 @@
     setTimeout(done, 60000);
   };
 
-  const openPin = async (node) => {
-    const tab = await chrome.tabs.create({ url: node.url });
+  const openPin = async (node, active = true) => {
+    const tab = await chrome.tabs.create({ url: node.url, active });
     await writeExt(tab.id, { [pinLinks.PIN]: node.id });
     recordHome(tab.id, node.id);
+    return tab;
   };
 
   // A favorite has one tab for every space, like Arc's: when its tab is in another space, it comes to this one
@@ -170,6 +182,30 @@
     if (activate) await chrome.tabs.update(tab.id, { active: true });
   };
   const defaultSpaceName = () => (state.defaultSpace ? spacesOf.label(state.defaultSpace) : "Home");
+  window.__vm.spaceName = (id) => (id === 0 ? defaultSpaceName() : state.workspaces.find((w) => w.id === id)?.name ?? "");
+
+  // A link from another app that a link rule (14-routes.js) sends to another space goes there: moved when the space
+  // has tabs, else opened on the landing tab of a switch to it (tabsPrivate.move refuses an empty space). The URL is
+  // held like a reopened tab, so the tab a switch may create is neither routed again nor stamped.
+  // One at a time: two links to an empty space would both switch to it, and the second switch drops the first page.
+  let routing = Promise.resolve();
+  const routeTab = (tab) => (routing = routing.catch(() => {}).then(() => routeOne(tab)));
+  const routeOne = async (tab) => {
+    const url = tab.pendingUrl || tab.url || "";
+    const target = await window.__vm.routes.spaceFor(url);
+    if (target == null || target === spacesOf.of(tab)) return false;
+    const others = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== tab.id);
+    reopening.add(url);
+    try {
+      if (spacesOf.tabsIn(others, target).length) await moveTabToSpace(tab.id, target);
+      else {
+        await switchSpace({ id: target }, { force: true, url });
+        routedAway.add(tab.id);
+        await chrome.tabs.remove(tab.id);
+      }
+    } finally { reopening.delete(url); }
+    return true;
+  };
 
   const backToPin = (tab, node) => chrome.tabs.update(tab.id, { url: node.url });
 
@@ -200,10 +236,46 @@
     return chrome.bookmarks.create({ parentId: owner.id, title: name, index: 0 });
   };
 
+  // An archived tab goes back to its space. Vivaldi 8.3 refuses tabsPrivate.move into a space with no tab ("invalid
+  // workspaceId"), so an empty space is switched to and its landing tab opens the page. Otherwise the onCreated stamp
+  // would put the new tab in the space on screen, so it is held off while the tab is moved.
+  // URLs being opened in another space (one per link, links can arrive together), and tabs closed once their page was
+  // opened there, which leftSpace must not take as the user closing the active tab.
+  const reopening = new Set();
+  const routedAway = new Set();
+  window.__vm.reopenInSpace = async (url, space) => {
+    const target = spacesOf.resolve(space, state.workspaces, state.active);
+    if (target === state.active) return chrome.tabs.create({ url });
+    const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
+    if (!spacesOf.tabsIn(tabs, target).length) return switchSpace({ id: target }, { url });
+    reopening.add(url);
+    let tab = null;
+    try {
+      tab = await chrome.tabs.create({ url, active: false });
+      const moved = await vivaldi.tabsPrivate.move({ tabIds: [tab.id], target: "last", tweaks: ["do-not-reparent"], workspaceId: target || null });
+      if (moved?.success === false) throw new Error(moved.message);
+      await chrome.tabs.update(tab.id, { active: true });
+    } catch (e) {
+      // The entry stays archived: drop the half-opened tab so a retry does not open a second copy.
+      if (tab) chrome.tabs.remove(tab.id).catch(() => {});
+      throw e;
+    } finally { reopening.delete(url); }
+  };
   window.__vm.pinTab = async (tab, kind) => {
     if (!state.space) return false;
     const parent = kind === "Favorites" ? await ensureFolder("Favorites") : (state.pinned || await ensureFolder("Pinned"));
     await chrome.bookmarks.create({ parentId: parent.id, title: tab.title, url: tab.url });
+    return true;
+  };
+
+  window.__vm.pinFolders = () => pinLinks.folders(state.pinned);
+
+  window.__vm.pinTabTo = async (tab, folderId) => {
+    pinLinks.folderPath(state.pinned, folderId).forEach((id) => openFolders.add(id));
+    saveOpen();
+    const existing = pinLinks.pinFor(tab, state.pinned ? leaves(state.pinned) : [], state.bound);
+    if (existing) await chrome.bookmarks.move(existing.id, { parentId: folderId });
+    else await chrome.bookmarks.create({ parentId: folderId, title: tab.title, url: tab.url });
     return true;
   };
 
@@ -236,7 +308,7 @@
   // click anywhere closes the menu.
   let menu = null;
   let shield = null;
-  const closeMenu = () => { menu?.remove(); menu = null; shield?.remove(); shield = null; };
+  const closeMenu = () => { window.__vm.leave(menu); menu = null; shield?.remove(); shield = null; };
   const showMenu = (event, items) => {
     event.preventDefault();
     event.stopPropagation();
@@ -252,7 +324,7 @@
     shield.addEventListener("mousedown", (e) => { e.preventDefault(); closeMenu(); });
     shield.addEventListener("contextmenu", (e) => { e.preventDefault(); closeMenu(); });
     (document.querySelector("#browser") || document.body).append(shield, menu);
-    const { width, height } = menu.getBoundingClientRect();
+    const width = menu.offsetWidth, height = menu.offsetHeight;
     menu.style.left = `${Math.min(event.clientX, window.innerWidth - width - 8)}px`;
     menu.style.top = `${Math.min(event.clientY, window.innerHeight - height - 8)}px`;
   };
@@ -298,6 +370,7 @@
         if (!drag) return;
         node.classList.add("dragging");
         document.querySelector("#browser")?.classList.add("vm-dragging");
+        showPageDrop(payload);
       });
     });
     node.addEventListener("dragend", () => {
@@ -306,7 +379,69 @@
       node.classList.remove("dragging");
       document.querySelector("#browser")?.classList.remove("vm-dragging");
       clearDrop();
+      removePageDrop();
     });
+  };
+
+  // Dropping a tab, pin or favorite on the left or right half of the page splits it in next to the active tab. The
+  // <webview> swallows drag events, so an overlay over #webview-container catches them. It is added a frame after
+  // dragstart (see wireDrag) and only when the drop would do something.
+  let pageDrop = null;
+  const removePageDrop = () => { pageDrop?.remove(); pageDrop = null; };
+  // The source node can be detached before its dragend fires, so the window backs it up; a pointerdown never fires
+  // during a drag, so it clears a stray overlay on the next click.
+  for (const ev of ["dragend", "drop", "pointerdown"]) window.addEventListener(ev, removePageDrop, true);
+  const splitDragged = (payload) => payload.type === "tab" ? payload.tab : boundTab(payload.node) ?? favoriteTabElsewhere(payload.node);
+  const showPageDrop = async (payload) => {
+    const container = document.querySelector("#webview-container");
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!container || !active || drag !== payload || pageDrop || (payload.type === "bm" && !payload.url)) return;
+    const dragged = splitDragged(payload) ?? { id: -1 };
+    const plan = window.__vm.commandBar.splitDropPlan({ active, dragged, side: "right", tabs: state.allTabs, newId: "" });
+    if (!plan) return;
+    const area = container.getBoundingClientRect();
+    // An auto-hidden sidebar floats over the page: the overlay stops at its edge so the sidebar keeps its drops.
+    const bar = document.querySelector("#tabs-container.left, #tabs-container.right")?.getBoundingClientRect();
+    let [from, to] = [area.left, area.right];
+    if (bar?.width && bar.right > from && bar.left < to) {
+      if (bar.left + bar.width / 2 < (from + to) / 2) from = bar.right;
+      else to = bar.left;
+    }
+    const box = { left: from, top: area.top, width: to - from, height: area.height };
+    const label = el("div", "vm-split-label");
+    label.append(el("span", "vm-split-mark", "◫"), el("span", "", ""));
+    const zone = el("div", "vm-split-zone");
+    zone.append(label);
+    pageDrop = el("div", "vm-split-drop");
+    pageDrop.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+    pageDrop.append(zone);
+    const sideOf = (e) => e.clientX < box.left + box.width / 2 ? "left" : "right";
+    pageDrop.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      clearDrop();
+      const side = sideOf(e);
+      pageDrop.dataset.side = side;
+      label.lastChild.textContent = `Add ${side} split`;
+    });
+    pageDrop.addEventListener("dragleave", () => { delete pageDrop?.dataset.side; });
+    pageDrop.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const side = sideOf(e);
+      drag = null;
+      removePageDrop();
+      try {
+        const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+        let target = splitDragged(payload), placed = true;
+        if (!target) target = await openPin(payload.node, false);
+        else if (payload.type === "bm" && !boundTab(payload.node)) await moveTabToSpace(target.id, state.active, false);
+        else placed = false;
+        if (!await window.__vm.commandBar.splitDrop(current, target, side) && placed) await chrome.tabs.update(target.id, { active: true });
+      } catch (err) { console.warn("[vivarc] split drop:", err); }
+    });
+    (document.querySelector("#browser") || document.body).append(pageDrop);
   };
 
   // zone: "before" | "after" | "into" depending on pointer position inside the target
@@ -430,7 +565,7 @@
         const target = isFav ? state.pinned : await ensureFolder("Favorites");
         if (target) chrome.bookmarks.move(node.id, { parentId: target.id });
       }],
-      ...(tab ? [muteItem(tab), ["Close Tab", () => chrome.tabs.remove(tab.id)]] : []),
+      ...(tab ? [muteItem(tab), ["Close Tab", () => closeTabs(tab.id)]] : []),
       [],
       [isFav ? "Remove from Favorites" : "Remove from Pinned", () => discard(node), true],
     ]);
@@ -449,9 +584,10 @@
     const title = el("span", "vm-title", away ? (tab.title || tab.url) : (node.title || node.url));
     row.append(title, ...soundButton(tab));
     if (away) row.append(actionButton("↩", "Back to pinned page", () => backToPin(tab, node)));
-    if (!tab) row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
-    else if (away) row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
-    else row.append(actionButton("–", "Close tab", () => chrome.tabs.remove(tab.id)));
+    const trailing = pinLinks.minusAction(!!tab, away, window.__vm.settings.get("closeAwayPin"));
+    if (trailing === "remove") row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
+    else if (trailing === "separate") row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
+    else row.append(actionButton("–", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", () => focusOrOpen(node));
     row.addEventListener("contextmenu", bookmarkMenu(node, false));
     wireDrag(row, { type: "bm", node, url: node.url });
@@ -559,9 +695,9 @@
   const collapsedStacks = new Set();
   const selected = new Set();
   let selectAnchor = null;
-  const visibleTabIds = () => [...(panel?.querySelectorAll(".vm-tab[data-tab-id]") ?? [])]
+  const visibleTabIds = () => [...(panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)") ?? [])]
     .filter((r) => r.offsetParent).map((r) => Number(r.dataset.tabId));
-  const paintSelection = () => panel?.querySelectorAll(".vm-tab[data-tab-id]")
+  const paintSelection = () => panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)")
     .forEach((r) => r.classList.toggle("vm-selected", selected.has(Number(r.dataset.tabId))));
   const clearSelection = () => { if (!selected.size) return; selected.clear(); selectAnchor = null; paintSelection(); };
   const picks = (e) => (window.__vm.platform === "win" ? e.ctrlKey : e.metaKey);
@@ -599,7 +735,7 @@
       [`Stack ${n} Tabs`, () => { clearSelection(); stackTabs(tabs); }],
       [],
       ["Clear Selection", clearSelection],
-      [`Close ${n} Tabs`, () => { clearSelection(); chrome.tabs.remove(tabs.map((t) => t.id)); }],
+      [`Close ${n} Tabs`, () => { clearSelection(); closeTabs(tabs.map((t) => t.id)); }],
     ];
   };
 
@@ -608,7 +744,7 @@
   // A stack's row is its title, not a tab: clicking it folds and unfolds the stack without leaving the tab you are
   // on. The title is the stack's name (Vivaldi's own) or else its first tab's. Its tabs are listed under it alike,
   // along a guide line. A folded stack holding the tab you are on opens, so no open tab is out of sight.
-  const tabStack = (id, tabs) => {
+  const tabStack = (id, tabs, animateOpen) => {
     const wrap = el("div", "vm-folder vm-tab-stack");
     const name = stacksOf.nameOf(tabs);
     const title = name || tabs[0].title || tabs[0].url || "Tab stack";
@@ -636,15 +772,25 @@
     head.addEventListener("contextmenu", (e) => showMenu(e, [
       ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
       [],
-      ["Close Stack", () => chrome.tabs.remove(tabs.map((t) => t.id))],
+      ["Close Stack", () => closeTabs(tabs.map((t) => t.id))],
     ]));
-    if (tabs.some((t) => t.active)) collapsedStacks.delete(id);
+    if (tabs.some((t) => t.active) && window.__vm.keyed.autoOpens(collapsedStacks.delete(id), !animateOpen)) {
+      // The class only seeds the unfold: dropped once it is done, a node moved later does not replay it.
+      wrap.classList.add("vm-auto-open");
+      const done = () => wrap.classList.remove("vm-auto-open");
+      body.addEventListener("transitionend", (e) => { if (e.target === body && e.propertyName === "grid-template-rows") done(); });
+      setTimeout(done, 400);
+    }
     sync();
     wrap.append(head, body);
     return wrap;
   };
 
-  const tabRow = (tab) => {
+  // Rows are reused across renders while their sig is unchanged (see syncTabs), so a handler never trusts the tab
+  // object the row was built from: whatever is not in the sig (index, window, space, vivExtData) is read live.
+  const liveTab = (tab) => state.tabs.find((t) => t.id === tab.id) || tab;
+  const tabRow = (built) => {
+    const tab = built;
     const row = el("div", "vm-row vm-tab");
     row.dataset.tabId = String(tab.id);
     row.style.paddingLeft = "8px";
@@ -654,21 +800,22 @@
     row.title = tab.url;
     row.append(iconEl(tab.url, tab.favIconUrl), el("span", "vm-title", tab.title || tab.url), ...soundButton(tab));
     if (window.__vm.tilingOf(tab)) row.append(el("span", "vm-split-mark", "◫"));
-    row.append(actionButton("×", "Close tab", () => chrome.tabs.remove(tab.id)));
+    row.append(actionButton("×", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", (e) => {
       if (picks(e) || e.shiftKey) { e.preventDefault(); selectWith(e, tab); return; }
       clearSelection();
       chrome.tabs.update(tab.id, { active: true });
     });
-    row.addEventListener("auxclick", (e) => { if (e.button === 1) chrome.tabs.remove(tab.id); });
-    wireDrag(row, { type: "tab", tab, url: tab.url });
+    row.addEventListener("auxclick", (e) => { if (e.button === 1) closeTabs(tab.id); });
+    wireDrag(row, { type: "tab", get tab() { return liveTab(built); }, get url() { return liveTab(built).url; } });
     wireDrop(row, {
       onDrop: async (zone, data) => {
         if (data.type === "bm") return unpin(data);
         if (data.tab.id === tab.id) return;
+        const { index: at } = liveTab(built);
         // the list shows the highest tab index first, so "before" means a higher index
-        const below = data.tab.index < tab.index;
-        const index = zone === "before" ? (below ? tab.index : tab.index + 1) : (below ? tab.index - 1 : tab.index);
+        const below = data.tab.index < at;
+        const index = zone === "before" ? (below ? at : at + 1) : (below ? at - 1 : at);
         await chrome.tabs.move(data.tab.id, { index });
       },
     });
@@ -676,6 +823,7 @@
     row.addEventListener("contextmenu", async (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const tab = liveTab(built);
       if (selected.size > 1 && selected.has(tab.id)) { showMenu(e, selectionMenu()); return; }
       const windows = (await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] }).catch(() => []))
         .filter((w) => w.id !== tab.windowId);
@@ -702,10 +850,10 @@
         ...spaces.map((s) => [`Move to Space: ${s.emoji ? `${s.emoji} ` : ""}${s.name}`, () => moveTabToSpace(tab.id, s.id, false)]),
         [],
         ...(stacksOf.groupOf(tab) ? [["Remove from Stack", () => unstack([tab.id])]] : []),
-        ["Close Tab", () => chrome.tabs.remove(tab.id)],
+        ["Close Tab", () => closeTabs(tab.id)],
         ["Close Other Tabs", () => {
           const ids = state.tabs.filter((t) => t.id !== tab.id && !t.pinned).map((t) => t.id);
-          if (ids.length) chrome.tabs.remove(ids);
+          if (ids.length) closeTabs(ids);
         }],
       ]);
     });
@@ -808,7 +956,8 @@
   // neither stamped with the old space nor taken by the command bar for a new-tab request.
   // The space Vivaldi's own switch action was last told, which is where Vivaldi opens new tabs (see workspaces.follow).
   let toldSpace = null;
-  const switchSpace = async (item, { force = false } = {}) => {
+  // url: open it on the landing tab of an empty space instead of the command bar (reopening an archived tab).
+  const switchSpace = async (item, { force = false, url = null } = {}) => {
     if (item.id === state.active && !force) return;
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
     const pages = spacesOf.tabsIn(tabs, item.id).filter((t) => !BLANK.test(t.pendingUrl || t.url || ""));
@@ -816,6 +965,7 @@
     if (tab) { await chrome.tabs.update(tab.id, { active: true }); return; }
     const activate = spacesOf.findSwitcher(chrome.extension.getBackgroundPage?.()?.webpackChunkgapp_browser_react);
     if (!activate) {
+      if (url) { await chrome.tabs.create({ url }); return; }
       const blank = spacesOf.recentTab(tabs, item.id);
       if (blank) await chrome.tabs.update(blank.id, { active: true });
       else window.dispatchEvent(new CustomEvent("vm-toast", { detail: "Could not switch space. Use Vivaldi's Workspaces button." }));
@@ -836,9 +986,9 @@
     refresh(false);
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     // Not if the user switched again while the activation was in flight.
-    if (active && spacesOf.of(active) === item.id && BLANK.test(active.pendingUrl || active.url || "")) {
-      window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
-    }
+    const landed = active && spacesOf.of(active) === item.id && BLANK.test(active.pendingUrl || active.url || "");
+    if (url) await (landed ? chrome.tabs.update(active.id, { url }) : chrome.tabs.create({ url }));
+    else if (landed) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
   };
 
   const spacePill = (item) => {
@@ -981,11 +1131,23 @@
     mac: "python3 ~/.vivarc/app/vivarc.py update",
     win: "irm https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.ps1 | iex",
   };
+  // On Windows the link opens in a tab in front so Vivaldi's "Open Update Vivarc?" question shows. That tab stays
+  // blank after the answer, so it is closed as soon as another tab of its window is picked.
+  const openUpdate = async () => {
+    const tab = await chrome.tabs.create(window.__vm.update.updateTab(window.__vm.platform));
+    if (!tab.active) return;
+    const leave = ({ tabId, windowId }) => {
+      if (windowId !== tab.windowId || tabId === tab.id) return;
+      chrome.tabs.onActivated.removeListener(leave);
+      chrome.tabs.remove(tab.id).catch(() => {});
+    };
+    chrome.tabs.onActivated.addListener(leave);
+  };
   const updatePill = () => {
     const note = window.__vm.update?.state?.();
     if (!note?.show) return null;
     const pill = el("div", "vm-update", "Update Vivarc");
-    pill.addEventListener("click", () => chrome.tabs.create({ url: "vivarc://update", active: false }));
+    pill.addEventListener("click", openUpdate);
     pill.addEventListener("contextmenu", (event) => showMenu(event, [
       ["Copy Update Command", () => {
         copy(UPDATE_COMMANDS[window.__vm.platform] || UPDATE_COMMANDS.mac);
@@ -1021,13 +1183,119 @@
     const loose = state.tabs.filter(isLoose);
     if (!loose.length) return;
     if (loose.length + state.tabs.filter((t) => BLANK.test(t.url || "")).length === state.tabs.length) await chrome.tabs.create({});
-    chrome.tabs.remove(loose.map((t) => t.id));
+    closeTabs(loose.map((t) => t.id));
+  };
+
+  window.__vm.tidyTabs = async () => {
+    const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
+    const byId = new Map(state.tabs.map((t) => [t.id, t]));
+    const done = [];
+    for (const ids of groups) {
+      try { await stackTabs(ids.map((id) => byId.get(id))); done.push(ids); } catch (e) { console.warn("Vivarc: tidy", e); }
+    }
+    return { tabs: done.flat().length, stacks: done.length };
+  };
+
+  // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
+  // and swaps the grid, update pill and space bar around the body. Detaching the body would reset its scroll.
+  // The divider and the New Tab row hold no data (they only call clearTabs, unpin and the command bar), so their
+  // listeners are bound once here.
+  let view = null;
+  // The indicator only transitions while .vm-sliding is on (an active change between two top-level rows): any other
+  // movement of its anchor (a row above collapsing, a stack expanding) must follow the row at once.
+  let slideTimer = 0;
+  const stopSliding = () => {
+    clearTimeout(slideTimer);
+    view?.indicator.classList.remove("vm-sliding");
+  };
+  const startSliding = () => {
+    stopSliding();
+    view.indicator.classList.add("vm-sliding");
+    slideTimer = setTimeout(stopSliding, 400);
+  };
+  let lastActiveTop = null;
+  const buildView = () => {
+    const zone = () => el("div", "vm-zone");
+    const body = el("div", "vm-scroll");
+    const head = zone(), pinned = zone(), tabs = zone();
+    tabs.classList.add("vm-zone-tabs");
+    const divider = el("div", "vm-divider");
+    const clear = el("span", "vm-clear", "Clear");
+    clear.addEventListener("click", clearTabs);
+    divider.append(clear);
+    wireDrop(divider, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
+    const fresh = el("div", "vm-row vm-newtab");
+    fresh.style.paddingLeft = "8px";
+    fresh.append(el("span", "vm-plus", "+"), el("span", "vm-title", "New Tab"));
+    fresh.addEventListener("click", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar")));
+    wireDrop(fresh, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
+    const indicator = el("div", "vm-tab-indicator");
+    indicator.setAttribute("aria-hidden", "true");
+    indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });
+    body.append(head, pinned, divider, fresh, tabs, indicator);
+    return { body, head, pinned, tabs, indicator, grid: null, pill: null, bar: null };
+  };
+  const swapNode = (old, next, place) => {
+    if (old && next) old.replaceWith(next);
+    else if (next) place(next);
+    else old?.remove();
+    return next;
+  };
+
+  // The open-tab rows keep their node while their sig (every value the builders read) is unchanged: tabRows is the
+  // list rendered last ({key, sig}), tabNodes holds each row's node by key. The keyed planner says which nodes to touch.
+  let tabRows = [];
+  const tabNodes = new Map();
+  const tabSig = (tab) => window.__vm.keyed.tabSig(tab, { muted: isMuted(tab), tiled: !!window.__vm.tilingOf(tab),
+    selected: selected.has(tab.id), hasIcon: !!icons[originOf(tab.url)] });
+  const stackSig = (id, tabs) => window.__vm.keyed.stackSig(stacksOf.nameOf(tabs), tabs.some((t) => t.active), collapsedStacks.has(id), tabs.map(tabSig));
+  // Ids of tabs the user closed (chrome.tabs.onRemoved): their top-level row collapses before it goes.
+  const closedIds = new Set();
+  const collapseRows = (nodes) => {
+    if (!nodes.length) return;
+    const heights = nodes.map((n) => n.offsetHeight); // rows only have a min-height: pin the current one so it can transition
+    nodes.forEach((n, i) => { n.style.height = `${heights[i]}px`; });
+    view.tabs.getBoundingClientRect(); // flush the style once so every transition starts from it
+    nodes.forEach((n) => { n.classList.remove("active"); window.__vm.leave(n); n.style.height = ""; });
+  };
+  const syncTabs = (reset, ops, next, built) => {
+    if (reset) { view.tabs.replaceChildren(); tabNodes.clear(); }
+    const closing = [];
+    for (const { op, key, before } of ops) {
+      if (op === "remove") {
+        const node = tabNodes.get(key);
+        tabNodes.delete(key);
+        if (window.__vm.keyed.exitOf(key, [...closedIds]) === "collapse") { closedIds.delete(Number(key.slice(1))); closing.push(node); }
+        else node.remove();
+        continue;
+      }
+      if (op === "replace") { tabNodes.get(key).replaceWith(built.get(key)); tabNodes.set(key, built.get(key)); continue; }
+      const node = op === "insert" ? built.get(key) : tabNodes.get(key);
+      view.tabs.insertBefore(node, before === null ? null : tabNodes.get(before));
+      tabNodes.set(key, node);
+    }
+    collapseRows(closing);
+    // A stack's builder unfolds it when a member is active, so its sig is read again once built.
+    tabRows = next.map(({ key, sig, resig }) => ({ key, sig: resig ? resig() : sig }));
+    for (const id of closedIds) if (!tabNodes.has(`t${id}`)) closedIds.delete(id);
+  };
+
+  // Pinned rows are rebuilt on every render: for a moment a row under the cursor is not :hover, so its button would blink.
+  let settleTimer = 0;
+  const settle = () => {
+    view.body.classList.add("vm-settling");
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => view.body.classList.remove("vm-settling"), 120);
   };
 
   const render = () => {
     if (!panel) return;
-    const scroll = panel.querySelector(".vm-scroll")?.scrollTop ?? 0;
-    const body = el("div", "vm-scroll");
+    let fresh = false;
+    if (!view || view.body.parentNode !== panel) {
+      fresh = true;
+      view = buildView();
+      panel.replaceChildren(view.body);
+    }
     const favLeaves = state.favs ? state.favs.children.filter((c) => !c.children) : [];
     let grid = null;
     if (state.defaultSpace) {
@@ -1047,6 +1315,7 @@
         },
       });
     }
+    const head = [];
     if (state.space) {
       const label = el("div", "vm-space");
       label.append(el("span", "vm-space-name", spacesOf.label(state.space)));
@@ -1054,30 +1323,37 @@
       wireDrop(label, {
         onDrop: async (_zone, data) => insertPinned(data, (state.pinned || await ensureFolder("Pinned")).id, 0),
       });
-      body.append(label);
+      head.push(label);
     }
-    if (state.pinned) state.pinned.children.forEach((c) => body.append(pinnedNode(c, 0)));
-
+    const pinned = state.pinned ? state.pinned.children.map((c) => pinnedNode(c, 0)) : [];
     const open = state.tabs.filter(isLoose);
-    const divider = el("div", "vm-divider");
-    const clear = el("span", "vm-clear", "Clear");
-    clear.addEventListener("click", clearTabs);
-    divider.append(clear);
-    wireDrop(divider, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
-    body.append(divider);
-    const fresh = el("div", "vm-row vm-newtab");
-    fresh.style.paddingLeft = "8px";
-    fresh.append(el("span", "vm-plus", "+"), el("span", "vm-title", "New Tab"));
-    fresh.addEventListener("click", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar")));
-    wireDrop(fresh, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
-    body.append(fresh);
-    stacksOf.layout(open).forEach((entry) => body.append(entry.type === "stack" ? tabStack(entry.id, entry.tabs) : tabRow(entry.tab)));
-    for (const id of selected) if (!open.some((t) => t.id === id)) selected.delete(id);
-
+    const reset = fresh || (renderedSpace !== null && renderedSpace !== state.active);
+    const next = stacksOf.layout(open).map((entry) => (entry.type === "stack"
+      ? { key: `s${entry.id}`, sig: stackSig(entry.id, entry.tabs), resig: () => stackSig(entry.id, entry.tabs), build: () => tabStack(entry.id, entry.tabs, !reset) }
+      : { key: `t${entry.tab.id}`, sig: tabSig(entry.tab), build: () => tabRow(entry.tab) }));
+    const ops = window.__vm.keyed.plan(reset ? [] : tabRows, next);
+    const built = new Map(ops.filter((o) => o.op === "replace" || o.op === "insert")
+      .map((o) => [o.key, next.find((r) => r.key === o.key).build()]));
     const pill = updatePill();
     const bar = spaceBar();
-    panel.replaceChildren(...(grid ? [grid] : []), body, ...(pill ? [pill] : []), ...(bar ? [bar] : []));
-    body.scrollTop = scroll;
+
+    // Everything is built: only now touch the DOM, so a throw above leaves the previous sidebar intact.
+    for (const id of selected) if (!open.some((t) => t.id === id)) selected.delete(id);
+    view.head.replaceChildren(...head);
+    view.pinned.replaceChildren(...pinned);
+    syncTabs(reset, ops, next, built);
+    view.grid = swapNode(view.grid, grid, (node) => panel.insertBefore(node, view.body));
+    view.pill = swapNode(view.pill, pill, (node) => panel.insertBefore(node, view.bar));
+    view.bar = swapNode(view.bar, bar, (node) => panel.append(node));
+    const activeTab = open.find((t) => t.active);
+    const activeTop = activeTab && tabNodes.has(`t${activeTab.id}`) ? activeTab.id : null;
+    // A previous active row that is gone (closed, collapsing) is not a slide origin: the indicator follows the new row at once.
+    const from = lastActiveTop === null ? null : { id: lastActiveTop, topLevel: tabNodes.has(`t${lastActiveTop}`) };
+    const to = activeTop === null ? null : { id: activeTop, topLevel: true };
+    if (window.__vm.keyed.slides(from, to, reset)) startSliding();
+    else if (reset) stopSliding();
+    lastActiveTop = activeTop;
+    settle();
     fitHeight();
     if (renderedSpace !== null && renderedSpace !== state.active) animateSpaceChange();
     renderedSpace = state.active;
@@ -1245,6 +1521,7 @@
     state.workspaces = await readWorkspaces();
     ({ active: state.active, tabs: state.tabs } = spacesOf.scope(state.allTabs, state.workspaces));
     // The theme editor (40-theme.js) keeps one theme per space: tell it which space is on screen.
+    window.__vm.workspaceList = state.workspaces;
     if (window.__vm.activeSpace !== state.active) {
       window.__vm.activeSpace = state.active;
       window.dispatchEvent(new CustomEvent("vm-active-space-changed", { detail: state.active }));
@@ -1298,6 +1575,8 @@
         ["New Folder", async () => { await newFolder(null); }],
         ["Edit Theme…", () => window.dispatchEvent(new CustomEvent("vm-open-theme"))],
         ["Vivarc Settings…", () => window.dispatchEvent(new CustomEvent("vm-open-settings"))],
+        ...(cfg.startUrl ? [["Vivarc Guide", () => chrome.tabs.create({ url: cfg.startUrl })]] : []),
+        ["Vivarc on Reddit", () => chrome.tabs.create({ url: window.__vm.communityUrl })],
         ["New Tab", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar"))],
         ["Reopen Closed Tab", () => chrome.sessions.restore()],
       ]));
@@ -1327,7 +1606,7 @@
   window.addEventListener("vm-update", render);
   window.addEventListener("vm-command-bar-opened", () => {
     const scroller = panel?.querySelector(".vm-scroll");
-    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: document.querySelector("#browser")?.classList.contains("vm-reduce-motion") ? "auto" : "smooth" });
   });
 
   const start = () => {
@@ -1340,15 +1619,27 @@
     place();
     window.addEventListener("resize", fitHeight);
     for (const ev of ["pointerup", "pointercancel", "dragstart", "blur"]) window.addEventListener(ev, () => setTimeout(released), true);
-    window.__vm.settings.onChange(fitHeight);
+    let closeAwayPin = window.__vm.settings.get("closeAwayPin");
+    window.__vm.settings.onChange((values) => {
+      fitHeight();
+      if (values.closeAwayPin !== closeAwayPin) { closeAwayPin = values.closeAwayPin; render(); }
+    });
     for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onImportEnded"]) {
       chrome.bookmarks[ev]?.addListener(() => refresh(true));
     }
+    // Whether this window has focus, for link rules. Not document.hasFocus(): it is false whenever a web page has
+    // the focus. macOS creates an external link's tab before it focuses the window, so the flag is still false then.
+    let windowFocused = true;
+    chrome.windows.onFocusChanged.addListener((id) => { windowFocused = id === window.vivaldiWindowId; });
     chrome.tabs.onCreated.addListener((tab) => {
       if (window.__vm.switchingSpace) return; // the landing tab of a space switch belongs to the new space
+      if (reopening.has(tab.pendingUrl || tab.url)) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
-      chrome.windows.getCurrent().then((win) => {
+      const focused = windowFocused;
+      chrome.windows.getCurrent().then(async (win) => {
+        if (window.__vm.routes.external(tab, focused, win.id)
+          && await routeTab(tab).catch((e) => { console.warn("[vivarc] link rule:", e); return true; })) return;
         const data = spacesOf.stamp(tab, active, win.id);
         if (data) chrome.tabs.update(tab.id, { vivExtData: data });
       }).catch(() => {});
@@ -1370,7 +1661,7 @@
     let leaving = null;
     const leftSpace = (tabId) => {
       const tab = state.allTabs.find((t) => t.id === tabId);
-      if (!tab || !state.workspaces?.length || window.__vm.switchingSpace) return;
+      if (routedAway.delete(tabId) || !tab || !state.workspaces?.length || window.__vm.switchingSpace) return;
       leaving ||= { space: spacesOf.of(tab), removed: new Set(), wasActive: false };
       leaving.removed.add(tabId);
       leaving.wasActive ||= !!tab.active;
@@ -1388,6 +1679,7 @@
       }, 150);
     };
     chrome.tabs.onRemoved.addListener((id, info) => {
+      if (info?.windowId === window.vivaldiWindowId && !info.isWindowClosing) closedIds.add(id);
       if (info?.windowId === window.vivaldiWindowId && !info.isWindowClosing) leftSpace(id);
     });
     chrome.tabs.onDetached.addListener((id, info) => { if (info?.oldWindowId === window.vivaldiWindowId) leftSpace(id); });

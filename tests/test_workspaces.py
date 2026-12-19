@@ -47,6 +47,23 @@ class WhichSpace(unittest.TestCase):
         out = js("workspaces.stayIn(tabs, 5, new Set([9]))", tabs=tabs)
         self.assertEqual(out["tab"]["id"], 2)
 
+    def test_closing_the_active_tab_first_hands_focus_to_the_most_recent_page_of_its_space(self):
+        tabs = [tab(1, 5, accessed=10), tab(2, 5, accessed=30), tab(3, 5, active=True, accessed=40), tab(4, 7, accessed=50)]
+        self.assertEqual(js("workspaces.successor(tabs, [3])", tabs=tabs)["id"], 2)
+
+    def test_closing_several_tabs_hands_focus_to_a_page_that_stays_open(self):
+        tabs = [tab(1, 5, accessed=10), tab(2, 5, accessed=30), tab(3, 5, active=True, accessed=40)]
+        self.assertEqual(js("workspaces.successor(tabs, [2, 3])", tabs=tabs)["id"], 1)
+
+    def test_closing_an_inactive_tab_leaves_focus_alone(self):
+        tabs = [tab(1, 5, active=True), tab(2, 5)]
+        self.assertIsNone(js("workspaces.successor(tabs, [2])", tabs=tabs))
+
+    def test_closing_the_last_page_of_a_space_leaves_it_to_the_empty_space_path(self):
+        blank = {**tab(2, 5, accessed=50), "url": "vivaldi://vivaldi-webui/startpage"}
+        tabs = [blank, tab(3, 5, active=True), tab(4, 7, accessed=60)]
+        self.assertIsNone(js("workspaces.successor(tabs, [3])", tabs=tabs))
+
     def test_a_tab_belongs_to_the_workspace_vivaldi_stored_in_its_data(self):
         self.assertEqual(js("workspaces.of(t)", t=tab(1, WORK["id"])), WORK["id"])
 
@@ -415,6 +432,18 @@ class FindManager(unittest.TestCase):
         self.assertIsNone(js("workspaces.findRemover(undefined)"))
         self.assertIsNone(js("workspaces.findRemover({ push: ([a, b, run]) => run(Object.assign(() => ({}), { m: { 1: function () {} } })) })"))
 
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the workspaces' JavaScript")
+class Resolve(unittest.TestCase):
+    def test_the_default_space_always_exists(self):
+        self.assertEqual(js("workspaces.resolve(0, [{ id: 5 }], 5)"), 0)
+
+    def test_a_listed_space_is_kept(self):
+        self.assertEqual(js("workspaces.resolve(5, [{ id: 5 }, { id: 6 }], 0)"), 5)
+
+    def test_a_deleted_space_falls_back_to_the_active_one(self):
+        self.assertEqual(js("workspaces.resolve(7, [{ id: 5 }], 5)"), 5)
+        self.assertEqual(js("workspaces.resolve(7, null, 0)"), 0)
 
 if __name__ == "__main__":
     unittest.main()

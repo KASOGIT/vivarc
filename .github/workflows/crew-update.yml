@@ -1,0 +1,38 @@
+# Weekly proposal of crew updates as a pull request.
+# A pull request opened with the workflow token does not trigger other workflows, so required checks may
+# need a manual re-run, or a token with more rights in place of github.token.
+# The workflow token cannot push changes to .github/workflows, so an update that touches a workflow file
+# fails to push. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on
+# (Settings, Actions, General) or the pull request cannot be opened.
+# Dependency bots should exclude this file: a bump makes it EDITED and blocks crew updates.
+name: crew-update
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: crew-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set the git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Propose the crew update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .claude/hooks/crew/crew-update.sh

@@ -1,29 +1,53 @@
 {
-  "revision": "37ebf46b403bb7c7099e23693cefd205d9e2a8be",
+  "revision": "bf376344911ce0494f939711f37b089a85b1b744",
   "files": {
-    ".claude/agents/architecture-planner.md": "b9a59a00006de1a71f2a9e584dd5f686f320c84016b6df859560491317ff37a9",
-    ".claude/agents/code-reviewer.md": "c5fe9ddfd9c47011c11a90fc3f36287cf55fb8feb610ea6c9e2b3f83e077b280",
-    ".claude/agents/debugger-analyst.md": "7246fcaa5fbb08252dc654331762aa252c9f5e1163ab2790ca6374747e8fd205",
-    ".claude/agents/domain-researcher.md": "93f31855d561a488f94c8c508bbeb87f65f9917a2905a591f9737fccf458db6b",
-    ".claude/agents/implementer.md": "b7eaca8c38cc869bb3539a75ff0e627a41752a49f9c538a41567844b056a42f2",
-    ".claude/agents/test-engineer.md": "1072f18b0727c719f28610a80cbc9d5c03e1ae9372ad30729a02fa8620633570",
-    ".claude/agents/test-runner.md": "aa2e5bf3573fb531e1a33c4f1cb5de6609950edc9d37e6465f50cfd7db2b2cb5",
-    ".claude/hooks/crew/crew.example.json": "bca1a461db87da29e7f5a52acfe76b4657842c5916f640d5281a5d115c273e76",
-    ".claude/hooks/crew/crew.schema.json": "436f92f743086941208c7e745ad2e203b41b91eb632ffde592b05ecac2ed9c68",
-    ".claude/hooks/crew/guard-destructive.sh": "2fa2321905ed4470af22c83f6ac9f89341d05fd33fb4671e4deecdbd9b10346b",
-    ".claude/hooks/crew/require-spec-first.sh": "9d720b6cdbb1075049cf07139bfbf40a7ffcc6038a1a8b1569b62fa20d40345f",
-    ".claude/skills/debug/SKILL.md": "24ffdbc16e12e6de8fb96e547b1c21aa7f0e21e0048c4bfd08dead89dba5fb30",
-    ".claude/skills/feature/SKILL.md": "38abebd03a20fd3baf6df3851e91c49c2372b92f55a0a43841db1108ebe218a0",
-    ".claude/skills/review/SKILL.md": "2d854c7ece99f23c618c3e1167db3fbb3df6194b12e6697957af7def110fc9a2"
+    ".claude/agents/architecture-planner.md": "dcfc425b7819f360b9fec29f6116215da58de0ddf5ce3dc2b3444b33c42127c7",
+    ".claude/agents/code-reviewer.md": "cf11a46cda95643df1e3db24eab88b80495f3e7e1f4bfabe9441a0193b53ba6e",
+    ".claude/agents/debugger-analyst.md": "87afc6d1454aac21bebdffa455933909ba62db5ef8042b325c7f8d9de84ac9ad",
+    ".claude/agents/domain-researcher.md": "08b178df5d19c0ba3e4da6092bcaed6d223099d44caf1cc129707169f304e8bc",
+    ".claude/agents/test-runner.md": "c5397ad4018674f0696f6d827bfe33e4f711ee588cc0d4f513f591e8c1514378",
+    ".claude/hooks/crew/crew-update.sh": "182dd8279a181950129638b46c3e39d602112b403afe0286453dd968b6d6f0e0",
+    ".claude/hooks/crew/crew-vendor": "7f3ba51f5364c04d8920e84d41b2b9855eea99eb683cf5c47048c241a96437d4",
+    ".claude/hooks/crew/crew.example.json": "9f30535a575ce9d4dd779706d4d7388bec0b2d8ff102f4f063b8029f6b9fb7b5",
+    ".claude/hooks/crew/crew.schema.json": "13b59fa3845f9d1937f782250b05484af541dae186226836116568cb035edcd0",
+    ".claude/hooks/crew/guard-destructive.sh": "24b35c145051325cc2559fc7e0892e492c37259590031297a830c219855dc072",
+    ".claude/hooks/crew/require-spec-first.sh": "05fb3eb0f360154e94085bf6db9cb092dbcb5d7145e47d78f6716aea1c1b582c",
+    ".claude/skills/audit/SKILL.md": "a72ad5ec41bfe93abdd69c34a7ee10c658b5db33a6c9855a9f445fc5bf34821c",
+    ".claude/skills/crew-update/SKILL.md": "e1c63cffdd62d0479e37bcb6358deaa4628fe0ad8216c7472fbb7b037e5860e6",
+    ".claude/skills/debug/SKILL.md": "c03d26a8b2726cfc9cd39394f4a223895391f9c9f23565fcbfdc42381a8ef356",
+    ".claude/skills/feature/SKILL.md": "f1c1565a43b3d3bb07e8c034d334bccac0b9ddefad4332d0ad145d21a4b2465b",
+    ".claude/skills/feature/backend.md": "1083e6ee510eece529755881dc28ea8ee814f6482e9bcde981332b8d41a9872b",
+    ".claude/skills/feature/design.md": "07a7e1d1d4df1b78c68400a3ef166cee0506ad13df185587e88b56f89303b2a7",
+    ".claude/skills/feature/infra.md": "c57e23d9ee274eefa507bfa0ad701f9957cb71603aebb1578a1954ce3bb4f54b",
+    ".claude/skills/research/SKILL.md": "6eb5170ef52a2a4981f1d8b983622b9120beecd62e9222412cff98a616b79a5b",
+    ".claude/skills/review/SKILL.md": "e1805cc3c6a1c74696f4403479f8409e9df2123b412ec6df2c382cb550596ee7",
+    ".github/workflows/crew-update.yml": "bd7ba73f7b75e8639a72fac4fe28ff38f6ee4745ba4157b35bf79a018bcfaca4"
   },
   "hooks": [
     {
-      "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/crew/guard-destructive.sh\"",
-      "event": "PreToolUse"
+      "event": "PreToolUse",
+      "group": {
+        "hooks": [
+          {
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/crew/guard-destructive.sh\"",
+            "onFailure": "block",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
     },
     {
-      "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/crew/require-spec-first.sh\"",
-      "event": "PreToolUse"
+      "event": "PreToolUse",
+      "group": {
+        "hooks": [
+          {
+            "command": "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/crew/require-spec-first.sh\"",
+            "type": "command"
+          }
+        ],
+        "matcher": "Write|Edit|MultiEdit"
+      }
     }
   ]
 }

@@ -3,6 +3,7 @@
 (() => {
   const { settings } = window.__vm;
   let overlay = null;
+  settings.isOpen = () => !!overlay;
   let unsubs = [];
 
   const el = (tag, cls, text) => {
@@ -13,7 +14,7 @@
   };
 
   const forget = () => { unsubs.forEach((off) => off()); unsubs = []; };
-  const close = () => { overlay?.remove(); overlay = null; forget(); };
+  const close = () => { window.__vm.leave(overlay); overlay = null; forget(); };
 
   const textOf = (item) => {
     const text = el("div", "vm-set-text");
@@ -83,6 +84,12 @@
     return section;
   });
 
+  const versionLink = (version) => (/^\d+(\.\d+)*$/.test(version)
+    ? { label: `Vivarc ${version}`, url: `https://github.com/KASOGIT/vivarc/releases/tag/v${version}` }
+    : null);
+
+  const guideLink = (startUrl) => (startUrl ? { label: "Vivarc Guide", url: startUrl } : null);
+
   const open = () => {
     if (!window.__vm.cssLoaded) return;
     if (overlay) return close();
@@ -97,12 +104,29 @@
     const reset = el("button", "vm-set-reset", "Reset to defaults");
     reset.addEventListener("click", () => { settings.reset(); forget(); body.replaceChildren(...sections()); });
     const foot = el("div", "vm-set-foot");
+    const link = versionLink(window.__vm.config.version);
+    if (link) {
+      const version = el("button", "vm-set-version", link.label);
+      version.addEventListener("click", () => { close(); chrome.tabs.create({ url: link.url }); });
+      foot.append(version);
+    }
+    const guide = guideLink(window.__vm.config.startUrl);
+    if (guide) {
+      const guideButton = el("button", "vm-set-guide", guide.label);
+      guideButton.addEventListener("click", () => { close(); chrome.tabs.create({ url: guide.url }); });
+      foot.append(guideButton);
+    }
+    const redditButton = el("button", "vm-set-reddit", "Vivarc on Reddit");
+    redditButton.addEventListener("click", () => { close(); chrome.tabs.create({ url: window.__vm.communityUrl }); });
+    foot.append(redditButton);
     foot.append(el("div", "vm-set-note", "Saved for this profile."), reset);
     card.append(head, body, foot);
     overlay.append(card);
     overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) close(); });
     (document.querySelector("#browser") || document.body).append(overlay);
   };
+
+  window.__vm.settingsPanel = { versionLink, guideLink };
 
   window.__vm.onShortcut((key) => { if (key === "esc") close(); });
   window.addEventListener("vm-open-settings", open);

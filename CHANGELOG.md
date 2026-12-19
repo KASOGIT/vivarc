@@ -1,8 +1,70 @@
 # Changelog
 
 ## Unreleased
-- **Back closes a tab a link opened, like Arc.** On a tab opened from a link on another tab (a link that opens a new tab, or Cmd+click), going back when there is no page to go back to closes the tab and returns you to the page the link was on. It works from the Back button, Vivaldi's Back shortcut (Cmd+Left, Cmd+[; Alt+Left on Windows), and its Back mouse and rocker gestures (not a two-finger trackpad swipe). Tabs you opened yourself, pinned links, favorites and split views are never closed this way, and a shortcut typed in a text field is left to the field. Turn it off with **Back closes opened tabs** in Vivarc Settings. Thanks @groenroos (#164).
-- Fix: on Windows, the hints in **Vivarc Settings** and the guide name Ctrl, Alt and the Windows menu instead of macOS keys and settings (Cmd+click, Cmd+T, Reduce Transparency, the menu bar).
+- **Back closes a tab a link opened, like Arc.** On a tab opened from a link on another tab (a link that opens a new tab, or Cmd+click), going back when there is no page to go back to closes the tab and returns you to the page the link was on. It works from the Back button, Vivaldi's Back shortcut (Cmd+Left, Cmd+[; Alt+Left on Windows), and its Back mouse gesture (not the rocker gesture or a two-finger trackpad swipe). Tabs you opened yourself, pinned links, favorites and split views are never closed this way, and a shortcut typed in a text field is left to the field. Turn it off with **Back closes opened tabs** in Vivarc Settings. Thanks @groenroos (#164).
+
+## 0.1.44 - 2026-12-11
+- **Link rules**: links opened from another app (Mail, Slack, Finicky...) go to the space a rule names, like Arc's Air Traffic Control. On a page, run **Always Open This Site Here** in the command bar to send that site's links to the space on screen; **Link Rules** lists your rules and Enter removes one. If Vivaldi has not lost focus once since it started, the first outside link is not routed (#252).
+- **Import from Arc in one step**: run `./vivarc.py import-arc`, then **Import from Arc** in the command bar (type `import`). Each Arc space becomes an `Arc - <space>` folder with Favorites, Pinned (folder tree kept) and Unpinned. Running it again skips the spaces already imported (#250).
+- **Arc space colours and link rules come along**: a space takes the colour of the Arc space with its name until you give it a theme, and Arc's "URL contains" rules become link rules (#251, #252).
+- **View Archived Tabs** in the command bar (type `archive`) lists the tabs archived in the last 7 days; Enter reopens one in its space. **Archive Tab** archives the current tab (#248).
+- **Tidy Tabs** in the command bar (type `tidy`) stacks the space's loose tabs by site (#247).
+- **Copy Clean Link** in the command bar (type `clean`) copies the page's link without tracking parameters such as `utm_*` and `fbclid` (#245).
+
+## 0.1.43 - 2026-12-05
+- **Closing a tab stays in its space**: closing the active tab from the sidebar or the command bar no longer shows another space for a moment before coming back (#237, thanks @Deimokle).
+- **Private windows keep your tab bar settings**: opening a private window no longer resets the tab bar's auto-hide and width (#241, thanks @groenroos for the report in #239).
+
+## 0.1.42 - 2026-11-30
+- **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide (#234).
+- **A logo and a new tagline**: Vivarc now has a logo, and its tagline is "Arc lives on in Vivaldi.", in the README and at the top of the Vivarc Guide (#233).
+
+## 0.1.41 - 2026-11-29
+- **Open the Vivarc Guide from Vivarc Settings**: a **Vivarc Guide** button in the Settings panel's footer, and **Vivarc Guide** in the sidebar's right-click menu, reopen the guide page that a new profile shows (#230).
+- **A new look for the Vivarc Guide**: the page that opens in a new profile is laid out like Vivarc itself, with a live command bar demo, a theme preview and the full list of keyboard shortcuts (#231).
+
+## 0.1.40 - 2026-11-29
+- **Release notes after an update open the full releases list**, so you can scroll back through every release you skipped, not only the latest one (#228).
+- **Pin to {folder} in the command bar**: type `pin to` and pick one of the space's pinned folders to pin the current page into it. A page already pinned in the space moves there; favorites stay where they are (#227).
+
+## 0.1.39 - 2026-11-29
+- **Update Vivarc closes its Terminal window when done** on macOS, 2 seconds after a successful update. The window stays open when the update failed or fell back (offline, `git pull` failed, Peek skipped) so you can read why. The first time, macOS may ask to let Terminal control Terminal. The change applies from the update after the one that installs it (#225).
+
+## 0.1.38 - 2026-11-29
+- **Drag a tab onto the page to split it**: drop a tab, pin or favorite from the sidebar on the left or right half of the page and it opens beside the active tab, up to 4 panes. A tab that is already in another split leaves it (#223).
+
+## 0.1.37 - 2026-11-28
+- **Release notes open after an update**: the first time Vivaldi starts after a Vivarc update, what changed opens in a new tab. Switch it off with **Show release notes after an update** in Vivarc Settings (#220).
+- **The Settings panel shows the Vivarc version**: click it to open its release notes (#220).
+- **Update Vivarc works from the sidebar on Windows**: the button used to open a blank tab in the background and nothing happened. It now opens in front, where Vivaldi asks to open Update Vivarc, and the blank tab closes once you switch to another tab (#221).
+- Fix: on Windows, the background task now shows a notice when a new Vivarc release is out. It recorded the release as announced but showed nothing, so a PC whose Vivarc was too old to have the sidebar's update button never heard about it (#221).
+- Fix: **Update Vivarc** run from a git checkout on a PC without git (common on Windows) downloads the latest release instead of re-applying the same code every time, which kept that PC on its old version (#221).
+
+## 0.1.36 - 2026-11-28
+- **A folded stack unfolds smoothly** when one of its tabs becomes active, the same way it does when you click it (#214).
+- **The active tab's highlight slides** to the tab you switch to in the open tabs list (#213).
+- **A closed tab folds away**: its row shrinks and fades while the tabs below slide up, instead of vanishing (#212).
+- **Open tabs stay put when the sidebar updates**: a title or page change redraws only that tab's row, so the tab you hover keeps its close button instead of blinking (#210, #211, #215, #216).
+- **Spaces can follow your system's light or dark mode**: pick Auto in the theme pop-up and the space colour flips with it (#209).
+- **Twelve new space colours**, picked in OKLCH so each row matches in brightness: six soft tones and six deep ones (#208).
+- **Tab buttons fade in** on hover instead of popping in, and the title no longer jumps (#207).
+- **The space colour cross-fades** when you switch between themed spaces. Custom gradients switch at once (#206).
+- **Pick your own gradient** for each space: in the theme pop-up, switch Gradient to Custom and drag the extra colours on the pad (#205).
+- **Density, corners and motion** in Settings, Appearance: tighter or roomier rows and favourites, sharper or rounder corners, and full, reduced or no motion. Your system's Reduce Motion still applies (#204, #217).
+- **The guide page matches Vivarc's look**: neutral surfaces, the same corners and motion, a soft accent glow, light and dark (#202).
+- **The command bar marks what you typed** in each result's title, in bold with an accent underline (#200).
+- **The command bar shows its keys** in a footer (Enter for the picked row's action, arrows, Esc), and an empty bar says what you can search (#201).
+- **Each space's colour now drives the accent and a soft gradient.** Selected tabs, focus rings, switches and drop markers take an accent derived from the space theme, and the sidebar blends the colour into a gradient. Turn the gradient off with **Space gradient** in Vivarc Settings. Near-gray themes keep Vivaldi's accent (#199).
+- **Keyboard focus shows an accent ring** on Vivarc's buttons, switches, sliders and pickers, selected text uses the accent colour, and the Vivarc Settings list gets a thin scrollbar. Fix: the settings switches no longer show a dark notch when on (#198).
+- **Menus, the command bar, the theme editor and Vivarc Settings ease in** when they open, with a light spring, instead of appearing at once. Reduce Motion keeps a short fade (#197).
+- **Menus and pop-ups fade out** when they close instead of vanishing (#203).
+- **Reduce Motion applies to all of Vivarc**, not only with Liquid glass on: with the macOS or Windows setting on, nothing slides, scales or bounces (tiles, space chips, the copied toast, folders, the settings switch) and fades stay short. Corner radii and animation timings now follow one scale, so a few corners and durations shift slightly (#196).
+
+## 0.1.35 - 2026-11-27
+- **Tab completes in the command bar**, like Arc: it accepts the address completed inline, or fills in the row picked with the arrow keys (a suggestion's text, a tab's, bookmark's or history entry's address), and Enter then runs that row. Search shortcuts (`yt` then Tab) keep working, also when an address is completed inline (#192).
+- Fix: **Import from Arc** puts each space's pinned tabs and folders in **Pinned** again. They landed in **Unpinned (today)**, and that day's tabs in **Pinned**, because the importer assumed Arc lists the pinned container first, and it can list the unpinned one first; it now reads Arc's own pinned and unpinned markers. Thanks @Deimokle (#182).
+- Fix: on Windows, the hints in **Vivarc Settings** and the guide name Ctrl, Alt and the Windows menu instead of macOS keys and settings (Cmd+click, Cmd+T, Reduce Transparency, the menu bar) (#180).
+- Fix: **Cmd+T** (Ctrl+T on Windows) opens the command bar only in the focused browser window, not in every open window, and never in settings windows, popups or over **Vivarc Settings**. Thanks @saurL (#104).
 
 ## 0.1.34 - 2026-11-15
 - **Rename a space or change its emoji from its tile.** Right-click a space tile for **Rename Space** (its pinned folder is renamed with it, so its pins stay; a name another space already uses is refused) or **Change Emoji…** (it replaces the icon, empty clears it, Ctrl+Cmd+Space opens the emoji picker). Thanks @gulin-desigenr (#126, #176).
