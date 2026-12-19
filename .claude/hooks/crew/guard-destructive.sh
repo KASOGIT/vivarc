@@ -30,10 +30,35 @@
 # net for a & that the segment split cuts inside a quoted word. chmod 777 is judged on every chmod in a segment and on every target of each, not only
 # the first: it is denied when a target starts with /, ~, $HOME or ${HOME}, so /tmp/build/out and
 # ~/project/dist are denied too; a relative target (dist/*, *.sh, ../build) passes.
+# Uncommitted work: with a changed tracked file (staged or not), git reset --hard, git checkout -- <path>,
+# git checkout . and git restore <path> are denied; git restore --staged alone, and --ours or --theirs in a
+# conflict, pass. With an untracked file present, git clean with a force flag and no dry run is denied. On a
+# clean tree all of them pass. git stash clear is always denied. The tree read is the one of git -C <dir>, else
+# of the last literal cd or pushd before it (one inside ( ), $( ) or bash -c "..." ends there), else the session
+# cwd; git status runs only for these commands. What ssh, docker, podman or kubectl runs is elsewhere, so there
+# only git stash clear is denied. The text of a commit, tag, note or gh command is prose, not a command.
 # Known limits, all deliberate for a regex-level net:
+#   - The tree is read before the line runs: git commit -am x && git reset --hard is denied on a dirty tree
+#     (commit in its own command first), and a change made earlier on the same line is not seen.
+#   - A cd or -C to a folder held in a variable, a $( ), a glob or a name with spaces is not followed, nor are cd -, popd,
+#     --git-dir and --work-tree: the last known folder is read. A folder that does not exist reads as clean.
+#   - git checkout <path> without --, git checkout -f and git switch --discard-changes are not seen. git clean -f
+#     is denied for an untracked folder it would skip without -d.
+#   - A here-document fed to ssh or docker is judged on the local tree.
+#   - A message that also holds a live $( ) or backtick is kept as code, so a later line or ; of it that names one
+#     of these commands is denied. The body of "$(cat <<'EOF' is dropped when it follows git or gh or is
+#     assigned to a variable, unless the line also names a shell, ssh, docker or another command of the list above.
+#   - Quotes nested in a quoted "$( )" are not followed: out="$(cd ../x && run "$a")"; git reset --hard reads ../x,
+#     and after n="$(docker exec app grep "a (" f)" the rest of the line counts as remote. An odd number of " in a
+#     here-document can hide the next command too.
+#   - A cd in a here-document that a shell, ssh or docker runs also applies to the commands after it.
+#   - A folder that ends in a backtick substitution (cd /x/`cmd`) reads as its literal start.
 #   - Unquoted prose is still read as a command: echo rm -rf ~ is denied.
 #   - Code that is not visible in the string is not seen: scripts run from a file, aliases,
-#     variables (rm -rf $DIR), echo "rm -rf ~" | sh.
+#     variables (rm -rf $DIR), echo "rm -rf ~" | sh, cat drop.sql | psql.
+#   - SQL that echo, printf or a here-string gives to a client is checked, also through a shell, sudo, env, xargs,
+#     timeout, docker, podman, kubectl or ssh, but a text is not paired with its own pipe:
+#     echo "DROP TABLE t" > f; echo "x y" | psql is denied. Another wrapper (nice, a script) is not seen.
 #   - A quoted string passed to a command that runs it but is not in the list above is masked
 #     (for example find -exec sh -c is covered by sh, but make -C x "rm -rf ~" is not).
 #   - A false positive remains when such a list word appears earlier in a command that carries a
@@ -141,18 +166,55 @@ EXEC_NAMES="sh|bash|zsh|dash|ksh|eval|ssh|watch|python3?|node|perl|ruby|docker|k
 # The name is a command word: bare, or a path that starts at / ./ ../ or ~/ (so --repo acme/docker is not one).
 EXEC_RE="[[:space:](\`](${EXEC_NAMES})[[:space:]]|[[:space:](\`](/|\\./|\\.\\./|~/)([^[:space:]]*/)?(${EXEC_NAMES})[[:space:]]"
 MASKED=""
+# Quoted text that echo, printf or a here-string writes, each string closed by WRITTEN_END. The mask drops it; the
+# SQL checks read it when it reaches a SQL client.
+WRITTEN=""
+WRITTEN_END=$'\001'
+WRITES_RE="(^|[[:space:]({\`/])(echo|printf)[[:space:]]|<<<"
 
+# With STRICT_PROSE (the uncommitted-work pass) an escaped backtick or \$( is text, a ( in a quoted word is not
+# a subshell, and a string given to a shell, ssh or docker is wrapped in RAN_OPEN and RAN_CLOSE, so that a cd or
+# an unbalanced parenthesis in it stays in it.
+RAN_OPEN=$'\002'
+RAN_CLOSE=$'\003'
+STRICT_PROSE=false
+# true while the strict pass reads a string that a shell runs: a here-document in it is code.
+HD_RUN=false
+OPENER_RE='(^|[^\\])(\\\\)*(`|\$\()'
+mask_quoted_strict() {
+  local body="$1" kind="$2" rep ran=$HD_RUN HD_RUN
+  if [[ " $seg " =~ $EXEC_RE ]]; then ran=true; fi
+  HD_RUN=$ran
+  if [[ "$kind" == dq && "$body" =~ $OPENER_RE ]]; then
+    mask "$body"
+    rep="$MASKED"
+  elif [[ "$body" != *[[:space:]]* ]]; then
+    rep="$body"
+    if [[ "$body" == *[\(\)\`]* ]]; then rep=_; fi
+  elif $ran; then
+    rep=${body//"$BSNL"/ }
+  else
+    rep='""'
+  fi
+  if $ran && [[ "$body" == *[[:space:]\(\)]* && "$rep" != _ ]]; then rep=" $RAN_OPEN $rep $RAN_CLOSE "; fi
+  out+="$rep"
+  seg+="$rep"
+}
 mask_quoted() {
-  local body="$1" kind="$2" rep
+  if $STRICT_PROSE; then mask_quoted_strict "$@"; return; fi
+  local body="$1" kind="$2" rep written="$WRITTEN"
   if [[ "$kind" == dq && ( "$body" == *'$('* || "$body" == *'`'* ) ]]; then
     mask "$body"
     rep="$MASKED"
+    # Only escaped openers: the string is prose, nothing in it runs.
+    if ! [[ "$body" =~ $OPENER_RE ]]; then WRITTEN="$written"; fi
   elif [[ "$body" != *[[:space:]]* ]]; then
     rep="$body"
   elif [[ " $seg " =~ $EXEC_RE ]]; then
     rep=${body//"$BSNL"/ }
   else
     rep='""'
+    if [[ "$seg" =~ $WRITES_RE ]]; then WRITTEN+="$body$WRITTEN_END"; fi
   fi
   out+="$rep"
   seg+="$rep"
@@ -236,7 +298,7 @@ mask() {
             if [[ "$word" == *[\$\`]* || "${rest:${#BASH_REMATCH[0]}:1}" == "(" ]]; then hdkeep=true; fi
             hd_unquote "$word"
             hd="$HDW"
-            if [[ " $seg " =~ $EXEC_RE ]]; then hdkeep=true; fi
+            if $HD_RUN || [[ " $seg " =~ $EXEC_RE ]]; then hdkeep=true; fi
             line="${rest%%$'\n'*}"
             if [[ "$line" == *"|"* && " ${line#*|} " =~ $EXEC_RE ]]; then hdkeep=true; fi
           fi
@@ -516,17 +578,288 @@ deny_if "docker compose down -v deletes volumes" "docker${SP}+compose${SP}+down[
 deny_if "git reset --hard on a protected remote" "${GBEFORE}reset${SP}+--hard${SP}+(origin|upstream)/${PROTECTED}([^A-Za-z0-9_-]|\$)"
 deny_if "git branch -D on a protected branch"    "${GBEFORE}branch${SP}+(-D|--delete${SP}+--force|--force${SP}+--delete|-d${SP}+-f|-f${SP}+-d)${SP}+([^[:space:];&|]+[[:blank:]]+)*${PROTECTED}([^A-Za-z0-9_-]|\$)"
 
+# --- uncommitted work: one pass over the whole line, apart from the segment rules above ---
+# Prints one line per changed tracked file ($1 = tracked) or untracked file ($1 = untracked) of folder $2.
+# A folder that is not a repo prints nothing: git fails there too.
+tree_changes() {
+  if [[ "$1" == tracked ]]; then
+    git --no-optional-locks -C "$2" status --porcelain --untracked-files=no --ignore-submodules=all 2>/dev/null || true
+  else
+    git -C "$2" ls-files --others --exclude-standard 2>/dev/null || true
+  fi
+}
+# Sets dir to folder $1 seen from dir; a folder that is not a literal path leaves it as it is.
+resolve_dir() {
+  local d="$1"
+  case "$d" in
+    '$HOME' | '$HOME/'*) d="${HOME:-}${d#'$HOME'}" ;;
+    "~" | "~/"*) d="${HOME:-}${d#"~"}" ;;
+  esac
+  case "$d" in
+    "" | . | ./ | -* | *[\$\`\"\\*?{[]*) ;;
+    /*) dir="$d" ;;
+    # Past the system's path limit git cannot open the folder, which would read as clean.
+    *) if ((${#dir} + ${#d} < 1000)); then dir="$dir/$d"; fi ;;
+  esac
+}
+# Parser state of one command. lost_work keeps it in these variables and saves them on STACK at each ( or
+# backtick: dir is the folder the command runs in, the rest is what its words said so far.
+lw_reset() {
+  state=seek; sub=""; skip=""; gitdir=""; lead=true; xargs=false; hard=false; dot=false; dashes=false
+  after=false; path=false; staged=false; worktree=false; side=false; force=false; dry=false
+}
+# Succeeds when folder $2 has changes of kind $1. The last clean folder of each kind is kept, so that a line of
+# many git commands runs git status once.
+CLEAN_tracked=$'\n'
+CLEAN_untracked=$'\n'
+has_changes() {
+  local last="CLEAN_$1"
+  [[ "${!last}" != "$2" ]] || return 1
+  if [[ -n "$(tree_changes "$1" "$2")" ]]; then return 0; fi
+  printf -v "$last" '%s' "$2"
+  return 1
+}
+# Denies the command that just ended when it would drop uncommitted work of its tree.
+lw_judge() {
+  local what=""
+  if [[ -z "$sub" ]] || $remote; then return 0; fi
+  if $xargs; then
+    path=true
+    if $dashes; then after=true; fi
+  fi
+  case "$sub" in
+    reset) if $hard; then what="git reset --hard"; fi ;;
+    checkout) if ! $side && { $dot || $after; }; then what="git checkout of a path"; fi ;;
+    restore) if $path && ! $side && { ! $staged || $worktree; }; then what="git restore"; fi ;;
+    clean)
+      if $force && ! $dry && has_changes untracked "$gitdir"; then
+        deny "git clean -f would delete untracked files; commit the ones to keep first, in a separate command, or list them with git clean -nd"
+      fi ;;
+  esac
+  if [[ -n "$what" ]] && has_changes tracked "$gitdir"; then
+    deny "$what would discard uncommitted changes; commit them first, in a separate command, then retry"
+  fi
+}
+# Reads one argument word $1 of the git subcommand sub.
+lw_arg() {
+  local w="$1"
+  if $dashes; then
+    after=true
+    path=true
+    [[ "$w" != . && "$w" != ./ ]] || dot=true
+    return 0
+  fi
+  case "$sub:$w" in
+    *:--) dashes=true ;;
+    stash:clear) deny "git stash clear deletes every stash; drop one with git stash drop" ;;
+    stash:*) state=done; sub="" ;;
+    reset:--hard) hard=true ;;
+    checkout:. | checkout:./) dot=true ;;
+    checkout:--ours | checkout:--theirs | restore:--ours | restore:--theirs) side=true ;;
+    checkout:--pathspec-from-file* | restore:--pathspec-from-file*) after=true; path=true ;;
+    restore:--staged) staged=true ;;
+    restore:--worktree) worktree=true ;;
+    restore:--source | clean:--exclude) skip=value ;;
+    clean:--force) force=true ;;
+    clean:--dry-run) dry=true ;;
+    clean:--no-dry-run) dry=false ;;
+    *:--*) ;;
+    restore:-*)
+      [[ "${w%%s*}" != *S* ]] || staged=true
+      [[ "${w%%s*}" != *W* ]] || worktree=true
+      [[ "$w" != *s ]] || skip=value ;;
+    clean:-*)
+      [[ "${w%%e*}" != *f* ]] || force=true
+      [[ "${w%%e*}" != *n* ]] || dry=true
+      [[ "$w" != *e ]] || skip=value ;;
+    *:-*) ;;
+    *) path=true ;;
+  esac
+}
+# Reads one word $1 of a command. The word '$()' stands for a substitution that has just closed.
+lw_word() {
+  local w="$1"
+  if [[ "$w" == [0-9\<\>]* && "$w" =~ ^[0-9]*(\>\>?|\<)(.*)$ ]]; then
+    [[ -n "${BASH_REMATCH[2]}" ]] || skip=value
+    return 0
+  fi
+  if ((${#w} <= 256)); then w="${w%%[<>]*}"; fi
+  if [[ -n "$skip" ]]; then
+    if [[ "$skip" == dir ]]; then
+      local keep="$dir"
+      dir="$gitdir"; resolve_dir "$w"; gitdir="$dir"; dir="$keep"
+    fi
+    skip=""
+    return 0
+  fi
+  case "$state" in
+    seek)
+      case "$w" in
+        git | */git | '\git') state=global; gitdir="$dir" ;;
+        gh) state=done ;;
+        cd | pushd) if $lead; then state=cd; fi ;;
+        ssh | docker | podman | kubectl | */ssh | */docker | */podman | */kubectl) remote=true ;;
+        xargs | */xargs) xargs=true ;;
+      esac
+      case "$w" in
+        if | then | do | else | elif | while | until | ! | "{" | env | command | builtin | exec | sudo | time | -* | [A-Za-z_]*=*) ;;
+        *) lead=false ;;
+      esac ;;
+    cd)
+      case "$w" in
+        -[LPe@]* | --) ;;
+        *) resolve_dir "$w"; state=done ;;
+      esac ;;
+    global)
+      case "$w" in
+        -C) skip=dir ;;
+        -c | --git-dir | --work-tree | --namespace | --exec-path | --super-prefix | --config-env) skip=value ;;
+        -* | /* | '$()') ;;
+        reset | checkout | restore | clean | stash) sub="$w"; state=args ;;
+        commit | tag | notes) state=done ;;
+        *) state=seek; lead=false ;;
+      esac ;;
+    args) lw_arg "$w" ;;
+  esac
+}
+lw_restore() {
+  IFS=$'\037' read -r closer remote_frame state sub skip gitdir lead xargs hard dot dashes after path staged worktree side force dry remote dir <<< "$1"
+}
+# Walks the line $1, already masked. A ; & | or newline ends a command, a ( or backtick opens a nested one
+# that starts in the same folder, and closing it gives the outer command and its folder back. RAN_CLOSE closes
+# everything opened since its RAN_OPEN. A word joined to a $( ) gets a $, so that it is not read as a literal.
+lost_work() {
+  local LC_ALL=C US=$'\037' M=$'\001' text tok ws closer="" depth=0 over=0 STACK
+  local state sub skip gitdir lead xargs hard dot dashes after path staged worktree side force dry remote=false remote_frame=false dir="${CWD:-.}"
+  STACK=()
+  text="$(printf '%s' "$1" | tr '\n\001\037' ';  ' | sed -e 's/\\[[:space:]]/\\_/g' -e 's/\\[`()]/_/g' -e 's/[0-9]*[<>]&[0-9-][0-9-]*/ /g' \
+    -e 's/&>/>/g' -e 's/>|/>/g' -e 's/()/ /g' -e "s/\\\$(/$M/g" -e "s/\([^[:space:]()\`;&|$M]\)$M/\1\$$M/g" -e 's/[()`;&|]/ & /g' -e "s/$M/ \$( /g")"
+  read -ra ws <<< "$text"
+  lw_reset
+  for tok in ${ws[@]+"${ws[@]}"}; do
+    case "$tok" in
+      ";" | "&" | "|")
+        lw_judge
+        lw_reset
+        remote=$remote_frame ;;
+      "(" | '$(' | '`' | ")" | "$RAN_OPEN" | "$RAN_CLOSE")
+        if [[ "$tok" == "$RAN_CLOSE" ]]; then
+          over=0
+          while ((depth > 1)) && [[ "$closer" != "$RAN_CLOSE" ]]; do
+            lw_judge
+            depth=$((depth - 1))
+            lw_restore "${STACK[$depth]}"
+          done
+        fi
+        if [[ "$tok" == ")" || "$tok" == "$RAN_CLOSE" || ( "$tok" == '`' && "$closer" == '`' ) ]]; then
+          if ((over > 0)); then over=$((over - 1)); continue; fi
+          lw_judge
+          if [[ "$closer" != "$tok" ]]; then lw_reset; continue; fi
+          depth=$((depth - 1))
+          lw_restore "${STACK[$depth]}"
+          lw_word '$()'
+          continue
+        fi
+        if ((depth >= 50)); then over=$((over + 1)); continue; fi
+        STACK[$depth]="$closer$US$remote_frame$US$state$US$sub$US$skip$US$gitdir$US$lead$US$xargs$US$hard$US$dot$US$dashes$US$after$US$path$US$staged$US$worktree$US$side$US$force$US$dry$US$remote$US$dir"
+        depth=$((depth + 1))
+        # A substitution runs here even when its command runs elsewhere; text given to ssh or docker does not.
+        if [[ "$tok" == "(" ]]; then closer=")"; elif [[ "$tok" == "$RAN_OPEN" ]]; then closer="$RAN_CLOSE"; else
+          remote=false
+          closer=")"
+          [[ "$tok" != '`' ]] || closer='`'
+        fi
+        remote_frame=$remote
+        lw_reset ;;
+      *) lw_word "$tok" ;;
+    esac
+  done
+  lw_judge
+}
+# Sets LINE to $1 without the body of each here-document that feeds cat in the message of a git or gh command,
+# or in a plain assignment ("$(cat <<'EOF'): it is text, and a quote in it would end the string early for mask. A body that the shell
+# expands and that holds a $( or backtick stays, and so does one on a command line that names a shell.
+HD_MSG_RE="^(.*[\$][(]${SP}*cat)${SP}*<<(-?)${SP}*(['\"\\\\]?)([A-Za-z_][A-Za-z0-9_.-]*)(['\"]?)${SP}*\$"
+HD_CLI_RE="^[^#]*(^|[[:space:];&|(])(git|gh)[[:space:]]|^${SP}*(export${SP}+)?[A-Za-z_][A-Za-z0-9_]*=\"[\$][(]${SP}*cat"
+drop_message_bodies() {
+  local LC_ALL=C line head="" hd="" dash="" quoted="" kept="" opener="" bare=""
+  LINE=""
+  while IFS= read -r line; do
+    if [[ -n "$hd" ]]; then
+      bare="$line"
+      if [[ -n "$dash" ]]; then bare="${line#"${line%%[!$'\t']*}"}"; fi
+      if [[ "$bare" == "$hd" || "$bare" == "$hd)"* ]]; then
+        LINE+="$head"$'\n'
+        if [[ -z "$quoted" && "$kept" =~ $OPENER_RE ]]; then LINE+="$kept"; fi
+        LINE+="${bare#"$hd"}"$'\n'
+        hd=""
+        head=""
+      else
+        kept+="$line"$'\n'
+      fi
+      continue
+    fi
+    if [[ "$head" == *'\' ]]; then head="${head%?} $line"; else head="$line"; fi
+    if [[ "$line" == *cat*"<<"* ]] && [[ "$head" =~ $HD_CLI_RE && ! " $head " =~ $EXEC_RE && "$line" =~ $HD_MSG_RE ]]; then
+      head="${BASH_REMATCH[1]}"
+      dash="${BASH_REMATCH[2]}"
+      quoted="${BASH_REMATCH[3]}"
+      hd="${BASH_REMATCH[4]}"
+      opener="$line"
+      kept=""
+      continue
+    fi
+    LINE+="$line"$'\n'
+  done <<< "$1"
+  if [[ -n "$hd" ]]; then LINE+="$opener"$'\n'"$kept"; fi
+}
+case "$CMD" in
+  *git*reset* | *git*checkout* | *git*restore* | *git*clean* | *git*stash*)
+    MASKED_KEPT="$MASKED"
+    LINE="$CMD"
+    if [[ "$CMD" == *"$RAN_OPEN"* || "$CMD" == *"$RAN_CLOSE"* ]]; then LINE="$(printf '%s' "$CMD" | tr '\002\003' '  ')"; fi
+    if [[ "$LINE" == *cat*"<<"* ]]; then drop_message_bodies "$LINE"; fi
+    if ((${#LINE} <= MASK_MAX)); then
+      STRICT_PROSE=true
+      mask "$LINE"
+      STRICT_PROSE=false
+    fi
+    LINE="$MASKED"
+    MASKED="$MASKED_KEPT"
+    lost_work "$LINE" ;;
+esac
+
 # --- containers: local database volumes ---
 deny_if "docker prune of all images or volumes"   "docker${SP}+(system${SP}+prune[^;&|]*(${SP}-[a-zA-Z]*a|--all|--volumes)|volume${SP}+prune)"
 
 # --- SQL: only when a SQL client is actually invoked (so commit messages that merely mention it pass) ---
 # A command too long to be masked is checked raw here: its quote characters end the DELETE pattern.
+# What may stand between a pipe and the client that reads it: an assignment, a cd or set, or a command that runs
+# another one. Only the options listed take a value, so that xargs -0 grep -l psql is not a client.
+CLIENT_PATH="([^[:space:];&|]*/)?"
+ASSIGN_RE="[a-z_][a-z0-9_]*=(\\\$\\([^)]*\\)|[^[:space:]])*${SP}+"
+RUN_OPT="(-[ughpcdinl]${SP}+[^-[:space:];&|][^[:space:];&|]*|-[^[:space:];&|]+|[0-9]+[smhd]?)${SP}+"
+RUNNERS="(cd|set)${SP}[^;&|]*(;|&&)[[:space:];]*|${CLIENT_PATH}(sudo|env|command|exec|xargs|nohup|time|timeout|(ba|z|da|k)?sh)${SP}+(${RUN_OPT}|${ASSIGN_RE})*|${CLIENT_PATH}(docker|docker-compose|podman|kubectl)${SP}+([^;&|]*${SP})?(exec|run)${SP}+([^;&|]*${SP})?|${CLIENT_PATH}ssh${SP}+([^;&|]*${SP})?"
+CLIENT_RE="${CLIENT_PATH}(${SQL_CLIENTS})([][:space:];&|)}<>\`]|\$)"
+PIPED_CLIENT_RE="(^|[^|>])\\|&?[[:space:]({;]*(${ASSIGN_RE}|${RUNNERS})*${CLIENT_RE}"
+HERE_STRING_CLIENT_RE="(^|[;&|({])${SP}*((${ASSIGN_RE}|${RUNNERS})*${CLIENT_PATH}(${SQL_CLIENTS})[^;&|]*<<<|<<<${SP}*[^[:space:]]*${SP}+${CLIENT_RE})"
+# deny_sql <what ends a DELETE with no WHERE>: a quote too when the SQL is still inside its command.
+deny_sql() {
+  denyi_if "SQL DROP DATABASE/TABLE/SCHEMA" "drop${SP}+(database|table|schema)"
+  denyi_if "SQL TRUNCATE"                   "truncate${SP}+(table${SP}+)?[a-z_\"]"
+  denyi_if "SQL DELETE without WHERE"       "delete${SP}+from${SP}+[a-z_.\"]+${SP}*($1)"
+}
 MASKED_KEPT="$MASKED"
 if ((${#CMD} > MASK_MAX)); then MASKED="$CMD"; fi
 if hasi "(^|[^a-z])(${SQL_CLIENTS})([^a-z]|\$)"; then
-  denyi_if "SQL DROP DATABASE/TABLE/SCHEMA" "drop${SP}+(database|table|schema)"
-  denyi_if "SQL TRUNCATE"                   "truncate${SP}+(table${SP}+)?[a-z_\"]"
-  denyi_if "SQL DELETE without WHERE"       "delete${SP}+from${SP}+[a-z_.\"]+${SP}*(;|\"|'|\$)"
+  deny_sql ";|\"|'|\$"
+  if [[ -n "$WRITTEN" ]]; then
+    MASKED="$(printf '%s' "$MASKED" | tr '\n' ';')"
+    if hasi "$PIPED_CLIENT_RE" || hasi "$HERE_STRING_CLIENT_RE"; then
+      MASKED="$(printf '%s' "$WRITTEN" | tr '\n' ' ' | sed -e 's/\\n/ /g' -e 's/\\"/"/g' | tr "$WRITTEN_END" '\n')"
+      deny_sql ";|\$"
+    fi
+  fi
 fi
 MASKED="$MASKED_KEPT"
 

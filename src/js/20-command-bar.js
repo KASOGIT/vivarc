@@ -168,6 +168,9 @@
   };
 
   // Quick actions, matched against what is typed. `tab` actions apply to the page behind the bar.
+  // The command bar's archived-tabs list is a mode, like a search engine's: chip, Backspace and Escape work the same.
+  const ARCHIVED = { name: "Archived Tabs", placeholder: "Search archived tabs…" };
+  const ROUTES = { name: "Link Rules", placeholder: "Search link rules…" };
   const ACTIONS = [
     { label: "View History", words: "history visited", run: () => openPage("vivaldi://history") },
     { label: "View Downloads", words: "downloads files", run: openDownloads },
@@ -185,14 +188,29 @@
       window.__vm.copyText(tab.url);
       toast("Copied Current URL");
     } },
+    { label: "Copy Clean Link", words: "copy link clean trackers strip utm share", tab: true, run: (tab) => {
+      window.__vm.copyText(window.__vm.cleanUrl(tab.url));
+      toast("Copied Clean Link");
+    } },
     { label: "Split View: Side by Side", words: "split tile vertical columns", tab: true, run: (tab) => splitView(tab, "row") },
     { label: "Split View: Top and Bottom", words: "split tile horizontal rows", tab: true, run: (tab) => splitView(tab, "column") },
     { label: "Close Split View", words: "unsplit untile split", tab: true, when: (tab) => !!window.__vm.tilingOf(tab), run: closeSplitView },
     { label: "Duplicate Tab", words: "clone copy", tab: true, run: (tab) => chrome.tabs.duplicate(tab.id) },
     { label: "Mute / Unmute Tab", words: "sound audio silence", tab: true, run: (tab) =>
       chrome.tabs.update(tab.id, { muted: !tab.mutedInfo?.muted }) },
-    { label: "Close Tab", words: "quit remove", tab: true, run: (tab) => chrome.tabs.remove(tab.id) },
+    { label: "Close Tab", words: "quit remove", tab: true, run: (tab) => (window.__vm.closeTabs ? window.__vm.closeTabs(tab.id) : chrome.tabs.remove(tab.id)) },
     { label: "Reopen Closed Tab", words: "restore undo", run: () => chrome.sessions.restore() },
+    { label: "Archive Tab", words: "archive stash", tab: true, when: (tab) => !tab.incognito, run: async (tab) => {
+      await window.__vm.archive.archiveTab(tab);
+      toast("Archived Tab");
+    } },
+    { label: "View Archived Tabs", words: "archived archive history restore", mode: ARCHIVED },
+    { label: "Always Open This Site Here", words: "always route link rule site space", tab: true,
+      when: (tab) => !tab.incognito && !!window.__vm.routes?.siteOf(tab.url), run: async (tab) => {
+        const { contains, name } = await window.__vm.routes.addHere(tab);
+        toast(`Links to ${contains} now open in ${name}`);
+      } },
+    { label: "Link Rules", words: "rules route routing links", mode: ROUTES },
     { label: "New Window", words: "open window", run: () => chrome.windows.create({}) },
     { label: "New Private Window", words: "incognito private", run: () => chrome.windows.create({ incognito: true }) },
     { label: "Vivarc Guide", words: "welcome help shortcuts tour start", run: () => {
@@ -207,6 +225,22 @@
     { label: "Expand All Folders", words: "open unfold folders pinned sidebar", run: () => {
       window.dispatchEvent(new CustomEvent("vm-folders", { detail: "expand" }));
       toast("Expanded all folders");
+    } },
+    { label: "Import from Arc", words: "import arc", when: () => !!window.__vmArcImport, run: async () => {
+      const { spaces, failed, routes } = await window.__vm.arcImport.run();
+      const rules = routes ? `Added ${routes} Arc link ${routes === 1 ? "rule" : "rules"}.` : "";
+      if (failed) toast(`Could not import ${failed} Arc ${failed === 1 ? "space" : "spaces"}${spaces ? ` (${spaces} imported)` : ""}. Try again.`);
+      else if (!spaces && rules) toast(rules);
+      else if (rules) toast(`${spaces === 1 ? "Imported 1 Arc space. A workspace with the same name shows it."
+        : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`} ${rules}`);
+      else toast(!spaces ? "Arc spaces already imported" : spaces === 1
+        ? "Imported 1 Arc space. A workspace with the same name shows it."
+        : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`);
+    } },
+    { label: "Tidy Tabs", words: "tidy organize organise group stack domain", run: async () => {
+      const done = await window.__vm.tidyTabs?.();
+      if (!done) return;
+      toast(done.stacks ? `Tidied ${done.tabs} tabs into ${done.stacks} ${done.stacks === 1 ? "stack" : "stacks"}` : "Nothing to tidy");
     } },
     { label: "Clear All Tabs", words: "clear close tabs sidebar today", run: () => window.dispatchEvent(new CustomEvent("vm-clear-tabs")) },
     { label: "Vivarc Settings", words: "preferences options configure features toggle glass", run: () => window.dispatchEvent(new CustomEvent("vm-open-settings")) },
@@ -249,7 +283,7 @@
   };
   const ENTER_LABEL = {
     tab: "Switch to Tab", action: "Run", engine: "Search with", search: "Search", suggest: "Search",
-    bookmark: "Open", history: "Open", url: "Open",
+    bookmark: "Open", history: "Open", url: "Open", archived: "Reopen", route: "Remove",
   };
   const footerHints = (row, platform) => {
     const mac = platform === "mac";
@@ -346,9 +380,18 @@
     } else if (row.type === "engine") {
       input.value = "";
       setMode(row.engine);
+    } else if (row.type === "action" && row.action.mode) {
+      setMode(row.action.mode);
     } else if (row.type === "action") {
       close(true);
       Promise.resolve(row.action.run(row.tab)).catch((e) => console.warn("[vivarc] action:", e));
+    } else if (row.type === "route") {
+      close(true);
+      window.__vm.routes.removeRule(row.rule).then(() => toast(`Removed the link rule for ${row.rule.contains}`))
+        .catch((e) => console.warn("[vivarc] link rule:", e));
+    } else if (row.type === "archived") {
+      close(true);
+      window.__vm.archive.restore(row.entry).catch((e) => console.warn("[vivarc] restore:", e));
     } else {
       go(row.url);
     }
@@ -357,6 +400,15 @@
   const render = () => {
     if (!list) return;
     renderFoot();
+    if (!rows.length && mode === ROUTES) {
+      list.replaceChildren(el("div", "vm-cmd-empty", input.value.trim() ? "No matching link rules."
+        : "No link rules. Run Always Open This Site Here on a page to add one."));
+      return;
+    }
+    if (!rows.length && mode === ARCHIVED) {
+      list.replaceChildren(el("div", "vm-cmd-empty", input.value.trim() ? "No matching archived tabs." : "No archived tabs."));
+      return;
+    }
     if (!rows.length && !input.value.trim()) {
       list.replaceChildren(el("div", "vm-cmd-empty", "Type to search tabs, bookmarks and history, or enter an address."));
       return;
@@ -430,7 +482,17 @@
     const value = input ? input.value : "";
     const text = value.trim();
     const out = [];
-    if (mode) {
+    if (mode === ARCHIVED) {
+      const needle = text.toLowerCase();
+      (await window.__vm.archive.list())
+        .filter((e) => `${e.title} ${e.url}`.toLowerCase().includes(needle))
+        .forEach((entry) => out.push({ type: "archived", entry, url: entry.url, label: entry.title || entry.url, sub: hostOf(entry.url) }));
+    } else if (mode === ROUTES) {
+      const needle = text.toLowerCase();
+      (await window.__vm.routes.list())
+        .filter((r) => `${r.contains} ${r.spaceName}`.toLowerCase().includes(needle))
+        .forEach((rule) => out.push({ type: "route", rule, label: `${rule.contains} → ${rule.spaceName}` }));
+    } else if (mode) {
       out.push({ type: "search", engine: mode, query: text, label: text || "%s" });
     } else if (!text) {
       (await allTabs()).slice(0, 7).forEach((tab) =>
@@ -513,7 +575,7 @@
       chip.style.backgroundColor = CHIP_COLORS[engine.keyword] || "#5b5670";
       chipHolder.append(chip);
     }
-    input.placeholder = engine ? "Search…" : "Search or Enter URL…";
+    input.placeholder = engine ? engine.placeholder || "Search…" : "Search or Enter URL…";
     input.value = "";
     computedFor = null;
     compute();

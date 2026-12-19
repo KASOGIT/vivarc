@@ -252,15 +252,32 @@
   window.__vm.onShortcut((key) => { if (key === "esc") close(); });
   window.addEventListener("vm-open-theme", open);
 
+  const between = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  const validTheme = (t) => t && t.on === true && between(t.hue, 0, 359) && between(t.sat, 0, 100)
+    && between(t.light, 10, 90) && between(t.grain, 0, 100);
+
+  // A space with no theme of its own takes the colour of the Arc space with its name, from the Arc import seed, once
+  // this profile holds that space's "Arc - " folder (the seed is shared by every profile). Nothing is saved: picking
+  // a theme in the editor replaces it.
+  const arcTheme = async (id) => {
+    const seed = window.__vmArcImport;
+    const name = (window.__vm.workspaceList || []).find((w) => w.id === id)?.name?.trim().toLowerCase();
+    const space = name && (seed?.spaces || []).find((s) => String(s?.title ?? "").trim().toLowerCase() === name);
+    if (!space || !validTheme(space.theme)) return null;
+    const notImported = window.__vm.arcImport.plan(await chrome.bookmarks.getTree(), seed).spaces;
+    return notImported.includes(space) ? null : space.theme;
+  };
+
   const selectSpace = (id) => {
     if (id === activeSpace) return;
     close();
     const fade = theme.on && activeSpace !== null && !validStops(theme.stops);
     activeSpace = id;
     const current = ++revision;
-    pending = Promise.all([store.get(keyFor(id), null), store.get("theme", null)]).then(([saved, legacy]) => {
+    pending = Promise.all([store.get(keyFor(id), null), store.get("theme", null)]).then(async ([saved, legacy]) => {
+      const record = saved || legacy || await arcTheme(id).catch(() => null);
       if (current !== revision) return;
-      theme = { ...DEFAULT, ...(saved || legacy || {}) };
+      theme = { ...DEFAULT, ...(record || {}) };
       apply({ fade: fade && theme.on && !validStops(theme.stops) });
     });
   };

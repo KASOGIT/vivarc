@@ -4,6 +4,7 @@
   "baseBranch": "main",
   "updateWorkflow": false,
   "confirmRed": false,
+  "review": "auto",
   "openPullRequest": false,
   "protectedBranches": ["main", "master", "develop", "production"],
   "specFirst": {

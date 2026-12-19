@@ -48,6 +48,15 @@
       t.oncomplete = () => resolve();
       t.onerror = () => resolve();
     })).catch(() => {}),
+    // Read and write in one transaction: every window runs the mod, and IndexedDB serializes these across them.
+    update: (key, fn, fallback) => dbReady.then((db) => new Promise((resolve) => {
+      const t = db.transaction("kv", "readwrite");
+      const kv = t.objectStore("kv");
+      const q = kv.get(key);
+      q.onsuccess = () => kv.put(fn(q.result ?? fallback), key);
+      t.oncomplete = () => resolve();
+      t.onerror = () => resolve();
+    })).catch(() => {}),
   };
 
   const normalise = (combo) => String(combo).toLowerCase().split("+").map((s) => s.trim()).sort().join("+");
@@ -81,6 +90,22 @@
     document.removeEventListener("copy", onCopy);
   };
 
+  const TRACKERS = new Set(["fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "ref_src"]);
+  // Filters the raw query so the parameters that stay keep their exact encoding.
+  const cleanUrl = (url) => {
+    let parsed;
+    try { parsed = new URL(url); } catch (_) { return url; }
+    if (!/^https?:$/.test(parsed.protocol) || !parsed.search) return url;
+    const pairs = parsed.search.slice(1).split("&");
+    const kept = pairs.filter((pair) => {
+      const key = pair.split("=")[0].toLowerCase();
+      return pair && !key.startsWith("utm_") && !TRACKERS.has(key);
+    });
+    if (kept.length === pairs.length) return url;
+    parsed.search = kept.length ? `?${kept.join("&")}` : "";
+    return parsed.toString();
+  };
+
   // An overlay fades out (inert meanwhile), then goes: removed on its own transition's end, or after 250 ms if none runs.
   const leave = (node) => {
     if (!node) return;
@@ -92,7 +117,7 @@
     setTimeout(done, 250);
   };
 
-  window.__vm = { config, store, normalise, tilingOf, platform, keys, keyLabel, copyText, leave,
+  window.__vm = { config, store, normalise, tilingOf, platform, keys, keyLabel, copyText, cleanUrl, leave,
     onShortcut: (fn) => subscribers.add(fn) };
   document.documentElement.classList.add(`vm-platform-${platform}`);
 

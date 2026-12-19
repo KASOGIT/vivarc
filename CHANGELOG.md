@@ -3,6 +3,18 @@
 ## Unreleased
 - Fix: the hidden sidebar (Cmd+S) slides away as soon as the pointer leaves it. It waited about a second, and after a click on back, reload, Downloads or a profile chip it often stayed open until you moved over it and out again. **Vivarc Settings** > **Sidebar** has an **Auto-hide after** slider (100 to 1500 ms, 150 by default; Vivaldi's own is 800). Vivaldi uses the same delay for every bar that auto-hides, the panel bar included, and uninstalling Vivarc puts back the delay you had. The sidebar still stays while you type in the address bar or a menu is open (#162).
 
+## 0.1.44 - 2026-12-11
+- **Link rules**: links opened from another app (Mail, Slack, Finicky...) go to the space a rule names, like Arc's Air Traffic Control. On a page, run **Always Open This Site Here** in the command bar to send that site's links to the space on screen; **Link Rules** lists your rules and Enter removes one. If Vivaldi has not lost focus once since it started, the first outside link is not routed (#252).
+- **Import from Arc in one step**: run `./vivarc.py import-arc`, then **Import from Arc** in the command bar (type `import`). Each Arc space becomes an `Arc - <space>` folder with Favorites, Pinned (folder tree kept) and Unpinned. Running it again skips the spaces already imported (#250).
+- **Arc space colours and link rules come along**: a space takes the colour of the Arc space with its name until you give it a theme, and Arc's "URL contains" rules become link rules (#251, #252).
+- **View Archived Tabs** in the command bar (type `archive`) lists the tabs archived in the last 7 days; Enter reopens one in its space. **Archive Tab** archives the current tab (#248).
+- **Tidy Tabs** in the command bar (type `tidy`) stacks the space's loose tabs by site (#247).
+- **Copy Clean Link** in the command bar (type `clean`) copies the page's link without tracking parameters such as `utm_*` and `fbclid` (#245).
+
+## 0.1.43 - 2026-12-05
+- **Closing a tab stays in its space**: closing the active tab from the sidebar or the command bar no longer shows another space for a moment before coming back (#237, thanks @Deimokle).
+- **Private windows keep your tab bar settings**: opening a private window no longer resets the tab bar's auto-hide and width (#241, thanks @groenroos for the report in #239).
+
 ## 0.1.42 - 2026-11-30
 - **Vivarc on Reddit**: Vivarc now has a community, [r/vivarc](https://www.reddit.com/r/vivarc/), for help, setups and feature ideas. Open it from **Vivarc on Reddit** in the Settings panel's footer, the sidebar's right-click menu or the command bar (type `reddit` or `community`), or from **Join r/vivarc** on the Vivarc Guide (#234).
 - **A logo and a new tagline**: Vivarc now has a logo, and its tagline is "Arc lives on in Vivaldi.", in the README and at the top of the Vivarc Guide (#233).

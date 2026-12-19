@@ -184,7 +184,7 @@ Cmd+T opens it over the page you are on. Type to jump to an open tab, a bookmark
 
 - **Search shortcuts.** Type `yt` then Tab to search YouTube. 18 are built in (`g`, `gm` Gmail, `gd` Drive, `gc` Calendar, `gh`, `so`, `npm`, `mdn`, `li`, `x`, `w`, `r`, `m`, `az`, `tr`, `d`, `b`). The search engine keywords you already set in Vivaldi work too.
 - **Tab completes.** In the command bar, Tab accepts the address completed inline (type `cl`, Tab keeps `claude.ai`), or fills in the suggestion, tab, bookmark or history row picked with the arrow keys so you can keep typing. A search shortcut still wins: `yt` then Tab searches YouTube.
-- **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), Collapse / Expand All Folders, Copy Current URL, **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
+- **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), Collapse / Expand All Folders, **Tidy Tabs** (stacks the space's loose tabs by site, two tabs or more per site; type `tidy`), **Archive Tab** and **View Archived Tabs** (reopen a tab archived in the last 7 days, back in its space; type `archive`), Copy Current URL, **Copy Clean Link** (the page's link without `utm_*`, `fbclid`, `gclid` and other tracking parameters; type `clean`), **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
 
 ### Split view
 
@@ -226,7 +226,9 @@ Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*)
 - **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L).
 - **Edit the address in the command bar:** Cmd+L opens the address in the command bar instead, like Arc. Off by default.
 - **Space bar** and **Compact bottom bar:** the row of space tiles and a tighter row for profiles and downloads.
-- **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept.
+- **Link rules:** like Arc's Air Traffic Control, a link opened from another app (Mail, Slack...) goes to the space a rule names. On a page, run **Always Open This Site Here** from the command bar (type `always`): links to that site then open in the space on screen. **Link Rules** (type `rules`) lists them; Enter removes one. A rule matches when its text is found anywhere in the link. Links you open inside Vivaldi stay where you open them. Import from Arc adds your Arc rules too. Tested on macOS only.
+- **Archive inactive tabs:** closes tabs you have not opened for 1 hour to 7 days (**Archive after**), like Arc. Off by default. Pinned links, favorites, split views and tabs playing sound are kept. Archived tabs stay listed for 7 days in the command bar (**View Archived Tabs**).
+- **Close navigated pinned tabs:** makes the `–` button on a pinned tab that navigated away close the tab (keeping the pin) instead of separating it into a regular tab. Off by default; *Separate From Pinned Tab* stays in the right-click menu.
 - **Appearance:** Liquid glass, Glass opacity, Space gradient, Density, Corners and Motion (see above).
 - **Search suggestions**, **Check for updates** and **Show release notes after an update**.
 
@@ -259,11 +261,11 @@ On Windows, Win+Ctrl+arrows belong to virtual desktops, so the profile keys add 
 **From Arc:** an importer brings your Arc spaces and site icons.
 
 ```sh
-./vivarc.py import-arc     # reads Arc's data (read only), writes ~/.vivarc/import/arc-<space>.html and your site icons
+./vivarc.py import-arc     # reads Arc's data (read only) and puts your spaces and site icons into Vivarc
 # Windows: python vivarc.py import-arc  (close Arc first; pass --arc-dir if Arc's data is not found)
 ```
 
-In each Vivaldi profile: **File > Import Bookmarks and Settings… > HTML file**, pick the matching file. Quit Vivaldi and run `./vivarc.py apply` once to include the icons. Each Arc profile goes to a Vivaldi profile; its spaces become `Arc - <space>` folders, which a Vivaldi workspace with the same name picks up as that space's pinned links.
+Restart Vivaldi if it was open, then in the profile that should get your spaces, type `import` in the command bar and run **Import from Arc**. Every Arc space, from every Arc profile, becomes an `Arc - <space>` folder with Favorites, Pinned (folders and split views kept as subfolders) and Unpinned (today). A Vivaldi workspace with the same name picks a folder up as that space's pinned links, and takes the Arc space's colour until you pick a theme for it (Reset space theme then turns the colour off). Running it again only adds spaces that are not there yet; delete an `Arc - <space>` folder to import it again. The imported titles and URLs stay in Vivarc's bundle, which every Vivaldi profile on the Mac or PC can read, until you import again or run `./vivarc.py uninstall --purge`.
 
 ### Where Vivaldi differs from Arc
 

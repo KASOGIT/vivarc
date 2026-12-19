@@ -14,6 +14,17 @@
   const state = { space: null, defaultSpace: null, folders: [], favs: null, pinned: null, trash: null, tabs: [], allTabs: [], bound: new Map(),
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
+  // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, a page of
+  // its space is activated first, so Vivaldi never shows another space in between (workspaces.successor).
+  const closeTabs = async (ids) => {
+    const list = [].concat(ids);
+    if (state.workspaces?.length) {
+      const next = spacesOf.successor(window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })), list);
+      if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
+    }
+    return chrome.tabs.remove(list);
+  };
+  window.__vm.closeTabs = closeTabs;
   let panel = null;
   let renderedSpace = null;
   let spaceAnimations = [];
@@ -171,6 +182,30 @@
     if (activate) await chrome.tabs.update(tab.id, { active: true });
   };
   const defaultSpaceName = () => (state.defaultSpace ? spacesOf.label(state.defaultSpace) : "Home");
+  window.__vm.spaceName = (id) => (id === 0 ? defaultSpaceName() : state.workspaces.find((w) => w.id === id)?.name ?? "");
+
+  // A link from another app that a link rule (14-routes.js) sends to another space goes there: moved when the space
+  // has tabs, else opened on the landing tab of a switch to it (tabsPrivate.move refuses an empty space). The URL is
+  // held like a reopened tab, so the tab a switch may create is neither routed again nor stamped.
+  // One at a time: two links to an empty space would both switch to it, and the second switch drops the first page.
+  let routing = Promise.resolve();
+  const routeTab = (tab) => (routing = routing.catch(() => {}).then(() => routeOne(tab)));
+  const routeOne = async (tab) => {
+    const url = tab.pendingUrl || tab.url || "";
+    const target = await window.__vm.routes.spaceFor(url);
+    if (target == null || target === spacesOf.of(tab)) return false;
+    const others = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== tab.id);
+    reopening.add(url);
+    try {
+      if (spacesOf.tabsIn(others, target).length) await moveTabToSpace(tab.id, target);
+      else {
+        await switchSpace({ id: target }, { force: true, url });
+        routedAway.add(tab.id);
+        await chrome.tabs.remove(tab.id);
+      }
+    } finally { reopening.delete(url); }
+    return true;
+  };
 
   const backToPin = (tab, node) => chrome.tabs.update(tab.id, { url: node.url });
 
@@ -201,6 +236,31 @@
     return chrome.bookmarks.create({ parentId: owner.id, title: name, index: 0 });
   };
 
+  // An archived tab goes back to its space. Vivaldi 8.3 refuses tabsPrivate.move into a space with no tab ("invalid
+  // workspaceId"), so an empty space is switched to and its landing tab opens the page. Otherwise the onCreated stamp
+  // would put the new tab in the space on screen, so it is held off while the tab is moved.
+  // URLs being opened in another space (one per link, links can arrive together), and tabs closed once their page was
+  // opened there, which leftSpace must not take as the user closing the active tab.
+  const reopening = new Set();
+  const routedAway = new Set();
+  window.__vm.reopenInSpace = async (url, space) => {
+    const target = spacesOf.resolve(space, state.workspaces, state.active);
+    if (target === state.active) return chrome.tabs.create({ url });
+    const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
+    if (!spacesOf.tabsIn(tabs, target).length) return switchSpace({ id: target }, { url });
+    reopening.add(url);
+    let tab = null;
+    try {
+      tab = await chrome.tabs.create({ url, active: false });
+      const moved = await vivaldi.tabsPrivate.move({ tabIds: [tab.id], target: "last", tweaks: ["do-not-reparent"], workspaceId: target || null });
+      if (moved?.success === false) throw new Error(moved.message);
+      await chrome.tabs.update(tab.id, { active: true });
+    } catch (e) {
+      // The entry stays archived: drop the half-opened tab so a retry does not open a second copy.
+      if (tab) chrome.tabs.remove(tab.id).catch(() => {});
+      throw e;
+    } finally { reopening.delete(url); }
+  };
   window.__vm.pinTab = async (tab, kind) => {
     if (!state.space) return false;
     const parent = kind === "Favorites" ? await ensureFolder("Favorites") : (state.pinned || await ensureFolder("Pinned"));
@@ -505,7 +565,7 @@
         const target = isFav ? state.pinned : await ensureFolder("Favorites");
         if (target) chrome.bookmarks.move(node.id, { parentId: target.id });
       }],
-      ...(tab ? [muteItem(tab), ["Close Tab", () => chrome.tabs.remove(tab.id)]] : []),
+      ...(tab ? [muteItem(tab), ["Close Tab", () => closeTabs(tab.id)]] : []),
       [],
       [isFav ? "Remove from Favorites" : "Remove from Pinned", () => discard(node), true],
     ]);
@@ -524,9 +584,10 @@
     const title = el("span", "vm-title", away ? (tab.title || tab.url) : (node.title || node.url));
     row.append(title, ...soundButton(tab));
     if (away) row.append(actionButton("↩", "Back to pinned page", () => backToPin(tab, node)));
-    if (!tab) row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
-    else if (away) row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
-    else row.append(actionButton("–", "Close tab", () => chrome.tabs.remove(tab.id)));
+    const trailing = pinLinks.minusAction(!!tab, away, window.__vm.settings.get("closeAwayPin"));
+    if (trailing === "remove") row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
+    else if (trailing === "separate") row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
+    else row.append(actionButton("–", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", () => focusOrOpen(node));
     row.addEventListener("contextmenu", bookmarkMenu(node, false));
     wireDrag(row, { type: "bm", node, url: node.url });
@@ -674,7 +735,7 @@
       [`Stack ${n} Tabs`, () => { clearSelection(); stackTabs(tabs); }],
       [],
       ["Clear Selection", clearSelection],
-      [`Close ${n} Tabs`, () => { clearSelection(); chrome.tabs.remove(tabs.map((t) => t.id)); }],
+      [`Close ${n} Tabs`, () => { clearSelection(); closeTabs(tabs.map((t) => t.id)); }],
     ];
   };
 
@@ -711,7 +772,7 @@
     head.addEventListener("contextmenu", (e) => showMenu(e, [
       ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
       [],
-      ["Close Stack", () => chrome.tabs.remove(tabs.map((t) => t.id))],
+      ["Close Stack", () => closeTabs(tabs.map((t) => t.id))],
     ]));
     if (tabs.some((t) => t.active) && window.__vm.keyed.autoOpens(collapsedStacks.delete(id), !animateOpen)) {
       // The class only seeds the unfold: dropped once it is done, a node moved later does not replay it.
@@ -739,13 +800,13 @@
     row.title = tab.url;
     row.append(iconEl(tab.url, tab.favIconUrl), el("span", "vm-title", tab.title || tab.url), ...soundButton(tab));
     if (window.__vm.tilingOf(tab)) row.append(el("span", "vm-split-mark", "◫"));
-    row.append(actionButton("×", "Close tab", () => chrome.tabs.remove(tab.id)));
+    row.append(actionButton("×", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", (e) => {
       if (picks(e) || e.shiftKey) { e.preventDefault(); selectWith(e, tab); return; }
       clearSelection();
       chrome.tabs.update(tab.id, { active: true });
     });
-    row.addEventListener("auxclick", (e) => { if (e.button === 1) chrome.tabs.remove(tab.id); });
+    row.addEventListener("auxclick", (e) => { if (e.button === 1) closeTabs(tab.id); });
     wireDrag(row, { type: "tab", get tab() { return liveTab(built); }, get url() { return liveTab(built).url; } });
     wireDrop(row, {
       onDrop: async (zone, data) => {
@@ -789,10 +850,10 @@
         ...spaces.map((s) => [`Move to Space: ${s.emoji ? `${s.emoji} ` : ""}${s.name}`, () => moveTabToSpace(tab.id, s.id, false)]),
         [],
         ...(stacksOf.groupOf(tab) ? [["Remove from Stack", () => unstack([tab.id])]] : []),
-        ["Close Tab", () => chrome.tabs.remove(tab.id)],
+        ["Close Tab", () => closeTabs(tab.id)],
         ["Close Other Tabs", () => {
           const ids = state.tabs.filter((t) => t.id !== tab.id && !t.pinned).map((t) => t.id);
-          if (ids.length) chrome.tabs.remove(ids);
+          if (ids.length) closeTabs(ids);
         }],
       ]);
     });
@@ -895,7 +956,8 @@
   // neither stamped with the old space nor taken by the command bar for a new-tab request.
   // The space Vivaldi's own switch action was last told, which is where Vivaldi opens new tabs (see workspaces.follow).
   let toldSpace = null;
-  const switchSpace = async (item, { force = false } = {}) => {
+  // url: open it on the landing tab of an empty space instead of the command bar (reopening an archived tab).
+  const switchSpace = async (item, { force = false, url = null } = {}) => {
     if (item.id === state.active && !force) return;
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
     const pages = spacesOf.tabsIn(tabs, item.id).filter((t) => !BLANK.test(t.pendingUrl || t.url || ""));
@@ -903,6 +965,7 @@
     if (tab) { await chrome.tabs.update(tab.id, { active: true }); return; }
     const activate = spacesOf.findSwitcher(chrome.extension.getBackgroundPage?.()?.webpackChunkgapp_browser_react);
     if (!activate) {
+      if (url) { await chrome.tabs.create({ url }); return; }
       const blank = spacesOf.recentTab(tabs, item.id);
       if (blank) await chrome.tabs.update(blank.id, { active: true });
       else window.dispatchEvent(new CustomEvent("vm-toast", { detail: "Could not switch space. Use Vivaldi's Workspaces button." }));
@@ -923,9 +986,9 @@
     refresh(false);
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     // Not if the user switched again while the activation was in flight.
-    if (active && spacesOf.of(active) === item.id && BLANK.test(active.pendingUrl || active.url || "")) {
-      window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
-    }
+    const landed = active && spacesOf.of(active) === item.id && BLANK.test(active.pendingUrl || active.url || "");
+    if (url) await (landed ? chrome.tabs.update(active.id, { url }) : chrome.tabs.create({ url }));
+    else if (landed) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
   };
 
   const spacePill = (item) => {
@@ -1120,7 +1183,17 @@
     const loose = state.tabs.filter(isLoose);
     if (!loose.length) return;
     if (loose.length + state.tabs.filter((t) => BLANK.test(t.url || "")).length === state.tabs.length) await chrome.tabs.create({});
-    chrome.tabs.remove(loose.map((t) => t.id));
+    closeTabs(loose.map((t) => t.id));
+  };
+
+  window.__vm.tidyTabs = async () => {
+    const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
+    const byId = new Map(state.tabs.map((t) => [t.id, t]));
+    const done = [];
+    for (const ids of groups) {
+      try { await stackTabs(ids.map((id) => byId.get(id))); done.push(ids); } catch (e) { console.warn("Vivarc: tidy", e); }
+    }
+    return { tabs: done.flat().length, stacks: done.length };
   };
 
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
@@ -1448,6 +1521,7 @@
     state.workspaces = await readWorkspaces();
     ({ active: state.active, tabs: state.tabs } = spacesOf.scope(state.allTabs, state.workspaces));
     // The theme editor (40-theme.js) keeps one theme per space: tell it which space is on screen.
+    window.__vm.workspaceList = state.workspaces;
     if (window.__vm.activeSpace !== state.active) {
       window.__vm.activeSpace = state.active;
       window.dispatchEvent(new CustomEvent("vm-active-space-changed", { detail: state.active }));
@@ -1545,15 +1619,27 @@
     place();
     window.addEventListener("resize", fitHeight);
     for (const ev of ["pointerup", "pointercancel", "dragstart", "blur"]) window.addEventListener(ev, () => setTimeout(released), true);
-    window.__vm.settings.onChange(fitHeight);
+    let closeAwayPin = window.__vm.settings.get("closeAwayPin");
+    window.__vm.settings.onChange((values) => {
+      fitHeight();
+      if (values.closeAwayPin !== closeAwayPin) { closeAwayPin = values.closeAwayPin; render(); }
+    });
     for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onImportEnded"]) {
       chrome.bookmarks[ev]?.addListener(() => refresh(true));
     }
+    // Whether this window has focus, for link rules. Not document.hasFocus(): it is false whenever a web page has
+    // the focus. macOS creates an external link's tab before it focuses the window, so the flag is still false then.
+    let windowFocused = true;
+    chrome.windows.onFocusChanged.addListener((id) => { windowFocused = id === window.vivaldiWindowId; });
     chrome.tabs.onCreated.addListener((tab) => {
       if (window.__vm.switchingSpace) return; // the landing tab of a space switch belongs to the new space
+      if (reopening.has(tab.pendingUrl || tab.url)) return;
       if (window.__vm.peek.creatingTab() || window.__vm.peek.isPeekTab(tab, window.__vm.peek.tabIds())) return; // Peek keeps its tabs out of the space
       const active = state.active;
-      chrome.windows.getCurrent().then((win) => {
+      const focused = windowFocused;
+      chrome.windows.getCurrent().then(async (win) => {
+        if (window.__vm.routes.external(tab, focused, win.id)
+          && await routeTab(tab).catch((e) => { console.warn("[vivarc] link rule:", e); return true; })) return;
         const data = spacesOf.stamp(tab, active, win.id);
         if (data) chrome.tabs.update(tab.id, { vivExtData: data });
       }).catch(() => {});
@@ -1575,7 +1661,7 @@
     let leaving = null;
     const leftSpace = (tabId) => {
       const tab = state.allTabs.find((t) => t.id === tabId);
-      if (!tab || !state.workspaces?.length || window.__vm.switchingSpace) return;
+      if (routedAway.delete(tabId) || !tab || !state.workspaces?.length || window.__vm.switchingSpace) return;
       leaving ||= { space: spacesOf.of(tab), removed: new Set(), wasActive: false };
       leaving.removed.add(tabId);
       leaving.wasActive ||= !!tab.active;

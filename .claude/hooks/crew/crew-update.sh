@@ -45,13 +45,14 @@ scrub() { printf '%s' "$1" | sed -E 's#(://)[^/@[:space:]]*@#\1#g'; }
 
 # create_pr <base> <title> <body>: opens the PR for the pushed $BRANCH.
 create_pr() {
-  local url
+  local url link
   url="$(cd "$ROOT" && gh pr create --base "$1" --head "$BRANCH" --title "$2" --body "$3" 2>&1)" \
     || {
       if printf '%s' "$url" | grep -qi 'already exists'; then RESULT="skipped (already proposed: $BRANCH)"; return 0; fi
       RESULT="error (pushed $BRANCH, gh pr create failed: $(lastline "$url"))"; return 1
     }
-  RESULT="proposed $(lastline "$url")"
+  link="$(printf '%s\n' "$url" | grep -m 1 '^https://')" || link="$(lastline "$url")"
+  RESULT="proposed $link"
 }
 
 # rv <args>: the repo's own crew-vendor on the cloned plugin, without the CI tokens
