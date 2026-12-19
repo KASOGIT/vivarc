@@ -55,7 +55,10 @@
 #   - A folder that ends in a backtick substitution (cd /x/`cmd`) reads as its literal start.
 #   - Unquoted prose is still read as a command: echo rm -rf ~ is denied.
 #   - Code that is not visible in the string is not seen: scripts run from a file, aliases,
-#     variables (rm -rf $DIR), echo "rm -rf ~" | sh.
+#     variables (rm -rf $DIR), echo "rm -rf ~" | sh, cat drop.sql | psql.
+#   - SQL that echo, printf or a here-string gives to a client is checked, also through a shell, sudo, env, xargs,
+#     timeout, docker, podman, kubectl or ssh, but a text is not paired with its own pipe:
+#     echo "DROP TABLE t" > f; echo "x y" | psql is denied. Another wrapper (nice, a script) is not seen.
 #   - A quoted string passed to a command that runs it but is not in the list above is masked
 #     (for example find -exec sh -c is covered by sh, but make -C x "rm -rf ~" is not).
 #   - A false positive remains when such a list word appears earlier in a command that carries a
@@ -163,6 +166,11 @@ EXEC_NAMES="sh|bash|zsh|dash|ksh|eval|ssh|watch|python3?|node|perl|ruby|docker|k
 # The name is a command word: bare, or a path that starts at / ./ ../ or ~/ (so --repo acme/docker is not one).
 EXEC_RE="[[:space:](\`](${EXEC_NAMES})[[:space:]]|[[:space:](\`](/|\\./|\\.\\./|~/)([^[:space:]]*/)?(${EXEC_NAMES})[[:space:]]"
 MASKED=""
+# Quoted text that echo, printf or a here-string writes, each string closed by WRITTEN_END. The mask drops it; the
+# SQL checks read it when it reaches a SQL client.
+WRITTEN=""
+WRITTEN_END=$'\001'
+WRITES_RE="(^|[[:space:]({\`/])(echo|printf)[[:space:]]|<<<"
 
 # With STRICT_PROSE (the uncommitted-work pass) an escaped backtick or \$( is text, a ( in a quoted word is not
 # a subshell, and a string given to a shell, ssh or docker is wrapped in RAN_OPEN and RAN_CLOSE, so that a cd or
@@ -194,16 +202,19 @@ mask_quoted_strict() {
 }
 mask_quoted() {
   if $STRICT_PROSE; then mask_quoted_strict "$@"; return; fi
-  local body="$1" kind="$2" rep
+  local body="$1" kind="$2" rep written="$WRITTEN"
   if [[ "$kind" == dq && ( "$body" == *'$('* || "$body" == *'`'* ) ]]; then
     mask "$body"
     rep="$MASKED"
+    # Only escaped openers: the string is prose, nothing in it runs.
+    if ! [[ "$body" =~ $OPENER_RE ]]; then WRITTEN="$written"; fi
   elif [[ "$body" != *[[:space:]]* ]]; then
     rep="$body"
   elif [[ " $seg " =~ $EXEC_RE ]]; then
     rep=${body//"$BSNL"/ }
   else
     rep='""'
+    if [[ "$seg" =~ $WRITES_RE ]]; then WRITTEN+="$body$WRITTEN_END"; fi
   fi
   out+="$rep"
   seg+="$rep"
@@ -823,12 +834,32 @@ deny_if "docker prune of all images or volumes"   "docker${SP}+(system${SP}+prun
 
 # --- SQL: only when a SQL client is actually invoked (so commit messages that merely mention it pass) ---
 # A command too long to be masked is checked raw here: its quote characters end the DELETE pattern.
+# What may stand between a pipe and the client that reads it: an assignment, a cd or set, or a command that runs
+# another one. Only the options listed take a value, so that xargs -0 grep -l psql is not a client.
+CLIENT_PATH="([^[:space:];&|]*/)?"
+ASSIGN_RE="[a-z_][a-z0-9_]*=(\\\$\\([^)]*\\)|[^[:space:]])*${SP}+"
+RUN_OPT="(-[ughpcdinl]${SP}+[^-[:space:];&|][^[:space:];&|]*|-[^[:space:];&|]+|[0-9]+[smhd]?)${SP}+"
+RUNNERS="(cd|set)${SP}[^;&|]*(;|&&)[[:space:];]*|${CLIENT_PATH}(sudo|env|command|exec|xargs|nohup|time|timeout|(ba|z|da|k)?sh)${SP}+(${RUN_OPT}|${ASSIGN_RE})*|${CLIENT_PATH}(docker|docker-compose|podman|kubectl)${SP}+([^;&|]*${SP})?(exec|run)${SP}+([^;&|]*${SP})?|${CLIENT_PATH}ssh${SP}+([^;&|]*${SP})?"
+CLIENT_RE="${CLIENT_PATH}(${SQL_CLIENTS})([][:space:];&|)}<>\`]|\$)"
+PIPED_CLIENT_RE="(^|[^|>])\\|&?[[:space:]({;]*(${ASSIGN_RE}|${RUNNERS})*${CLIENT_RE}"
+HERE_STRING_CLIENT_RE="(^|[;&|({])${SP}*((${ASSIGN_RE}|${RUNNERS})*${CLIENT_PATH}(${SQL_CLIENTS})[^;&|]*<<<|<<<${SP}*[^[:space:]]*${SP}+${CLIENT_RE})"
+# deny_sql <what ends a DELETE with no WHERE>: a quote too when the SQL is still inside its command.
+deny_sql() {
+  denyi_if "SQL DROP DATABASE/TABLE/SCHEMA" "drop${SP}+(database|table|schema)"
+  denyi_if "SQL TRUNCATE"                   "truncate${SP}+(table${SP}+)?[a-z_\"]"
+  denyi_if "SQL DELETE without WHERE"       "delete${SP}+from${SP}+[a-z_.\"]+${SP}*($1)"
+}
 MASKED_KEPT="$MASKED"
 if ((${#CMD} > MASK_MAX)); then MASKED="$CMD"; fi
 if hasi "(^|[^a-z])(${SQL_CLIENTS})([^a-z]|\$)"; then
-  denyi_if "SQL DROP DATABASE/TABLE/SCHEMA" "drop${SP}+(database|table|schema)"
-  denyi_if "SQL TRUNCATE"                   "truncate${SP}+(table${SP}+)?[a-z_\"]"
-  denyi_if "SQL DELETE without WHERE"       "delete${SP}+from${SP}+[a-z_.\"]+${SP}*(;|\"|'|\$)"
+  deny_sql ";|\"|'|\$"
+  if [[ -n "$WRITTEN" ]]; then
+    MASKED="$(printf '%s' "$MASKED" | tr '\n' ';')"
+    if hasi "$PIPED_CLIENT_RE" || hasi "$HERE_STRING_CLIENT_RE"; then
+      MASKED="$(printf '%s' "$WRITTEN" | tr '\n' ' ' | sed -e 's/\\n/ /g' -e 's/\\"/"/g' | tr "$WRITTEN_END" '\n')"
+      deny_sql ";|\$"
+    fi
+  fi
 fi
 MASKED="$MASKED_KEPT"
 
