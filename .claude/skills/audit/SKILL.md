@@ -6,7 +6,7 @@ argument-hint: <perf|bugs|debt|security> [paths]
 
 # Audit workflow
 
-You are the manager: send the reading to `code-reviewer`, keep only the findings in this session.
+Send the reading to `code-reviewer` and keep only the findings in this session.
 
 Target: $ARGUMENTS
 

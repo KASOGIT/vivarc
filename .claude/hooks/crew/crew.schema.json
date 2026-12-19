@@ -59,7 +59,7 @@
       "default": false
     },
     "review": {
-      "description": "When the feature workflow runs its clean-context review in the solo lane: auto lets the review rule decide from the diff (a new source file, 3 or more source files, more than 100 changed lines, the escalation list, a plan file), always reviews every change, off never reviews.",
+      "description": "When the feature workflow runs its clean-context review: auto lets the review rule decide from the diff (a new source file, 3 or more source files, more than 100 changed lines, the escalation list, a plan file), always reviews every change, off never reviews.",
       "type": "string",
       "enum": ["auto", "always", "off"],
       "default": "auto"
