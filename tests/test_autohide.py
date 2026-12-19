@@ -20,6 +20,22 @@ class Delays(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class Changes(unittest.TestCase):
+    WANT = {"vivaldi.biscuit.auto_hide_close_delay": 150, "vivaldi.biscuit.auto_hide_closing_animation_speed": 150}
+
+    def test_a_window_that_finds_the_delays_in_place_writes_nothing(self):
+        self.assertEqual(js("autohide.changes(current, want)", current=self.WANT, want=self.WANT), {})
+
+    def test_only_the_delay_that_differs_is_written(self):
+        current = {**self.WANT, "vivaldi.biscuit.auto_hide_close_delay": 800}
+        self.assertEqual(js("autohide.changes(current, want)", current=current, want=self.WANT),
+                         {"vivaldi.biscuit.auto_hide_close_delay": 150})
+
+    def test_a_delay_vivaldi_does_not_report_is_written(self):
+        self.assertEqual(js("autohide.changes({}, want)", want=self.WANT), self.WANT)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class Releasable(unittest.TestCase):
     def test_a_clicked_button_gives_up_its_focus(self):
         self.assertTrue(js("autohide.releasable({ tagName: 'BUTTON' })"))

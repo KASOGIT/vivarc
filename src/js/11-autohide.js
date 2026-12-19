@@ -14,6 +14,9 @@
 
   const prefs = (delay) => ({ [CLOSE_DELAY]: delay, [CLOSING_SPEED]: Math.min(CLOSING_MS, delay) });
 
+  // What to write: every window runs this at load, and the delays are nearly always in place already.
+  const changes = (current, want) => Object.fromEntries(Object.entries(want).filter(([path, value]) => current[path] !== value));
+
   // Focus that Vivarc may take away from the bar: not nothing, and not somewhere the user types.
   const releasable = (el) => {
     const tag = el?.tagName;
@@ -22,23 +25,21 @@
     return true;
   };
 
-  const api = { prefs, releasable, CLOSE_DELAY, CLOSING_SPEED };
+  const api = { prefs, changes, releasable, CLOSE_DELAY, CLOSING_SPEED };
   window.__vm.autohide = api;
   if (!window.__vm.settings?.get || typeof vivaldi === "undefined") return;
 
   const { settings } = window.__vm;
   const delay = () => settings.get("hideDelay");
 
-  let written = null;
   let pending = null;
-  const write = () => {
-    const want = prefs(delay());
-    const key = JSON.stringify(want);
-    if (key === written) return;
-    written = key;
-    for (const [path, value] of Object.entries(want)) {
-      Promise.resolve(vivaldi.prefs.set({ path, value })).catch((e) => console.warn("[vivarc] auto-hide delay:", e));
-    }
+  const write = async () => {
+    try {
+      const want = prefs(delay());
+      const current = {};
+      for (const path of Object.keys(want)) current[path] = (await vivaldi.prefs.get(path))?.value;
+      for (const [path, value] of Object.entries(changes(current, want))) await vivaldi.prefs.set({ path, value });
+    } catch (e) { console.warn("[vivarc] auto-hide delay:", e); }
   };
   settings.onChange(() => { clearTimeout(pending); pending = setTimeout(write, 250); }); // a slider drag writes once
   write();
