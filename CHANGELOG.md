@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fix: the hidden sidebar (Cmd+S) slides away as soon as the pointer leaves it. It waited about a second, and after a click on back, reload, Downloads or a profile chip it often stayed open until you moved over it and out again. **Vivarc Settings** > **Sidebar** has an **Auto-hide after** slider (100 to 1500 ms, 150 by default; Vivaldi's own is 800). Vivaldi uses the same delay for every bar that auto-hides, the panel bar included, and uninstalling Vivarc puts back the delay you had. The sidebar still stays while you type in the address bar or a menu is open (#162).
+
 ## 0.1.44 - 2026-12-11
 - **Link rules**: links opened from another app (Mail, Slack, Finicky...) go to the space a rule names, like Arc's Air Traffic Control. On a page, run **Always Open This Site Here** in the command bar to send that site's links to the space on screen; **Link Rules** lists your rules and Enter removes one. If Vivaldi has not lost focus once since it started, the first outside link is not routed (#252).
 - **Import from Arc in one step**: run `./vivarc.py import-arc`, then **Import from Arc** in the command bar (type `import`). Each Arc space becomes an `Arc - <space>` folder with Favorites, Pinned (folder tree kept) and Unpinned. Running it again skips the spaces already imported (#250).
