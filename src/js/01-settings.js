@@ -33,6 +33,8 @@
       default: false },
     { key: "archiveHours", section: "Tabs", type: "range", min: 1, max: 168, step: 1, default: 12, unit: " h", needs: "archive",
       label: "Archive after", low: "1 hour", high: "7 days" },
+    { key: "backCloses", section: "Tabs", label: "Back closes opened tabs", hint: "Going back on a tab a link opened, with no page to go back to, closes it and returns to the page it came from, like Arc.",
+      default: true, onClass: "vm-back-closes" },
     { key: "closeAwayPin", section: "Tabs", label: "Close navigated pinned tabs",
       hint: "The – button on a pinned tab that navigated away closes the tab instead of separating it. The pin stays, and Separate stays in the right-click menu.",
       default: false },

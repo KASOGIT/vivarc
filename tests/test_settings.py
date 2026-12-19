@@ -16,7 +16,7 @@ def resolve(config=None, saved=None):
 class Resolve(unittest.TestCase):
     def test_without_anything_saved_the_defaults_apply(self):
         self.assertEqual(resolve(), {"glass": False, "glassOpacity": 55, "spaceGradient": True, "density": "default", "corners": "default", "motion": "full", "urlBar": False, "commandBarAddress": False, "spaceBar": True, "compactBottomBar": True, "searchSuggestions": True,
-                                    "archive": False, "archiveHours": 12, "closeAwayPin": False, "updateCheck": True, "releaseNotes": True,
+                                    "archive": False, "archiveHours": 12, "backCloses": True, "closeAwayPin": False, "updateCheck": True, "releaseNotes": True,
                                     "peek": True, "peekPinned": True, "peekShortcut": "alt", "peekDim": True})
 
     def test_the_install_config_sets_the_starting_point(self):
@@ -284,6 +284,7 @@ class Hints(unittest.TestCase):
         "compactBottomBar": "A tighter row for profiles and downloads.",
         "archive": "Close tabs left unopened, like Arc. Pins, favorites and tabs playing sound stay.",
         "archiveHours": None,
+        "backCloses": "Going back on a tab a link opened, with no page to go back to, closes it and returns to the page it came from, like Arc.",
         "closeAwayPin": "The – button on a pinned tab that navigated away closes the tab instead of separating it. The pin stays, and Separate stays in the right-click menu.",
         "peek": "Open some links in a floating window over the page. Esc closes it.",
         "peekPinned": "A link to another site opens in the preview, like Arc.",

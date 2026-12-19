@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Back closes a tab a link opened, like Arc.** On a tab opened from a link on another tab (a link that opens a new tab, or Cmd+click), going back when there is no page to go back to closes the tab and returns you to the page the link was on. It works from the Back button, Vivaldi's Back shortcut (Cmd+Left; Alt+Left on Windows), and its Back mouse gesture (not Cmd+[, the rocker gesture or a two-finger trackpad swipe). Tabs you opened yourself, pinned links, favorites and split views are never closed this way, and a shortcut typed in a text field is left to the field. Turn it off with **Back closes opened tabs** in Vivarc Settings. Thanks @groenroos (#164).
+
 ## 0.1.44 - 2026-12-11
 - **Link rules**: links opened from another app (Mail, Slack, Finicky...) go to the space a rule names, like Arc's Air Traffic Control. On a page, run **Always Open This Site Here** in the command bar to send that site's links to the space on screen; **Link Rules** lists your rules and Enter removes one. If Vivaldi has not lost focus once since it started, the first outside link is not routed (#252).
 - **Import from Arc in one step**: run `./vivarc.py import-arc`, then **Import from Arc** in the command bar (type `import`). Each Arc space becomes an `Arc - <space>` folder with Favorites, Pinned (folder tree kept) and Unpinned. Running it again skips the spaces already imported (#250).
