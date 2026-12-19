@@ -931,7 +931,12 @@ def snapshot_new_keys(data):
         prefs_path = os.path.join(data, directory, "Preferences")
         if not os.path.exists(prefs_path) or all(".".join(path) in kept for path in TOUCHED):
             continue
-        keep_new_keys(kept, _snapshot(read_json(prefs_path)))
+        try:
+            prefs = read_json(prefs_path)
+        except (OSError, ValueError) as error:
+            warn(f"Could not read the Preferences of {directory} ({error}): skipped it. Run this again once Vivaldi opens that profile.")
+            continue
+        keep_new_keys(kept, _snapshot(prefs))
         changed = True
     if changed:
         save_state(state)

@@ -198,6 +198,24 @@ class InstallFlow(unittest.TestCase):
         self.run_cli("uninstall")
         self.assertEqual(self.prefs("Default"), before)
 
+    def test_apply_skips_a_profile_whose_preferences_cannot_be_read(self):
+        before = self.prefs("Profile 1")
+        self.run_cli("install", "--no-peek")
+        self.forget_delays_in_snapshot()
+        with open(os.path.join(self.data, "Default", "Preferences"), "w") as f:
+            f.write("{broken")
+        with open(os.path.join(self.res, "window.html"), "w") as f:
+            f.write("<html><body>\n</body></html>\n")  # a Vivaldi update removed the mod
+        with mock.patch.object(vivarc, "warn") as warn:
+            self.run_cli("apply")
+        self.assertIn("Default", warn.call_args[0][0])
+        with open(os.path.join(self.res, "window.html")) as f:
+            self.assertIn("vivarc", f.read())
+        self.set_delays_at_runtime("Profile 1")
+        os.remove(os.path.join(self.data, "Default", "Preferences"))
+        self.run_cli("uninstall")
+        self.assertEqual(self.prefs("Profile 1"), before)
+
     def test_uninstall_removes_the_delays_from_a_profile_the_js_configured_on_its_own(self):
         self.run_cli("install", "--no-peek")
         os.makedirs(os.path.join(self.data, "Profile 2"))
