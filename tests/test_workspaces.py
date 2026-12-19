@@ -64,6 +64,32 @@ class WhichSpace(unittest.TestCase):
         tabs = [blank, tab(3, 5, active=True), tab(4, 7, accessed=60)]
         self.assertIsNone(js("workspaces.successor(tabs, [3])", tabs=tabs))
 
+    def test_closing_the_last_page_of_a_space_lands_on_its_blank_landing_tab_first(self):
+        blank = {**tab(2, 5, accessed=50), "url": "vivaldi://vivaldi-webui/startpage"}
+        tabs = [blank, tab(3, 5, active=True), tab(4, 7, accessed=60)]
+        self.assertEqual(js("workspaces.landing(tabs, [3])", tabs=tabs)["tab"]["id"], 2)
+
+    def test_closing_the_only_tab_of_a_space_asks_for_a_new_landing_tab_first(self):
+        tabs = [tab(3, 5, active=True), tab(4, 7, accessed=60)]
+        self.assertEqual(js("workspaces.landing(tabs, [3])", tabs=tabs), {"create": True})
+
+    def test_closing_every_tab_of_a_space_asks_for_a_new_landing_tab_first(self):
+        blank = {**tab(2, 5, accessed=50), "url": "vivaldi://vivaldi-webui/startpage"}
+        tabs = [blank, tab(3, 5, active=True), tab(4, 7, accessed=60)]
+        self.assertEqual(js("workspaces.landing(tabs, [2, 3])", tabs=tabs), {"create": True})
+
+    def test_closing_the_only_tab_of_the_default_space_asks_for_a_new_landing_tab_first(self):
+        tabs = [tab(3, active=True), tab(4, 7, accessed=60)]
+        self.assertEqual(js("workspaces.landing(tabs, [3])", tabs=tabs), {"create": True})
+
+    def test_closing_needs_no_landing_tab_while_a_page_of_the_space_stays_open(self):
+        tabs = [tab(1, 5, accessed=10), tab(3, 5, active=True, accessed=40), tab(4, 7, accessed=50)]
+        self.assertIsNone(js("workspaces.landing(tabs, [3])", tabs=tabs))
+
+    def test_closing_an_inactive_tab_needs_no_landing_tab(self):
+        tabs = [tab(1, 5, active=True), tab(2, 7)]
+        self.assertIsNone(js("workspaces.landing(tabs, [2])", tabs=tabs))
+
     def test_a_tab_belongs_to_the_workspace_vivaldi_stored_in_its_data(self):
         self.assertEqual(js("workspaces.of(t)", t=tab(1, WORK["id"])), WORK["id"])
 

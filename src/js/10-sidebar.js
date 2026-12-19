@@ -15,14 +15,22 @@
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
   // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, a page of
-  // its space is activated first, so Vivaldi never shows another space in between (workspaces.successor).
+  // its space is activated first, so Vivaldi never shows another space in between (workspaces.successor). With no
+  // page left, the space's blank landing tab, or a new one, takes the focus and the command bar opens on it
+  // (workspaces.landing).
   const closeTabs = async (ids) => {
     const list = [].concat(ids);
+    let landing = null;
     if (state.workspaces?.length) {
-      const next = spacesOf.successor(window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true })), list);
+      const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
+      const next = spacesOf.successor(tabs, list);
+      landing = spacesOf.landing(tabs, list);
       if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
+      else if (landing?.tab) await chrome.tabs.update(landing.tab.id, { active: true }).catch(() => {});
+      else if (landing) await chrome.tabs.create({}).catch(() => {});
     }
-    return chrome.tabs.remove(list);
+    await chrome.tabs.remove(list);
+    if (landing) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
   };
   window.__vm.closeTabs = closeTabs;
   let panel = null;
