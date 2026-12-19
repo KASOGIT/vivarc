@@ -47,3 +47,27 @@ class Keys(unittest.TestCase):
     def test_single_keys_are_left_out(self):
         self.assertEqual(run_js("13-back.js", "back.backKeys(['backspace', 'z', 'alt+left'], 'win')"), ["alt+left"])
 
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
+class DisabledBackAt(unittest.TestCase):
+    """A disabled Back button at (10, 10), 30 by 30, in a toolbar."""
+
+    def hit(self, target, x=20, y=20, disabled=True):
+        return run_js("13-back.js", """(() => {
+          const button = { matches: () => disabled, querySelector: () => null,
+            getBoundingClientRect: () => ({ left: 10, top: 10, right: 40, bottom: 40, width: 30 }) };
+          const targets = { toolbar: { contains: (el) => el === button }, elsewhere: { contains: () => false } };
+          return back.disabledBackAt(targets[target], x, y, [button]) === button;
+        })()""", target=target, x=x, y=y, disabled=disabled)
+
+    def test_a_click_that_falls_through_to_the_toolbar_is_back(self):
+        self.assertTrue(self.hit("toolbar"))
+
+    def test_a_click_on_something_covering_the_button_is_not_back(self):
+        self.assertFalse(self.hit("elsewhere"))  # a menu, its shield, the floating URL bar
+
+    def test_a_click_beside_the_button_is_not_back(self):
+        self.assertFalse(self.hit("toolbar", x=60))
+
+    def test_an_enabled_back_button_is_left_to_vivaldi(self):
+        self.assertFalse(self.hit("toolbar", disabled=False))

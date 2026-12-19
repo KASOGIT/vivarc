@@ -1,8 +1,9 @@
 // Arc's Back on an opened tab: when a link opened the tab (target=_blank, window.open, Cmd+click) and the tab has
 // no page to go back to, Back closes it and returns to the tab the link was on. Vivaldi does nothing there.
 // Back reaches Vivarc three ways: the toolbar button (disabled, so its click falls through to the toolbar, see
-// vivarc.css), Vivaldi's Back shortcut, and its mouse and rocker gestures. A trackpad swipe is not covered: Chromium
-// handles it without asking Vivaldi, and with no page to go back to it reports nothing.
+// vivarc.css), Vivaldi's Back shortcut, and its Back mouse gesture. The rocker gesture is not covered: Vivaldi can map
+// it to another command. Neither is a trackpad swipe: Chromium handles it without asking Vivaldi, and with no page to
+// go back to it reports nothing.
 (() => {
   // The decision, kept pure for the tests. source: the tab the link was on, if it is still open. noHistory: the tab
   // cannot go back, read before Vivaldi acts on the same Back. kept: a pin, favorite, split view or Peek tab.
@@ -22,7 +23,15 @@
   const EDITING = `(() => { const a = document.activeElement;
     return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(a.tagName)); })()`;
 
-  window.__vm.back = { shouldClose, comboKey, backKeys };
+  // The disabled Back button a click at x, y was meant for. Only a click that fell through to the toolbar behind the
+  // button counts: a menu, its shield or the floating URL bar over that spot does not contain it.
+  const disabledBackAt = (target, x, y, buttons) => buttons.find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && target.contains(el) &&
+      (el.matches(":disabled") || !!el.querySelector("button:disabled"));
+  }) ?? null;
+
+  window.__vm.back = { shouldClose, comboKey, backKeys, disabledBackAt };
   if (!window.__vm.store) return;
 
   const { settings, pins, peek, tilingOf, platform } = window.__vm;
@@ -98,24 +107,17 @@
     });
   } catch (_) {}
 
-  // Mouse gestures and the rocker gesture (hold right, click left), when they are on in Vivaldi.
+  // Mouse gestures, when they are on in Vivaldi.
   try {
     vivaldi.tabsPrivate.onMouseGesture.addListener((windowId, _x, _y, directions) => {
       if (windowId === window.vivaldiWindowId && gestures.includes(String(directions))) onBack();
-    });
-    vivaldi.tabsPrivate.onRockerGesture.addListener((windowId, isLeft) => {
-      if (windowId === window.vivaldiWindowId && isLeft) onBack();
     });
   } catch (_) {}
 
   // A click on the disabled Back button lands on the toolbar behind it; find the button by position.
   document.addEventListener("click", (e) => {
     if (e.button !== 0 || !settings.get("backCloses")) return;
-    const hit = [...document.querySelectorAll('[data-name="Back"]')].find((el) => {
-      const r = el.getBoundingClientRect();
-      return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    });
-    if (!hit || !(hit.matches(":disabled") || hit.querySelector("button:disabled"))) return;
+    if (!disabledBackAt(e.target, e.clientX, e.clientY, [...document.querySelectorAll('[data-name="Back"]')])) return;
     activeTab().then((tab) => tab && tryClose(tab.id, true));
   }, true);
 })();
