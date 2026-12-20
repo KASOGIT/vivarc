@@ -57,10 +57,13 @@ class ProfileChips(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class PreviousAndNext(unittest.TestCase):
+    """The arrows step through the profiles that are open; `open` lists the paths that have a window."""
     PROFILES = [profile("C", "/p/3"), profile("A", "/p/1"), profile("B", "/p/2", active=True)]
+    ALL = ["/p/1", "/p/2", "/p/3"]
 
-    def path(self, combo, profiles=None):
-        return js("spaces.pathForShortcut(profiles, combo)", profiles=profiles or self.PROFILES, combo=combo)
+    def path(self, combo, profiles=None, open=None):
+        return js("spaces.pathForShortcut(profiles, combo, open)", profiles=profiles or self.PROFILES, combo=combo,
+                  open=self.ALL if open is None else open)
 
     def test_cmd_ctrl_right_goes_to_the_next_profile_by_name(self):
         self.assertEqual(self.path("ctrl+meta+right"), "/p/3")
@@ -79,11 +82,37 @@ class PreviousAndNext(unittest.TestCase):
         self.assertEqual(self.path("ctrl+meta+right", two), "/p/2")
         self.assertEqual(self.path("ctrl+meta+left", two), "/p/2")
 
+    def test_a_closed_profile_is_skipped(self):
+        four = [profile("A", "/p/1", active=True), profile("B", "/p/2"), profile("C", "/p/3"), profile("D", "/p/4")]
+        self.assertEqual(self.path("ctrl+meta+right", four, open=["/p/1", "/p/3"]), "/p/3")
+        self.assertEqual(self.path("ctrl+meta+left", four, open=["/p/1", "/p/3"]), "/p/3")
+
+    def test_it_wraps_past_closed_profiles(self):
+        self.assertEqual(self.path("ctrl+meta+right", open=["/p/1", "/p/2"]), "/p/1")
+        self.assertEqual(self.path("ctrl+meta+left", open=["/p/2", "/p/3"]), "/p/3")
+
+    def test_nothing_happens_when_no_other_profile_is_open(self):
+        for combo in ("ctrl+meta+right", "ctrl+meta+left"):
+            self.assertIsNone(self.path(combo, open=["/p/2"]))
+            self.assertIsNone(self.path(combo, open=[]))
+
+    def test_the_profile_on_screen_counts_as_open_even_when_it_is_not_listed(self):
+        self.assertEqual(self.path("ctrl+meta+right", open=["/p/1"]), "/p/1")
+
+    def test_the_number_keys_still_open_a_closed_profile(self):
+        self.assertEqual(self.path("ctrl+meta+3", open=["/p/2"]), "/p/3")
+        self.assertEqual(self.path("ctrl+meta+1", open=["/p/2", "/p/3"]), "/p/1")
+
     def test_nothing_happens_without_a_second_profile_or_with_other_modifiers(self):
         self.assertIsNone(self.path("ctrl+meta+right", [profile("A", "/p/1", active=True)]))
         self.assertIsNone(self.path("meta+right"))
         self.assertIsNone(self.path("ctrl+meta+shift+right"))
         self.assertIsNone(self.path("ctrl+meta+up"))
+
+    def test_only_the_arrows_need_to_know_which_profiles_are_open(self):
+        steps = {"ctrl+meta+right": 1, "ctrl+meta+left": -1, "ctrl+meta+1": 0, "ctrl+meta+up": 0, "meta+right": 0}
+        for combo, step in steps.items():
+            self.assertEqual(js("spaces.stepOf(combo)", combo=combo), step, combo)
 
     def test_cmd_option_arrows_belong_to_the_spaces_not_the_profiles(self):
         self.assertIsNone(self.path("alt+meta+right"))
@@ -97,8 +126,8 @@ class WindowsProfileKeys(unittest.TestCase):
 
     def path(self, combo):
         import vivarc
-        return run_js("06-spaces.js", "spaces.pathForShortcut(profiles, combo)", _vm={"keys": vivarc.KEYS["win"]},
-                      profiles=self.PROFILES, combo=combo)
+        return run_js("06-spaces.js", "spaces.pathForShortcut(profiles, combo, open)", _vm={"keys": vivarc.KEYS["win"]},
+                      profiles=self.PROFILES, combo=combo, open=["/p/1", "/p/2", "/p/3"])
 
     def test_ctrl_alt_shift_arrows_go_to_the_previous_and_next_profile(self):
         self.assertEqual(self.path("ctrl+alt+shift+right"), "/p/3")
