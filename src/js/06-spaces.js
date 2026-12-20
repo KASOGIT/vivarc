@@ -23,28 +23,92 @@
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   };
 
-  // The profile modifiers (Cmd+Ctrl on macOS, Ctrl+Alt+Shift on Windows) + Left/Right go to the previous/next
-  // profile (wrapping); + 1..9 opens the nth chip, unless it is the profile already open.
-  const pathForShortcut = (profiles, combo) => {
+  // The profile modifiers (Cmd+Ctrl on macOS, Ctrl+Alt+Shift on Windows) plus one other key: that key, or null.
+  const keyWithMods = (combo) => {
     const split = (s) => String(s).toLowerCase().split("+").map((k) => k.trim()).filter(Boolean);
     const mods = split(window.__vm.keys?.profileMods || "ctrl+meta");
     const keys = split(combo);
-    const chips = profileChips(profiles);
     const rest = keys.filter((k) => !mods.includes(k));
-    if (keys.length !== mods.length + 1 || rest.length !== 1) return null;
-    const digit = rest.find((k) => /^[1-9]$/.test(k));
-    if (digit) {
-      const chip = chips[Number(digit) - 1];
-      return chip && !chip.active ? chip.path : null;
-    }
-    const step = rest[0] === "right" ? 1 : rest[0] === "left" ? -1 : 0;
-    const at = chips.findIndex((c) => c.active);
-    if (!step || chips.length < 2 || at === -1) return null;
-    return chips[(at + step + chips.length) % chips.length].path;
+    return keys.length === mods.length + 1 && rest.length === 1 ? rest[0] : null;
   };
 
-  const stepOf = () => null;
-  const presence = () => ({ ask: async () => [] });
+  const stepOf = (combo) => ({ right: 1, left: -1 })[keyWithMods(combo)] || 0;
+
+  // Left/Right go to the previous/next profile that is open (wrapping; `open` lists their paths, see `presence`);
+  // 1..9 opens the nth chip, open or not, unless it is the profile on screen.
+  const pathForShortcut = (profiles, combo, open) => {
+    const chips = profileChips(profiles);
+    const key = keyWithMods(combo);
+    if (/^[1-9]$/.test(key)) {
+      const chip = chips[Number(key) - 1];
+      return chip && !chip.active ? chip.path : null;
+    }
+    const step = stepOf(combo);
+    if (!step) return null;
+    const reachable = chips.filter((c) => c.active || open.includes(c.path));
+    const at = reachable.findIndex((c) => c.active);
+    if (reachable.length < 2 || at === -1) return null;
+    return reachable[(at + step + reachable.length) % reachable.length].path;
+  };
+
+  // Which profiles have a window open. Vivaldi does not say, and its messages, shared data and mutexes stop at the
+  // profile, so the windows ask each other through a preference that all profiles share: "who" gets a "here" from
+  // every open window. The preference is the version of a custom browser brand, which Vivaldi reads only when the user
+  // has set such a brand; then it is left alone and nobody is asked. It is empty again after each question.
+  const CHANNEL = "vivaldi.ClientHintsCustomBrandVersion";
+  const BRAND = "vivaldi.ClientHintsBrand";
+  const CUSTOM_BRAND = 2;
+  const ANSWER_MS = 150; // answers take about 1 ms; a closed profile never answers
+
+  // `ownPath` returns this window's profile path, or null for a window that must not count (a private one).
+  const presence = (prefs, ownPath) => {
+    const self = Math.random().toString(36).slice(2);
+    let count = 0;
+    let pending = null;
+    let asking = null;
+    const send = (value) => prefs.set({ path: CHANNEL, value });
+
+    prefs.onChanged.addListener((path, change) => {
+      if (path !== CHANNEL) return;
+      const [, kind, id, from] = /^vivarc:(who|here):([^:]+):(.*)$/.exec(change?.value) || [];
+      if (kind === "who" && !id.startsWith(self)) {
+        const own = ownPath();
+        if (own) send(`vivarc:here:${id}:${own}`);
+      } else if (kind === "here" && id === pending?.id) {
+        pending.answer(from);
+      } else if (kind === "here" && id.startsWith(self)) {
+        send(""); // too late to count, but it must not stay in the preference
+      }
+    });
+
+    const askAll = async (expected) => {
+      const read = async (path) => (await prefs.get(path))?.value;
+      const [current, brand] = await Promise.all([read(CHANNEL), read(BRAND)]);
+      if (brand === CUSTOM_BRAND || (current && !current.startsWith("vivarc:"))) return [];
+      const id = `${self}-${++count}`;
+      const open = new Set();
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, ANSWER_MS);
+        pending = { id, answer: (path) => {
+          open.add(path);
+          if (!expected.every((p) => open.has(p))) return;
+          clearTimeout(timer);
+          resolve();
+        } };
+        send(`vivarc:who:${id}:`);
+      });
+      pending = null;
+      send("");
+      return [...open];
+    };
+
+    // The paths of the open profiles; returns early once every `expected` one has answered.
+    const ask = (expected) => {
+      asking ||= askAll(expected).finally(() => { asking = null; });
+      return asking;
+    };
+    return { ask };
+  };
 
   const wantsAccountButton = (profiles) => profileChips(profiles).length === 0;
 
