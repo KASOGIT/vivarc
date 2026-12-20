@@ -113,6 +113,7 @@ Every Vivaldi update on Windows installs into a new folder, which leaves Vivarc 
 - **Already used `sudo`?** Run `sudo chown -R "$(whoami)" ~/.vivarc` once, then paste the install line again (without `sudo`).
 - **"Vivaldi not found":** Vivarc looks in `/Applications/Vivaldi.app` (Windows: `%LOCALAPPDATA%\Vivaldi\Application`, then `Program Files`). If yours is elsewhere, use the developer install below with `--app` (on Windows, the folder that contains `vivaldi.exe`, or `vivaldi.exe` itself; a portable copy without version folders works too). The Update and Uninstall launchers remember the `--app` and `--data-dir` you installed with.
 - **Windows: "Cannot write into ... Vivaldi" or "Python was not found":** Vivaldi installed for all users lives under Program Files, which needs an administrator terminal; reinstalling Vivaldi for your user only avoids that. "Python was not found" means only the Microsoft Store shortcut is there: install Python as in step 1.
+- **A browser agent (Claude in Chrome and similar) makes tabs vanish or switches your space:** its tabs belong to the space they open in, so they leave the sidebar when you switch space, and each time the agent brings one to the front, Vivarc follows it back to that space. Give the agent its own Vivaldi window (Cmd+N, Ctrl+N on Windows) and start it there: spaces are per window, so its tabs never move yours.
 
 </details>
 
