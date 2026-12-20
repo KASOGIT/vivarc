@@ -60,20 +60,20 @@
   const CUSTOM_BRAND = 2;
   const ANSWER_MS = 150; // answers take about 1 ms; a closed profile never answers
 
-  // `ownPath` returns this window's profile path, or null for a window that must not count (a private one).
-  const presence = (prefs, ownPath) => {
+  // `own` returns this window's profile path, or null for a window that must not count (a private one).
+  const presence = (prefs, own) => {
     const self = Math.random().toString(36).slice(2);
     let count = 0;
     let pending = null;
     let asking = null;
     const send = (value) => prefs.set({ path: CHANNEL, value });
 
-    prefs.onChanged.addListener((path, change) => {
-      if (path !== CHANNEL) return;
+    prefs.onChanged.addListener((changed, change) => {
+      if (changed !== CHANNEL) return;
       const [, kind, id, from] = /^vivarc:(who|here):([^:]+):(.*)$/.exec(change?.value) || [];
       if (kind === "who" && !id.startsWith(self)) {
-        const own = ownPath();
-        if (own) send(`vivarc:here:${id}:${own}`);
+        const path = own();
+        if (path) send(`vivarc:here:${id}:${path}`);
       } else if (kind === "here" && id === pending?.id) {
         pending.answer(from);
       } else if (kind === "here" && id.startsWith(self)) {
@@ -84,7 +84,10 @@
     const askAll = async (expected) => {
       const read = async (path) => (await prefs.get(path))?.value;
       const [current, brand] = await Promise.all([read(CHANNEL), read(BRAND)]);
-      if (brand === CUSTOM_BRAND || (current && !current.startsWith("vivarc:"))) return [];
+      if (brand === CUSTOM_BRAND || (current && !current.startsWith("vivarc:"))) {
+        console.warn("[vivarc] a custom browser brand is set: the profile arrows are off");
+        return [];
+      }
       const id = `${self}-${++count}`;
       const open = new Set();
       await new Promise((resolve) => {
@@ -110,8 +113,18 @@
     return { ask };
   };
 
-  const shortcutTarget = async () => undefined;
-  const ownPath = () => undefined;
+  // A private window alone does not make its profile open: switching to it would open a new window.
+  const ownPath = (win, profiles) => (win && !win.incognito && profiles.find((p) => p.active)?.path) || null;
+
+  // The path a shortcut goes to, or null. `ask` (see `presence`) is called only for the arrows.
+  const shortcutTarget = async (profiles, combo, ask) => {
+    const others = profileChips(profiles).filter((c) => !c.active).map((c) => c.path);
+    let open = [];
+    if (stepOf(combo) && others.length) {
+      try { open = await ask(others); } catch (e) { console.warn("[vivarc] cannot tell which profiles are open:", e); }
+    }
+    return pathForShortcut(profiles, combo, open);
+  };
 
   const wantsAccountButton = (profiles) => profileChips(profiles).length === 0;
 

@@ -872,8 +872,7 @@
   const openProfile = (path) => vivaldi.runtimePrivate.openNamedProfile(path, (ok) => {
     if (!ok) console.warn("[vivarc] could not open profile", path);
   });
-  const otherProfiles = () => window.__vm.spaces.profileChips(state.profiles).filter((chip) => !chip.active);
-  window.__vm.otherProfiles = otherProfiles;
+  window.__vm.otherProfiles = () => window.__vm.spaces.profileChips(state.profiles).filter((chip) => !chip.active);
   window.__vm.openProfile = openProfile;
 
   const profileChip = (chip, index) => {
@@ -1708,14 +1707,11 @@
     }, 3000);
     try {
       vivaldi.runtimePrivate.onProfilesUpdated.addListener(loadProfiles);
-      // A private window alone does not make its profile open: switching to it would open a new window.
-      let countsAsOpen = false;
-      chrome.windows.getCurrent().then((win) => { countsAsOpen = !win.incognito; }).catch(() => {});
-      const peers = window.__vm.spaces.presence(vivaldi.prefs, () => (countsAsOpen ? state.profiles.find((p) => p.active)?.path : null));
+      let ownWindow = null;
+      chrome.windows.getCurrent().then((win) => { ownWindow = win; }).catch(() => {});
+      const peers = window.__vm.spaces.presence(vivaldi.prefs, () => window.__vm.spaces.ownPath(ownWindow, state.profiles));
       window.__vm.onShortcut(async (key) => {
-        const others = otherProfiles().map((chip) => chip.path);
-        const open = window.__vm.spaces.stepOf(key) && others.length ? await peers.ask(others) : [];
-        const path = window.__vm.spaces.pathForShortcut(state.profiles, key, open);
+        const path = await window.__vm.spaces.shortcutTarget(state.profiles, key, peers.ask);
         if (path) openProfile(path);
       });
     } catch (e) {
