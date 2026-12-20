@@ -872,6 +872,8 @@
   const openProfile = (path) => vivaldi.runtimePrivate.openNamedProfile(path, (ok) => {
     if (!ok) console.warn("[vivarc] could not open profile", path);
   });
+  window.__vm.otherProfiles = () => window.__vm.spaces.profileChips(state.profiles).filter((chip) => !chip.active);
+  window.__vm.openProfile = openProfile;
 
   const profileChip = (chip, index) => {
     const node = el("div", `vm-space-chip${chip.active ? " active" : ""}`);
@@ -1705,8 +1707,11 @@
     }, 3000);
     try {
       vivaldi.runtimePrivate.onProfilesUpdated.addListener(loadProfiles);
-      window.__vm.onShortcut((key) => {
-        const path = window.__vm.spaces.pathForShortcut(state.profiles, key);
+      let ownWindow = null;
+      chrome.windows.getCurrent().then((win) => { ownWindow = win; }).catch(() => {});
+      const peers = window.__vm.spaces.presence(vivaldi.prefs, () => window.__vm.spaces.ownPath(ownWindow, state.profiles));
+      window.__vm.onShortcut(async (key) => {
+        const path = await window.__vm.spaces.shortcutTarget(state.profiles, key, peers.ask);
         if (path) openProfile(path);
       });
     } catch (e) {

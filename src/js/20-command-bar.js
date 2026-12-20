@@ -458,16 +458,20 @@
     return last != null ? chrome.tabs.get(last).catch(() => null) : null;
   };
 
-  const withFolderActions = () => {
-    const pinTo = (window.__vm.pinFolders?.() ?? []).map((f) => ({ label: `Pin to ${f.title || "Untitled"}`, folder: true, tab: true, run: async (tab) => {
+  // Actions built from user data match only from their start (`starts`), so a folder or profile name cannot push the
+  // built-in actions out.
+  const withUserActions = () => {
+    const pinTo = (window.__vm.pinFolders?.() ?? []).map((f) => ({ label: `Pin to ${f.title || "Untitled"}`, starts: [`Pin to ${f.title || "Untitled"}`], tab: true, run: async (tab) => {
       if (await window.__vm.pinTabTo(tab, f.id)) toast(`Pinned to ${f.title || "Untitled"}`);
     } }));
+    const openProfiles = (window.__vm.otherProfiles?.() ?? []).map(({ name, path }) => ({ label: `Open Profile: ${name}`,
+      starts: ["Open Profile: ", "Open Profile ", "Profile: ", "Profile "].map((s) => s + name), run: () => window.__vm.openProfile(path) }));
     const at = ACTIONS.findIndex((a) => a.label === "Add This Tab to Favorites") + 1;
-    return [...ACTIONS.slice(0, at), ...pinTo, ...ACTIONS.slice(at)];
+    return [...ACTIONS.slice(0, at), ...pinTo, ...ACTIONS.slice(at), ...openProfiles];
   };
 
   const matchingActions = async (needle) => {
-    const hits = withFolderActions().filter((a) => a.folder ? a.label.toLowerCase().startsWith(needle)
+    const hits = withUserActions().filter((a) => a.starts ? a.starts.some((s) => s.toLowerCase().startsWith(needle))
       : `${a.label} ${a.words}`.toLowerCase().split(/\s+/).some((w) => w.startsWith(needle)) || a.label.toLowerCase().includes(needle));
     if (!hits.length) return [];
     const tab = hits.some((a) => a.tab) ? await pageBehindBar() : null;
