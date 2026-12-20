@@ -1024,6 +1024,7 @@
 .vm-split-drop { position: fixed; z-index: 100001; background: transparent; app-region: no-drag; }
 .vm-split-zone {
   position: absolute;
+  box-sizing: border-box;
   top: 8px;
   bottom: 8px;
   left: 8px;
@@ -1038,6 +1039,18 @@
 }
 .vm-split-drop[data-side] .vm-split-zone { display: flex; }
 .vm-split-drop[data-side="right"] .vm-split-zone { left: calc(50% + 4px); }
+.vm-split-drop[data-side="top"] .vm-split-zone {
+  right: 8px;
+  bottom: auto;
+  width: auto;
+  height: calc(50% - 12px);
+}
+.vm-split-drop[data-side="bottom"] .vm-split-zone {
+  top: calc(50% + 4px);
+  right: 8px;
+  bottom: 8px;
+  width: auto;
+}
 .vm-split-label {
   display: flex;
   align-items: center;

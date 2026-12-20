@@ -122,16 +122,32 @@
     await Promise.all(peers.map((t) => setExtData(t, { tiling: undefined })));
   };
 
-  // Dropping a tab on the left or right half of the page puts it in a tile group with the active tab. Returns the
-  // tiling to write per tab (null removes it), or null when nothing should happen. A group holds at most 4 tabs. The
-  // dragged tab leaves its own group, which is dissolved when only one tab would remain. Tabs take their order from
+  // Dropping a tab on the left, right, top or bottom of the page puts it in a tile group with the active tab. Returns
+  // the tiling to write per tab (null removes it), or null when nothing should happen. A group holds at most 4 tabs.
+  // The dragged tab leaves its own group, which is dissolved when only one tab would remain. Tabs take their order from
   // tiling.index alone (measured in Vivaldi 8.3).
   const MAX_PANES = 4;
+  const tilingOfExt = (t) => {
+    try { return JSON.parse(t?.vivExtData || "{}").tiling || null; } catch (_) { return null; }
+  };
+  const activeSplitLayout = (active, tabs) => {
+    const own = tilingOfExt(active);
+    if (!own) return null;
+    return tabs.filter((t) => tilingOfExt(t)?.id === own.id).length > 1 ? own.layout : null;
+  };
+  // When the active tab is untiled, the top and bottom quarters choose a column split and the middle left/right halves
+  // choose a row split. An existing split keeps its orientation so the preview matches what Vivaldi will tile.
+  const splitDropSide = (x, y, box, activeLayout = null) => {
+    if (activeLayout === "column") return y < box.top + box.height / 2 ? "top" : "bottom";
+    if (!activeLayout) {
+      const relY = y - box.top;
+      if (relY < box.height * 0.25) return "top";
+      if (relY > box.height * 0.75) return "bottom";
+    }
+    return x < box.left + box.width / 2 ? "left" : "right";
+  };
   const splitDropPlan = ({ active, dragged, side, tabs, newId }) => {
     if (active.id === dragged.id) return null;
-    const tilingOfExt = (t) => {
-      try { return JSON.parse(t.vivExtData || "{}").tiling || null; } catch (_) { return null; }
-    };
     const byIndex = (a, b) => tilingOfExt(a).index - tilingOfExt(b).index;
     const known = (t) => (t.id === active.id ? active : t.id === dragged.id ? dragged : t);
     const inGroup = (id) => tabs.map(known).filter((t) => tilingOfExt(t)?.id === id).sort(byIndex);
@@ -142,8 +158,9 @@
     if (members.length >= MAX_PANES) return null;
     const at = members.findIndex((t) => t.id === active.id);
     const ordered = [...members];
-    ordered.splice(side === "left" ? at : at + 1, 0, dragged);
-    const layout = activeTiling?.layout || "row";
+    const before = side === "left" || side === "top";
+    ordered.splice(before ? at : at + 1, 0, dragged);
+    const layout = activeTiling?.layout || (side === "top" || side === "bottom" ? "column" : "row");
     const plan = ordered.map((t, index) => ({ id: t.id, tiling: { id: newId, layout, type: "selection", index } }));
     if (draggedTiling && draggedTiling.id !== activeTiling?.id) {
       const left = inGroup(draggedTiling.id).filter((t) => t.id !== dragged.id);
@@ -715,7 +732,7 @@
     return true;
   };
 
-  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView, splitDropPlan, splitDrop };
+  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView, activeSplitLayout, splitDropSide, splitDropPlan, splitDrop };
   if (!window.addEventListener || !window.__vm?.onShortcut) return;
 
   window.addEventListener("vm-open-command-bar", () => open(null));

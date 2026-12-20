@@ -42,6 +42,13 @@ class SplitDropPlan(unittest.TestCase):
         self.assertEqual(plan(a, d, "right", [a, d]),
                          {1: tiling("n", "row", 0), 2: tiling("n", "row", 1)})
 
+    def test_two_untiled_tabs_dropped_top_or_bottom_open_a_column_split(self):
+        a, d = tab(1), tab(2)
+        self.assertEqual(plan(a, d, "top", [a, d]),
+                         {2: tiling("n", "column", 0), 1: tiling("n", "column", 1)})
+        self.assertEqual(plan(a, d, "bottom", [a, d]),
+                         {1: tiling("n", "column", 0), 2: tiling("n", "column", 1)})
+
     def test_dragged_tab_joins_the_active_group_in_a_fresh_group_on_the_right(self):
         a, d, peer = tab(1, "g", index=0), tab(2), tab(3, "g", index=1)
         self.assertEqual(plan(a, d, "right", [a, d, peer, tab(9)]),
@@ -63,6 +70,10 @@ class SplitDropPlan(unittest.TestCase):
                          {1: tiling("n", "column", 0), 2: tiling("n", "column", 1), 3: tiling("n", "column", 2)})
         self.assertEqual(plan(a, d, "left", [a, d, peer]),
                          {2: tiling("n", "column", 0), 1: tiling("n", "column", 1), 3: tiling("n", "column", 2)})
+        self.assertEqual(plan(a, d, "bottom", [a, d, peer]),
+                         {1: tiling("n", "column", 0), 2: tiling("n", "column", 1), 3: tiling("n", "column", 2)})
+        self.assertEqual(plan(a, d, "top", [a, d, peer]),
+                         {2: tiling("n", "column", 0), 1: tiling("n", "column", 1), 3: tiling("n", "column", 2)})
 
     def test_a_stale_one_tab_group_on_the_active_tab_is_not_a_split(self):
         a, d = tab(1, "g", "column", 0), tab(2)
@@ -71,6 +82,8 @@ class SplitDropPlan(unittest.TestCase):
                          {2: tiling("n", "row", 0), 1: tiling("n", "row", 1)})
         self.assertEqual(plan(a, d, "right", tabs),
                          {1: tiling("n", "row", 0), 2: tiling("n", "row", 1)})
+        self.assertEqual(plan(tab(1, "g", "row", 0), d, "top", [tab(1, "g", "row", 0), d]),
+                         {2: tiling("n", "column", 0), 1: tiling("n", "column", 1)})
         self.assertEqual(written(a, d, "left", tabs), [1, 2])
         self.assertEqual(written(a, d, "right", tabs), [1, 2])
 
@@ -84,7 +97,7 @@ class SplitDropPlan(unittest.TestCase):
     def test_full_group_refuses_a_fifth_tab(self):
         group = [tab(1, "g", index=0), tab(3, "g", index=1), tab(4, "g", index=2), tab(5, "g", index=3)]
         d = tab(2)
-        for side in ["left", "right"]:
+        for side in ["left", "right", "top", "bottom"]:
             with self.subTest(side=side):
                 self.assertIsNone(plan(group[0], d, side, group + [d]))
         self.assertEqual(written(group[0], d, "right", group[:3] + [d]), [1, 2, 3, 4])
@@ -128,6 +141,39 @@ class SplitDropPlan(unittest.TestCase):
         a, d = {"id": 1}, {"id": 2}
         self.assertEqual(plan(a, d, "left", [a, d]),
                          {2: tiling("n", "row", 0), 1: tiling("n", "row", 1)})
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the command bar's JavaScript")
+class SplitDropSide(unittest.TestCase):
+    BOX = {"left": 200, "top": 40, "width": 1000, "height": 800}
+
+    def side(self, x, y, active_layout=None):
+        return run_js("20-command-bar.js", "commandBar.splitDropSide(x, y, box, activeLayout)",
+                      x=x, y=y, box=self.BOX, activeLayout=active_layout)
+
+    def layout(self, active, tabs):
+        return run_js("20-command-bar.js", "commandBar.activeSplitLayout(active, tabs)",
+                      active=active, tabs=tabs)
+
+    def test_an_untiled_page_uses_top_and_bottom_quarters_and_middle_left_right_halves(self):
+        self.assertEqual(self.side(700, 100), "top")
+        self.assertEqual(self.side(700, 750), "bottom")
+        self.assertEqual(self.side(400, 440), "left")
+        self.assertEqual(self.side(900, 440), "right")
+
+    def test_a_row_split_only_offers_left_and_right(self):
+        self.assertEqual(self.side(400, 100, "row"), "left")
+        self.assertEqual(self.side(900, 750, "row"), "right")
+
+    def test_a_column_split_only_offers_top_and_bottom(self):
+        self.assertEqual(self.side(300, 200, "column"), "top")
+        self.assertEqual(self.side(900, 600, "column"), "bottom")
+
+    def test_active_split_layout_ignores_a_stale_one_tab_group(self):
+        solo = tab(1, "g", "column", 0)
+        self.assertIsNone(self.layout(solo, [solo, tab(2)]))
+        pair = [tab(1, "g", "column", 0), tab(2, "g", "column", 1)]
+        self.assertEqual(self.layout(pair[0], pair), "column")
 
 
 if __name__ == "__main__":

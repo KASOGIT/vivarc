@@ -188,7 +188,7 @@ Cmd+T opens it over the page you are on. Type to jump to an open tab, a bookmark
 
 ### Split view
 
-**Drag a tab onto the page to split it.** Drop a tab, pin or favorite on the left or right half of the page to open it next to the active tab, up to 4 panes. A tab that is already in another split leaves it. The **Split View** quick action and the tab menu's **Split View** entries instead open a new tab beside the page, with the command bar on it for its address.
+**Drag a tab onto the page to split it.** Drop a tab, pin or favorite on the left, right, top or bottom of the page to open it next to the active tab, up to 4 panes. A tab that is already in another split leaves it. The **Split View** quick action and the tab menu's **Split View** entries instead open a new tab beside the page, with the command bar on it for its address.
 
 <p align="center">
   <img src="docs/screenshots/split.png" alt="Two panes side by side, opened by dragging a tab onto the page" width="760">
