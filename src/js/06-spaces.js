@@ -110,6 +110,9 @@
     return { ask };
   };
 
+  const shortcutTarget = async () => undefined;
+  const ownPath = () => undefined;
+
   const wantsAccountButton = (profiles) => profileChips(profiles).length === 0;
 
   // With a profile switcher in the bottom bar, Vivaldi's own account button is redundant.
@@ -142,5 +145,5 @@
     if (next.join() !== whole.tabbar_after.join()) await vivaldi.prefs.set({ path: "vivaldi.toolbars", value: { ...whole, tabbar_after: next } });
   };
 
-  window.__vm.spaces = { profileChips, stepOf, pathForShortcut, presence, wantsAccountButton, withAccountButton, withDownloads, syncBottomBar };
+  window.__vm.spaces = { profileChips, stepOf, pathForShortcut, presence, shortcutTarget, ownPath, wantsAccountButton, withAccountButton, withDownloads, syncBottomBar };
 })();
