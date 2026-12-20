@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.45 - 2026-12-20
+- **Profile shortcuts stay on open profiles**: Cmd+Ctrl+Left/Right (Ctrl+Alt+Shift+Left/Right on Windows) only switches between profiles that have a window open, instead of opening closed ones. To open a closed profile, click its avatar, press its number (Cmd+Ctrl+1 to 9, Ctrl+Alt+Shift+1 to 9 on Windows) or run **Open Profile: {name}** in the command bar (type `profile`). The arrows are off while a custom browser brand or brand version is set in Vivaldi's settings (#261).
+- **Close navigated pinned tabs**: a new switch in Vivarc Settings, Tabs. With it on, the `–` button on a pinned tab that navigated away closes the tab and keeps the pin, instead of separating the page into a regular tab. Off by default (#254, thanks @donguu).
+- **Closing the last page of a space stays in that space**: another space no longer shows for a moment before the command bar opens (#257, thanks @donguu).
+- **The sidebar's bottom bar keeps its layout with a single profile**: its buttons no longer bunch up in the middle, and pressing Cmd no longer makes the sidebar jump down (#253, thanks @donguu).
+
 ## 0.1.44 - 2026-12-11
 - **Link rules**: links opened from another app (Mail, Slack, Finicky...) go to the space a rule names, like Arc's Air Traffic Control. On a page, run **Always Open This Site Here** in the command bar to send that site's links to the space on screen; **Link Rules** lists your rules and Enter removes one. If Vivaldi has not lost focus once since it started, the first outside link is not routed (#252).
 - **Import from Arc in one step**: run `./vivarc.py import-arc`, then **Import from Arc** in the command bar (type `import`). Each Arc space becomes an `Arc - <space>` folder with Favorites, Pinned (folder tree kept) and Unpinned. Running it again skips the spaces already imported (#250).
