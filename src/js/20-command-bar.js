@@ -255,6 +255,7 @@
   let foot = null;
   let chipHolder = null;
   let targetTab = null;
+  let newTab = null; // the new blank tab the bar opened by itself, see onUpdated below
   let mode = null;
   let rows = [];
   let selected = 0;
@@ -333,7 +334,7 @@
   const close = (removeBlank) => {
     const blank = targetTab;
     window.__vm.leave(bar);
-    bar = input = list = foot = chipHolder = targetTab = mode = null;
+    bar = input = list = foot = chipHolder = targetTab = newTab = mode = null;
     rows = [];
     seq++;
     computedFor = null;
@@ -747,6 +748,7 @@
     if (window.__vm.switchingSpace || Date.now() - startedAt < 5000 || !isBlank(tab) || tab.active === false) return;
     const previous = activeHistory.filter((id) => id !== tab.id).pop();
     if (!(await open(tab.id, { windowId: tab.windowId }))) return;
+    newTab = tab.id;
     if (previous != null) {
       setTimeout(() => {
         if (bar && targetTab === tab.id) {
@@ -754,6 +756,14 @@
         }
       }, 120);
     }
+  });
+  // A blank tab can come from a browser agent (Claude in Chrome) as well as from Cmd+T, and nothing at creation tells
+  // them apart. When a page loads into it that the bar did not send (go() closes the bar first), the tab was not a
+  // new-tab request: step aside and give it back the front the bar took for the previous tab.
+  chrome.tabs.onUpdated.addListener((tabId, change) => {
+    if (!bar || targetTab !== tabId || newTab !== tabId || !change.url || BLANK.test(change.url)) return;
+    close(false);
+    chrome.tabs.update(tabId, { active: true }).catch(() => {});
   });
   console.log("[vivarc] command bar started");
 })();
