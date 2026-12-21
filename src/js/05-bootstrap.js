@@ -4,7 +4,7 @@
 (() => {
   const cfg = window.__vm.config;
   window.__vm.communityUrl = "https://www.reddit.com/r/vivarc/";
-  window.__vm.bootstrap = { plan: ({ incognito, stored, version }) => ({ sideTabs: !incognito, steps: !incognito && stored < version, width: !incognito && !stored }) };
+  window.__vm.bootstrap = { plan: ({ incognito, stored, version }) => ({ sideTabs: !incognito, steps: !incognito && stored < version, width: !incognito && !stored, autoHide: !incognito && !stored }) };
   if (cfg.autoConfigureProfiles === false) return;
 
   const get = async (path) => (await vivaldi.prefs.get(path))?.value;
@@ -116,7 +116,7 @@
     // A private window has its own empty store but shares the profile's prefs, so it must not write them.
     const incognito = await chrome.windows.getCurrent().then((w) => !!w.incognito).catch(() => false);
     const stored = await window.__vm.store.get("bootstrap", 0);
-    const { sideTabs, steps, width } = window.__vm.bootstrap.plan({ incognito, stored, version: VERSION });
+    const { sideTabs, steps, width, autoHide } = window.__vm.bootstrap.plan({ incognito, stored, version: VERSION });
     if (sideTabs) {
       await ensureSideTabs();
       for (const delay of [4000, 12000, 30000]) setTimeout(() => ensureSideTabs().catch(() => {}), delay);
@@ -127,7 +127,8 @@
     await set("vivaldi.address_bar.visible", false);
     await set("vivaldi.panels.position", "right");
     await set("vivaldi.auto_hide.enabled", true);
-    for (const [key, value] of [["panel", true], ["tab_bar", false], ["address_bar", false], ["status_bar", false],
+    // Only a new profile gets these defaults: a bootstrap bump keeps what the user chose (the installer's reapply does too).
+    if (autoHide) for (const [key, value] of [["panel", true], ["tab_bar", false], ["address_bar", false], ["status_bar", false],
       ["bookmarks_bar", false], ["show_introduction", false]]) await set(`vivaldi.auto_hide.${key}`, value);
     await set("vivaldi.status_bar.display", "overlay");
     if (width) await set("vivaldi.tabs.bar.width", 323);
