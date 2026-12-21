@@ -15,6 +15,7 @@ function setup({ incognito = false, missing = false, suggestUrl = 'https://chose
     chrome: { windows: { getCurrent: async () => ({ incognito, type: "normal", focused: true, id: 1 }) }, tabs: {
       create: async opts => calls.navigation.push({ ...opts }), update: async (id, opts) => calls.navigation.push({ id, ...opts }),
       query: async () => [], onCreated: { addListener(fn) { calls.onCreated = fn; } }, onActivated: { addListener(fn) { calls.onActivated = fn; } },
+      onUpdated: { addListener(fn) { calls.onUpdated = fn; } }, remove: async id => (calls.removed ||= []).push(id),
     }, bookmarks: { search: async () => [] }, history: { search: async () => [] } },
     vivaldi: { searchEngines: {
       getTemplateUrls: async () => reply,
