@@ -74,13 +74,17 @@ class External(unittest.TestCase):
     def external(self, tab, focused=False):
         return routes("external(tab, focused, 3)", tab=tab, focused=focused)
 
-    def test_a_tab_with_no_opener_while_the_window_is_not_focused(self):
-        self.assertTrue(self.external({"id": 1, "windowId": 3}))
+    def test_an_active_tab_with_no_opener_while_the_window_is_not_focused(self):
+        self.assertTrue(self.external({"id": 1, "windowId": 3, "active": True}))
 
     def test_not_when_focused_opened_from_a_tab_or_in_another_window(self):
-        self.assertFalse(self.external({"id": 1, "windowId": 3}, focused=True))
-        self.assertFalse(self.external({"id": 1, "windowId": 3, "openerTabId": 9}))
-        self.assertFalse(self.external({"id": 1, "windowId": 4}))
+        self.assertFalse(self.external({"id": 1, "windowId": 3, "active": True}, focused=True))
+        self.assertFalse(self.external({"id": 1, "windowId": 3, "active": True, "openerTabId": 9}))
+        self.assertFalse(self.external({"id": 1, "windowId": 4, "active": True}))
+
+    def test_not_a_background_tab_as_an_extension_opens_them(self):
+        # A link from another app always opens active; an extension (Claude in Chrome) can open tabs in the background.
+        self.assertFalse(self.external({"id": 1, "windowId": 3, "active": False}))
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test link routing")
