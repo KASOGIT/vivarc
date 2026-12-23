@@ -391,8 +391,8 @@
     });
   };
 
-  // Dropping a tab, pin or favorite on the left or right half of the page splits it in next to the active tab. The
-  // <webview> swallows drag events, so an overlay over #webview-container catches them. It is added a frame after
+  // Dropping a tab, pin or favorite on the left, right, top or bottom of the page splits it in next to the active tab.
+  // The <webview> swallows drag events, so an overlay over #webview-container catches them. It is added a frame after
   // dragstart (see wireDrag) and only when the drop would do something.
   let pageDrop = null;
   const removePageDrop = () => { pageDrop?.remove(); pageDrop = null; };
@@ -423,7 +423,8 @@
     pageDrop = el("div", "vm-split-drop");
     pageDrop.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
     pageDrop.append(zone);
-    const sideOf = (e) => e.clientX < box.left + box.width / 2 ? "left" : "right";
+    const activeLayout = window.__vm.commandBar.activeSplitLayout(active, state.allTabs);
+    const sideOf = (e) => window.__vm.commandBar.splitDropSide(e.clientX, e.clientY, box, activeLayout);
     pageDrop.addEventListener("dragover", (e) => {
       e.preventDefault();
       e.stopPropagation();
