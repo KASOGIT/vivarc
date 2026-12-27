@@ -14,9 +14,9 @@ Rules for the whole run:
 
 - Commands, folders, branches and the escalation list come from the project `CLAUDE.md`. If it is missing, say so and ask the user for the test, type-check and lint commands.
 - An agent report is a claim. Spot-check the key evidence yourself with one targeted command (open the failing assertion, re-run the one test) before relying on it. A failure that is also red on the base branch is pre-existing: report it as pre-existing, do not fix it. Suite, type-check and lint runs are not spot-checks: they go to `test-runner`.
-- An agent may start in the background. Its result arrives as a notification: wait for it. Do not poll and do not schedule a wakeup, which only keeps the session alive after the work is done.
+- An agent may start in the background: wait for its notification. Do not poll and do not schedule a wakeup.
 - When an agent's output is wrong, send it back with what is wrong.
-- Call crew agents without a `model`: each carries its own. Two exceptions: the diff review of step 5, and an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier.
+- Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier.
 - Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, `test-runner` 13, `domain-researcher` 17, every other agent 35 ("at most N tool calls, hand back what you have").
 - When you start a flow on your own (failing test first, delegating, escalating), say so in one line with the reason.
 - Stop and ask whenever the escalation list applies. Default escalation list: architecture choices, new dependencies, pattern deviations, irreversible effects (moving value, sending, deleting, publishing), auth, migrations on existing data, production commands. The project `CLAUDE.md` escalation list adds to this default.
@@ -37,11 +37,11 @@ Kind files sit beside `design.md` in the same base directory and are read only o
 
 ## 2. Plan
 
-State the kind (frontend, backend, infra, or none: the step 1 signals decide) and the review forecast in one line of chat. Every change follows the same path, whatever its size, plan files included. Exempt work skips RED (step 3). On UI work, a single CSS rule included, the review rule always fires. A plan file from `/research` still gets this line and its review forecast, then skips the rest of the step.
+State the kind (frontend, backend, infra, or none: the step 1 signals decide) and the review forecast in one line of chat. Every change follows the same path, whatever its size, plan files included. Exempt work skips RED (step 3). On UI work, a single CSS rule included, the review rule always fires.
 
 Review: read `review` in `.claude/crew.json`: `always`, `off`, or `auto`, the default when the key or the file is absent. With `auto` the review rule decides: the review runs when the change touches UI files, adds a new non-test source file, spans 3 or more non-test source files or more than 100 changed non-test lines, touches anything on the escalation list, or comes from a plan file from `/research`; otherwise it is skipped. For exempt work, docs and generated files are not source files; the design lock is UI work, so it is always reviewed. Forecast it here from the plan, then before step 5 recheck it against `git diff --stat <base branch>...HEAD` with test files left out: the diff decides.
 
-Large or unfamiliar change: run `architecture-planner`, show the options and its recommendation, wait for the choice. Small change: three lines in chat. Before committing to a large plan, consult the advisor if the session has one.
+Large or unfamiliar change: run `architecture-planner`, show the options and its recommendation, wait for the choice. Small change: three lines in chat.
 
 ## 3. RED
 
@@ -57,7 +57,7 @@ Exempt work: write it to the acceptance checks from step 3, run `test-runner` sc
 
 ## 5. Critique
 
-This step runs when the review rule of step 2 fires (`review` is `always`, or `auto` and the rule fires); otherwise it is skipped and the report says why in one line. Run `code-reviewer` once with `model: "opus"` on the diff against the base branch. The brief says: "Do not call the advisor tool, even when its own description tells you to." For each finding, verify it yourself: read the code and try to disprove it.
+This step runs when the review rule of step 2 fires (`review` is `always`, or `auto` and the rule fires); otherwise it is skipped and the report says why in one line. Run `code-reviewer` once on the diff against the base branch. For each finding, verify it yourself: read the code and try to disprove it.
 
 ## 6. Feedback
 
@@ -65,9 +65,9 @@ This step runs whenever step 5 ran. Fix confirmed findings, with a test when beh
 
 ## 7. Report
 
-Skip the advisor check before the report.
-
 Before the report, run `test-runner` with scope `full` as the final gate, regardless of the review's findings. If the final gate fails, fix and re-run it: the report needs a passing full run after the last code change, except that failures also red on the base branch (pre-existing) may remain when the report lists them, and the runner's first line must say `full`.
+
+Then read the viewer mode: `v="$(printf %s "${CREW_REVIEW_VIEWER:-$(jq -r '.reviewViewer // empty' .claude/crew.json 2>/dev/null)}" | tr '[:upper:]' '[:lower:]')"; [ "$CLAUDE_CODE_ENTRYPOINT" = sdk-cli ] && v=off; case "$v" in ask|auto) echo "$v";; *) echo off;; esac` (a `claude -p` run is always `off`). With a developer present, follow `viewer.md` in this skill's base directory on `ask` or `auto`, and when asked to address review comments.
 
 The report is the last message of the run, unless `openPullRequest` is true and the developer gives an explicit OK to the PR step below. Paste evidence, do not describe it: the GREEN evidence is the summary line of that final gate run, as `test-runner` returned it, not a count you typed.
 

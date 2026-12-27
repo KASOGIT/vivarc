@@ -120,7 +120,7 @@ The mod logged `chrome.tabs.onCreated` and `chrome.windows.onFocusChanged` while
 - External open: `onCreated` arrives with `openerTabId` unset and `active: true`, already stamped with the space on screen (`workspaceId` in `vivExtData`). Then `onFocusChanged` arrives for the window, 1 ms later. `document.hasFocus()` was false until then.
 - Tab created by the mod: `openerTabId` was unset even when one was passed, and `active` was whatever the call asked for.
 - Signal for B: a tab created with no `openerTabId` while the Vivaldi window does not have focus. A tab opened from Vivaldi's own UI (bookmark, Cmd+T, link) needs the window focused first. A tab Vivarc creates itself is excluded by flagging it at the call site, like `reopenInSpace` holds off the stamp.
-- Not covered: a link opened from another app while Vivaldi is already focused (the other app has focus, so this should not happen), extension-opened background tabs (not measured), Windows.
+- Not covered: a link opened from another app while Vivaldi is already focused (the other app has focus, so this should not happen), Windows. Extension-opened tabs were measured later (Claude in Chrome bug, 2026-12-20): they look like an outside link when active, so `external` also requires `active` (see HOW-IT-WORKS).
 - Moving the tab: `tabsPrivate.move` refuses a space with no tab (see HOW-IT-WORKS); routing into an empty space goes through the space switch, as `reopenInSpace` does.
 - Verdict: B is feasible as a heuristic. It needs an ATC-style rule list (Arc's `StorableLinkRouting.json` maps to it) and its own `/feature` round.
 

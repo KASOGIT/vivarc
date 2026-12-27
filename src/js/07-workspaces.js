@@ -44,13 +44,24 @@
   // Before the active tab closes from the sidebar or the command bar: the most recent page of its space to activate
   // first, as Vivaldi's own Cmd+W does. Closing it outright lets Vivaldi activate the next tab of its strip, often in
   // another space, which it shows until stayIn brings the space back (a visible switch and return). null when the
-  // active tab stays open or its space has no page left (stayIn then handles the empty space).
+  // active tab stays open or its space has no page left (landing then says where to go).
   const successor = (tabs, closingIds) => {
     const closing = new Set(closingIds);
     const active = tabs.find((t) => t.active);
     if (!active || !closing.has(active.id)) return null;
     const pages = tabs.filter((t) => !closing.has(t.id) && !BLANK.test(t.pendingUrl || t.url || ""));
     return recentTab(pages, of(active));
+  };
+
+  // Before the active tab closes as the last page of its space: the blank landing tab the space keeps, or
+  // { create: true } when no tab of the space stays open, so the space is never without a tab for Vivaldi to leave
+  // it. null when the active tab stays open or a page of its space does (successor).
+  const landing = (tabs, closingIds) => {
+    const closing = new Set(closingIds);
+    const active = tabs.find((t) => t.active);
+    if (!active || !closing.has(active.id) || successor(tabs, closingIds)) return null;
+    const tab = recentTab(tabs.filter((t) => !closing.has(t.id)), of(active));
+    return tab ? { tab } : { create: true };
   };
 
   // After the active tab of space `closed` closes or leaves the window, Vivaldi may activate a tab of another space
@@ -177,5 +188,5 @@
 
   // The space an archived tab goes back to: its own if it still exists (the default space 0 always does), else the one on screen.
   const resolve = (space, list, active) => (space === 0 || (list || []).some((w) => w.id === space) ? space : active);
-  window.__vm.workspaces = { of, resolve, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
+  window.__vm.workspaces = { of, resolve, tabsIn, activeId, scope, items, moveTargets, recentTab, stayIn, successor, landing, label, assign, stamp, follow, findRemover, findSwitcher, renamePlan, firstGrapheme, findManager, removalLabel, CREATE_HINT, CREATE_LABEL };
 })();
