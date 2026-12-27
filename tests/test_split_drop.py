@@ -161,6 +161,16 @@ class SplitDropSide(unittest.TestCase):
         self.assertEqual(self.side(400, 440), "left")
         self.assertEqual(self.side(900, 440), "right")
 
+    def test_dragging_straight_across_from_the_sidebar_picks_the_side_edge_it_is_nearest_to(self):
+        for y in [60, 440, 820]:
+            with self.subTest(y=y):
+                self.assertEqual(self.side(210, y), "left")
+                self.assertEqual(self.side(1190, y), "right")
+
+    def test_the_middle_of_the_page_never_picks_top_or_bottom(self):
+        self.assertEqual(self.side(690, 250), "left")
+        self.assertEqual(self.side(710, 630), "right")
+
     def test_a_row_split_only_offers_left_and_right(self):
         self.assertEqual(self.side(400, 100, "row"), "left")
         self.assertEqual(self.side(900, 750, "row"), "right")

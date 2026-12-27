@@ -135,16 +135,17 @@
     if (!own) return null;
     return tabs.filter((t) => tilingOfExt(t)?.id === own.id).length > 1 ? own.layout : null;
   };
-  // When the active tab is untiled, the top and bottom quarters choose a column split and the middle left/right halves
-  // choose a row split. An existing split keeps its orientation so the preview matches what Vivaldi will tile.
+  // When the active tab is untiled, the top and bottom quarters choose a column split, except near a side edge: a tab
+  // dragged straight across from the sidebar gets that side at any height. The rest chooses a row split by halves. An
+  // existing split keeps its orientation so the preview matches what Vivaldi will tile.
   const splitDropSide = (x, y, box, activeLayout = null) => {
-    if (activeLayout === "column") return y < box.top + box.height / 2 ? "top" : "bottom";
-    if (!activeLayout) {
-      const relY = y - box.top;
-      if (relY < box.height * 0.25) return "top";
-      if (relY > box.height * 0.75) return "bottom";
-    }
-    return x < box.left + box.width / 2 ? "left" : "right";
+    const relX = (x - box.left) / box.width;
+    const relY = (y - box.top) / box.height;
+    if (activeLayout === "column") return relY < 0.5 ? "top" : "bottom";
+    const toSide = Math.min(relX, 1 - relX);
+    if (!activeLayout && relY < Math.min(0.25, toSide)) return "top";
+    if (!activeLayout && 1 - relY < Math.min(0.25, toSide)) return "bottom";
+    return relX < 0.5 ? "left" : "right";
   };
   const splitDropPlan = ({ active, dragged, side, tabs, newId }) => {
     if (active.id === dragged.id) return null;
