@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fix: the hidden sidebar (Cmd+S) slides away as soon as the pointer leaves it. It waited about a second, and after a click on back, reload, Downloads or a profile chip it often stayed open until you moved over it and out again. **Vivarc Settings** > **Sidebar** has an **Auto-hide after** slider (100 to 1500 ms, 150 by default; Vivaldi's own is 800). Vivaldi uses the same delay for every bar that auto-hides, the panel bar included, and uninstalling Vivarc puts back the delay you had. The sidebar still stays while you type in the address bar or a menu is open (#162).
+
 ## 0.1.45 - 2026-12-20
 - **Profile shortcuts stay on open profiles**: Cmd+Ctrl+Left/Right (Ctrl+Alt+Shift+Left/Right on Windows) only switches between profiles that have a window open, instead of opening closed ones. To open a closed profile, click its avatar, press its number (Cmd+Ctrl+1 to 9, Ctrl+Alt+Shift+1 to 9 on Windows) or run **Open Profile: {name}** in the command bar (type `profile`). The arrows are off while a custom browser brand or brand version is set in Vivaldi's settings (#261).
 - **Close navigated pinned tabs**: a new switch in Vivarc Settings, Tabs. With it on, the `–` button on a pinned tab that navigated away closes the tab and keeps the pin, instead of separating the page into a regular tab. Off by default (#254, thanks @donguu).
