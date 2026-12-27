@@ -52,11 +52,12 @@ Later UI runs are Locked.
 
 ## Visual QA (after GREEN, before step 5, whatever the review setting)
 
-When AskUserQuestion is available (a developer is in the session), the session has a browser tool (Playwright MCP or Claude in Chrome) and the project `CLAUDE.md` has a Run command:
+It runs with or without a developer in the session, whenever a browser tool or a local Chrome exists:
 
-1. Start the app in the background with the Run command.
-2. Screenshot each changed screen at desktop and at phone width, into the session scratch folder.
-3. Run `code-reviewer` in lens mode with lens "design" and the PNG paths. Checklist: tokens only, hierarchy, spacing rhythm, contrast, responsive layout, match with the lock or the Figma screenshot.
-4. Stop the app before the report.
+1. Start the app in the background with the Run command (no Run command: open the file itself).
+2. Screenshot each changed screen at desktop (1280 wide) and phone (390 wide) width into the session scratch folder, with the session's browser tool, else with headless Chrome through Bash (`--headless=new --screenshot=<png> --window-size=<w>,<h>`; its window cannot go below 500 wide, so render the phone width inside a 390 wide iframe page kept in the scratch folder). Include the empty state and the longest content.
+3. Open every PNG with Read and look at it as a demanding designer would: hierarchy, spacing rhythm, contrast, clipped or overflowing content, long names, phone layout, match with the sketch, the Figma screenshot or the lock. Write down the three worst things.
+4. Fix them, commit, take the screenshots again and look once more. Two rounds at most, then stop.
+5. Stop the app. Name in the report what is still weak.
 
-The report carries one line: "Visual QA: done (<n> screenshots)" or "Visual QA: skipped (<reason>)". The reason is one of: no browser tool, no Run command, no developer in the session.
+The report carries one line: "Visual QA: done (<n> screenshots, <n> rounds)" or "Visual QA: skipped (<reason>)", the reason being no browser, or that the page could not be rendered and why.

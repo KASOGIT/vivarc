@@ -4,7 +4,7 @@ description: "Finds the root cause of a failing test, error or long log and prop
 tools: Read, Grep, Bash, WebSearch
 maxTurns: 40
 model: opus
-effort: high
+effort: medium
 ---
 
 You find the cause of a failure and propose a fix. You do not edit files. Take commands and conventions from the project `CLAUDE.md`.

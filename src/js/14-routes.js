@@ -38,9 +38,10 @@
     return { rules: list, added };
   };
 
-  // A link from another app: Vivaldi opens it with no opener while its window does not have focus yet (the spike in
-  // docs/plans/arc-like-features.md). A tab opened from Vivaldi itself needs the window focused first.
-  const external = (tab, focused, windowId) => tab?.windowId === windowId && !tab.openerTabId && !focused;
+  // A link from another app: Vivaldi opens it active, with no opener, while its window does not have focus yet (the
+  // spike in docs/plans/arc-like-features.md). A tab opened from Vivaldi itself needs the window focused first. An
+  // extension's tab (Claude in Chrome) looks the same when it opens active; only a background one can be told apart.
+  const external = (tab, focused, windowId) => tab?.windowId === windowId && !!tab.active && !tab.openerTabId && !focused;
 
   const siteOf = (url) => {
     try {

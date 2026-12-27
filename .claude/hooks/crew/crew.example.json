@@ -5,6 +5,7 @@
   "updateWorkflow": false,
   "confirmRed": false,
   "review": "auto",
+  "reviewViewer": "off",
   "openPullRequest": false,
   "protectedBranches": ["main", "master", "develop", "production"],
   "specFirst": {
