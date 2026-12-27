@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: the hidden sidebar (Cmd+S) slides away as soon as the pointer leaves it. It waited about a second, and after a click on back, reload, Downloads or a profile chip it often stayed open until you moved over it and out again. **Vivarc Settings** > **Sidebar** has an **Auto-hide after** slider (100 to 1500 ms, 150 by default; Vivaldi's own is 800). Vivaldi uses the same delay for every bar that auto-hides, the panel bar included, and uninstalling Vivarc puts back the delay you had. The sidebar still stays while you type in the address bar or a menu is open (#162).
 - **Back closes a tab a link opened, like Arc.** On a tab opened from a link on another tab (a link that opens a new tab, or Cmd+click), going back when there is no page to go back to closes the tab and returns you to the page the link was on. It works from the Back button, Vivaldi's Back shortcut (Cmd+Left; Alt+Left on Windows), and its Back mouse gesture (not Cmd+[, the rocker gesture or a two-finger trackpad swipe). Tabs you opened yourself, pinned links, favorites and split views are never closed this way, and a shortcut typed in a text field is left to the field. Turn it off with **Back closes opened tabs** in Vivarc Settings. Thanks @groenroos (#164).
 
 ## 0.1.45 - 2026-12-20
