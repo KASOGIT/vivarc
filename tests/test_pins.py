@@ -212,6 +212,10 @@ class Landing(unittest.TestCase):
         self.assertEqual(self.landing("https://mail.example.com/mail/u/0/", True, home="https://mail.example.com/mail"),
                          {"vivarcHome": "https://mail.example.com/mail/u/0"})
 
+    def test_a_pinned_page_that_redirects_to_another_part_of_its_site_is_learnt_too(self):
+        self.assertEqual(self.landing("https://mail.example.com/inbox", True, home="https://mail.example.com/mail"),
+                         {"vivarcHome": "https://mail.example.com/inbox"})
+
     def test_a_sign_in_page_on_the_way_back_is_not_home(self):
         self.assertIsNone(self.landing("https://accounts.example.com/login", True, home="https://mail.example.com/mail/u/0"))
 
