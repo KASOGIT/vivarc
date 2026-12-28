@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Find the tab you are on.** When its row is scrolled out of view in the sidebar, a small pill with its icon and title shows at the top or bottom of the list, on the side where the tab is. Click it to scroll back to the tab.
 - **Close Duplicate Tabs.** When the same address is open more than once in the space, one tab stays: the one you are on, else the one you used last. In a tab's right-click menu and in the command bar (type `duplicate`). Tabs of a pin or favorite, tabs in a split view and tabs playing sound are never closed, and **Reopen Closed Tab** brings one back.
 - **Vivarc Settings is a real settings window.** The panes are listed on the left, settings are grouped in cards, Density and Corners are picked from pictures, and other choices show all their options at once. Press `/` to search: Enter opens the setting and lights up its row. The version, the guide, Reddit and the reset moved from the footer to **About**. Switches that are off show their knob again. Your settings do not change.
 - **Dragging in the sidebar feels like moving the row itself.** The row follows the pointer and the others slide apart to show where it will land, in place of the thin line. It turns into a tile over Favorites, a slot opens there when you have none, and the list scrolls near its edges. New drops: a tab in, out of and around a tab stack, several selected tabs at once, and below a folder's last row to leave the folder. Escape puts everything back. A pin can no longer be dragged out to another app as a link.

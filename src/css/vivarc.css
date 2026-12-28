@@ -156,6 +156,37 @@
   position: relative;
   isolation: isolate;
 }
+/* The active tab, over the edge of the list it is out of view behind (10-sidebar.js sets the side). */
+#vm-panel { position: relative; }
+#vm-panel .vm-scroll { anchor-name: --vm-list; }
+#vm-panel .vm-active-pill {
+  position: absolute;
+  position-anchor: --vm-list;
+  justify-self: anchor-center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 32px);
+  padding: 5px 12px 5px 8px;
+  border-radius: var(--vm-r-full);
+  background: color-mix(in srgb, currentColor 15%, var(--vm-pill-base, var(--vm-surface)));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vm-dur-1), background-color var(--vm-dur-1);
+}
+#vm-panel .vm-active-pill[data-side="up"] { top: calc(anchor(top) + 6px); }
+#vm-panel .vm-active-pill[data-side="down"] { bottom: calc(anchor(bottom) + 6px); }
+html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-events: auto; }
+#vm-panel .vm-active-pill:hover { background: color-mix(in srgb, currentColor 24%, var(--vm-pill-base, var(--vm-surface))); }
+#browser.vm-themed #vm-panel .vm-active-pill { --vm-pill-base: var(--vm-tint); }
+#vm-panel .vm-active-arrow { flex: none; width: 14px; height: 14px; }
+#vm-panel .vm-active-arrow svg { display: block; }
+#vm-panel .vm-active-pill[data-side="down"] .vm-active-arrow { transform: rotate(180deg); }
 /* The zones inside the scroll body only group nodes for render(): they must not take part in the layout. */
 #vm-panel .vm-zone { display: contents; }
 #vm-panel .vm-favs {

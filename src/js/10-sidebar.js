@@ -37,12 +37,15 @@
   let renderedSpace = null;
   let spaceAnimations = [];
 
+  const reducedMotion = () => !!document.querySelector("#browser")?.classList.contains("vm-reduce-motion");
+  const scrollBehavior = () => (reducedMotion() ? "auto" : "smooth");
+
   // A short transition when the space changes, on the existing surfaces only: the switch itself is not delayed
   // (Vivaldi shows the page at once), a new switch cancels the previous animation, and Reduce Motion turns it off.
   const animateSpaceChange = () => {
     spaceAnimations.forEach((animation) => animation.cancel());
     spaceAnimations = [];
-    if (document.querySelector("#browser")?.classList.contains("vm-reduce-motion")) return;
+    if (reducedMotion()) return;
     const page = document.querySelector("#webpage-stack");
     if (panel?.animate) spaceAnimations.push(panel.animate(
       [{ opacity: 0.72, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }],
@@ -1268,6 +1271,37 @@
     slideTimer = setTimeout(stopSliding, 400);
   };
   let lastActiveTop = null;
+  const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+  // The pill over an edge of the list, on the side where the active tab's row is out of view: a click brings the row back.
+  // The observer follows scrolling, resizing and folds; its margin leaves out a row that only touches the edge.
+  const activePill = (body) => {
+    const pill = el("div", "vm-active-pill");
+    const arrow = el("span", "vm-active-arrow");
+    arrow.innerHTML = ARROW;
+    let row = null;
+    const seen = new IntersectionObserver((entries) => {
+      const { isIntersecting, boundingClientRect, rootBounds } = entries.at(-1);
+      const side = isIntersecting ? null : window.__vm.activePill.side(boundingClientRect, rootBounds);
+      pill.classList.toggle("vm-shown", !!side);
+      if (side) pill.dataset.side = side; // kept while it fades out
+    }, { root: body, rootMargin: "-1px 0px" });
+    pill.addEventListener("click", () => {
+      const at = row.getBoundingClientRect(), list = body.getBoundingClientRect();
+      body.scrollBy({ top: (at.top + at.bottom - list.top - list.bottom) / 2, behavior: scrollBehavior() });
+    });
+    // The row is a new node after most renders.
+    const follow = () => {
+      const next = body.querySelector(".vm-row.active");
+      const tab = state.tabs.find((t) => t.active);
+      if (next && tab) pill.replaceChildren(arrow, iconEl(tab.url, tab.favIconUrl), el("span", "vm-title", tab.title || tab.url));
+      if (next === row) return;
+      seen.disconnect();
+      row = next;
+      if (row) seen.observe(row);
+      else pill.classList.remove("vm-shown");
+    };
+    return { pill, follow };
+  };
   const buildView = () => {
     const zone = () => el("div", "vm-zone");
     const body = el("div", "vm-scroll");
@@ -1287,7 +1321,7 @@
     indicator.setAttribute("aria-hidden", "true");
     indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });
     body.append(head, pinned, divider, fresh, tabs, indicator);
-    return { body, head, pinned, tabs, indicator, grid: null, pill: null, bar: null };
+    return { body, head, pinned, tabs, indicator, active: activePill(body), grid: null, pill: null, bar: null };
   };
   const swapNode = (old, next, place) => {
     if (old && next) old.replaceWith(next);
@@ -1370,7 +1404,7 @@
     if (!view || view.body.parentNode !== panel) {
       fresh = true;
       view = buildView();
-      panel.replaceChildren(view.body);
+      panel.replaceChildren(view.body, view.active.pill);
     }
     const favLeaves = state.favs ? state.favs.children.filter((c) => !c.children) : [];
     let grid = null;
@@ -1419,6 +1453,7 @@
     if (window.__vm.keyed.slides(from, to, reset)) startSliding();
     else if (reset) stopSliding();
     lastActiveTop = activeTop;
+    view.active.follow();
     settle();
     dragging.rendered();
     fitHeight();
@@ -1673,7 +1708,7 @@
   window.addEventListener("vm-update", render);
   window.addEventListener("vm-command-bar-opened", () => {
     const scroller = panel?.querySelector(".vm-scroll");
-    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: document.querySelector("#browser")?.classList.contains("vm-reduce-motion") ? "auto" : "smooth" });
+    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: scrollBehavior() });
   });
 
   const start = () => {
