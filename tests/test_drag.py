@@ -60,6 +60,10 @@ class Drag(unittest.TestCase):
                          [{"row": 0, "zone": "after"}, {"row": 0, "zone": "after"}, {"row": 0, "zone": "below"}, {"row": 0, "zone": "below"}])
         self.assertEqual(plan("aim(300, rows.slice(0, 1), null)", rows=rows), {"row": 0, "zone": "below"})
 
+    def test_a_stack_is_placed_by_a_tab_that_stays_in_it(self):
+        self.assertEqual(each("staying(v, [7])", [[7, 8, 9], [8, 7, 9], [7]]), [8, 8, 7])
+        self.assertEqual(plan("staying([7, 8, 9], [7, 8])"), 9)
+
     def test_a_pointer_in_the_gap_keeps_its_aim(self):
         rows = [{"top": 100, "bottom": 136}, {"top": 172, "bottom": 208}]
         self.assertEqual(each("aim(v, rows, gap)", [137, 154, 171], rows=rows, gap={"top": 136, "bottom": 172}), ["keep"] * 3)
