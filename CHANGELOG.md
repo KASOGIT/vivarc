@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Tab stacks look and fold better.** Pointing at a stack draws one box around all of it, with a button that closes the stack. A folded stack keeps showing the tab you are on, and the tabs you visit while it is folded stay listed until you click its title: it no longer opens by itself. Right-click the title for **New Tab in Stack**, **Rename** and **Copy All Links**.
+
 ## 0.1.46 - 2026-12-27
 - **Back closes a tab a link opened, like Arc.** On a tab opened from a link on another tab (a link that opens a new tab, or Cmd+click), going back when there is no page to go back to closes the tab and returns you to the page the link was on. It works from the Back button, Vivaldi's Back shortcut (Cmd+Left; Alt+Left on Windows), and its Back mouse gesture (not Cmd+[, the rocker gesture or a two-finger trackpad swipe). Tabs you opened yourself, pinned links, favorites and split views are never closed this way, and a shortcut typed in a text field is left to the field. Turn it off with **Back closes opened tabs** in Vivarc Settings (#164, #168, thanks @groenroos).
 - **Drag a tab to the top or bottom of the page to split it**: the dragged tab opens above or below the page, as left and right already did side by side. Near the left or right edge the side wins, and a page that is already split keeps its direction (#260, thanks @donguu).

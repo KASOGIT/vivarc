@@ -122,7 +122,7 @@ Values are the reference browser's unless marked "Vivarc". Reduced motion: no mo
 - A tab activated while its stack is collapsed is added to the shown rows and stays, also after you switch to a tab outside the stack (maintainer's choice).
 - Clicking the header of a collapsed stack that shows extra tabs first hides the extras. The next click expands.
 - Header glyph: open, closed, and "ajar" when collapsed with a visible tab.
-- Menu: New Tab in Stack, Rename, Copy All Links, Sleep Tabs (PR 2), Ungroup Stack, Close Stack. Rename writes `fixedGroupTitle`, which Vivarc only reads today: check the write in a throwaway profile first.
+- Menu: New Tab in Stack, Rename, Copy All Links, Sleep Tabs (PR 2), Ungroup Stack, Close Stack. Rename goes through `tabsPrivate.setGroupProperties` (checked: a write through `vivExtData` is dropped).
 
 ### PR 2: sleep
 
@@ -204,7 +204,7 @@ Failing test first, in `tests/`, with node through `jsrun.py`. Pure logic goes i
 
 | PR | Unit tests | By hand in a throwaway profile |
 |---|---|---|
-| 1 | Shown rows of a collapsed stack: active tab, tab activated later, active tab leaving, header click. Stack sig covers them. | Hover, fold midway, rename kept after a restart |
+| 1 | Shown rows of a collapsed stack: active tab, tab activated later, active tab leaving, header click. The fold state is painted in place, so the stack sig leaves it out. | Hover, fold midway, rename kept after a restart |
 | 2 | Which tabs can sleep: active, split, audible, asleep, mixed selection | Pin still bound after its tab id changes |
 | 3 | None, CSS only | URL bar on and off, narrow window, right sidebar, tinted and glass sidebar |
 | 4 | Setting default and class | Midway reversal, start page, split view, right sidebar, Reduce Motion |

@@ -521,18 +521,16 @@
     return b;
   };
 
-  const editTitle = (field, node, cleanup = () => {}) => {
-    field.value = node.title;
+  // Enter and a click away hand `onDone` the trimmed text, Escape hands it null.
+  const editTitle = (field, title, onDone) => {
+    field.value = title;
     field.focus();
     field.select();
     let done = false;
     const finish = (commit) => {
       if (done) return;
       done = true;
-      cleanup();
-      const title = field.value.trim();
-      if (commit && title && title !== node.title) chrome.bookmarks.update(node.id, { title });
-      else refresh(true);
+      onDone(commit ? field.value.trim() : null);
     };
     field.addEventListener("keydown", (e) => {
       e.stopPropagation();
@@ -542,22 +540,30 @@
     field.addEventListener("blur", () => finish(true));
     field.addEventListener("click", (e) => e.stopPropagation());
   };
+  const saveTitle = (node, title) => {
+    if (title && title !== node.title) chrome.bookmarks.update(node.id, { title });
+    else refresh(true);
+  };
   const startRename = (titleEl, node) => {
     const field = el("input", "vm-rename");
     titleEl.replaceWith(field);
-    editTitle(field, node);
+    editTitle(field, node.title, (title) => saveTitle(node, title));
+  };
+  // A field floating over the sidebar: a render while you type leaves it alone.
+  const floatField = (left, top, width, title, onDone) => {
+    const field = el("input", "vm-rename-float");
+    field.style.left = `${left}px`;
+    field.style.top = `${top}px`;
+    field.style.width = `${width}px`;
+    (document.querySelector("#browser") || document.body).append(field);
+    editTitle(field, title, (value) => { field.remove(); onDone(value); });
   };
   // A favorite tile only shows its icon, so its name is edited in a field floating under its row of the grid.
   const renameFavorite = (tile, node) => {
     const grid = tile.closest(".vm-favs");
     if (!grid) return;
     const box = grid.getBoundingClientRect();
-    const field = el("input", "vm-rename-float");
-    field.style.left = `${box.left}px`;
-    field.style.top = `${tile.getBoundingClientRect().bottom + 6}px`;
-    field.style.width = `${box.width}px`;
-    (document.querySelector("#browser") || document.body).append(field);
-    editTitle(field, node, () => field.remove());
+    floatField(box.left, tile.getBoundingClientRect().bottom + 6, box.width, node.title, (title) => saveTitle(node, title));
   };
 
   const bookmarkMenu = (node, isFav) => (e) => {
@@ -701,10 +707,10 @@
   // Cmd+click (Ctrl+click on Windows) picks a tab, Shift+click a range; a right-click on a picked tab then acts on
   // all of them. Escape or a plain click lets go. The tab you are on counts as the first one picked.
   const stacksOf = window.__vm.stacks;
-  const collapsedStacks = new Set();
+  const foldedStacks = new Map(); // by stack id, the tabs a folded stack still lists (stacksOf.shownRows); an open stack is not in it
   const selected = new Set();
   let selectAnchor = null;
-  const visibleTabIds = () => [...(panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)") ?? [])]
+  const visibleTabIds = () => [...(panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving, .vm-folded)") ?? [])]
     .filter((r) => r.offsetParent).map((r) => Number(r.dataset.tabId));
   const paintSelection = () => panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)")
     .forEach((r) => r.classList.toggle("vm-selected", selected.has(Number(r.dataset.tabId))));
@@ -748,50 +754,67 @@
     ];
   };
 
-  const STACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="7.5" y="7.5" width="12" height="12" rx="2.5"/><path d="M4.5 15.5v-8a3 3 0 0 1 3-3h8"/></svg>';
-  const CHEVRON = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>';
-  // A stack's row is its title, not a tab: clicking it folds and unfolds the stack without leaving the tab you are
-  // on. The title is the stack's name (Vivaldi's own) or else its first tab's. Its tabs are listed under it alike,
-  // along a guide line. A folded stack holding the tab you are on opens, so no open tab is out of sight.
-  const tabStack = (id, tabs, animateOpen) => {
-    const wrap = el("div", "vm-folder vm-tab-stack");
+  // The new tab goes last. It is not listed while blank, like any other.
+  const newTabInStack = async (tabs) => {
+    const last = liveTab(tabs.at(-1));
+    const made = await chrome.tabs.create({ active: true });
+    await vivaldi.tabsPrivate.move({ tabIds: [made.id], target: last.id, workspaceId: spacesOf.of(last) || null,
+      tweaks: ["below"], debug: "Vivarc.newTabInStack" });
+    refresh(false);
+  };
+  // Vivaldi drops a stack title written through vivExtData: setGroupProperties is its own call for it. "" clears the name.
+  const renameStack = (id, tabs) => {
     const name = stacksOf.nameOf(tabs);
-    const title = name || tabs[0].title || tabs[0].url || "Tab stack";
+    const box = tabNodes.get(`s${id}`).firstElementChild.getBoundingClientRect();
+    floatField(box.left, box.top, box.width, name, async (title) => {
+      if (title === null || title === name) return;
+      await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: id, groupTitle: title });
+      refresh(false);
+    });
+  };
+
+  // The card shows how much of the stack is listed: two lines when open, one when folded with a tab in sight, none when closed.
+  const STACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="12" height="12" rx="2.5"/><path d="M4.5 15.5v-8a3 3 0 0 1 3-3h8"/><path class="vm-stack-line" d="M10.75 11.75h5.5"/><path class="vm-stack-line" d="M10.75 15.25h5.5"/></svg>';
+  // Folding never rebuilds a stack: its rows shrink in place, so a click midway turns them back from where they are.
+  const paintFold = (node, kept) => {
+    node.dataset.fold = stacksOf.foldState(kept);
+    node.firstElementChild.setAttribute("aria-expanded", String(!kept));
+    node.querySelectorAll(".vm-tab[data-tab-id]").forEach((row) => {
+      row.inert = !!kept && !kept.includes(Number(row.dataset.tabId));
+      row.classList.toggle("vm-folded", row.inert);
+    });
+  };
+  // A stack's row is its title, not a tab: clicking it folds and unfolds the stack without leaving the tab you are
+  // on. The title is the stack's name (Vivaldi's own) or else its first tab's. Its tabs are listed under it alike.
+  const tabStack = (id, tabs) => {
+    const wrap = el("div", "vm-tab-stack");
+    const title = stacksOf.nameOf(tabs) || tabs[0].title || tabs[0].url || "Tab stack";
+    const close = () => closeTabs(tabs.map((t) => t.id));
     const head = el("div", "vm-row vm-stack-head");
     head.setAttribute("role", "button");
     head.tabIndex = 0;
     const glyph = el("span", "vm-glyph vm-stack-glyph");
     glyph.innerHTML = STACK_ICON;
-    const chevron = el("span", "vm-stack-chevron");
-    chevron.innerHTML = CHEVRON;
-    head.append(glyph, el("span", "vm-title", title), el("span", "vm-stack-count", String(tabs.length)), chevron);
+    head.append(glyph, el("span", "vm-title", title), el("span", "vm-stack-count", String(tabs.length)), actionButton("×", "Close stack", close));
     head.title = title;
-    const body = el("div", "vm-folder-body");
-    const content = el("div", "vm-folder-content vm-stack-content");
+    const content = el("div", "vm-stack-content");
     tabs.forEach((tab) => content.append(tabRow(tab)));
-    body.append(content);
-    const sync = () => {
-      const open = !collapsedStacks.has(id);
-      wrap.classList.toggle("open", open);
-      content.inert = !open;
-      head.setAttribute("aria-expanded", String(open));
-    };
-    head.addEventListener("click", () => { collapsedStacks.has(id) ? collapsedStacks.delete(id) : collapsedStacks.add(id); sync(); });
+    head.addEventListener("click", () => {
+      const kept = stacksOf.clickHead(foldedStacks.get(id) ?? null, tabs);
+      kept ? foldedStacks.set(id, kept) : foldedStacks.delete(id);
+      paintFold(wrap, kept);
+    });
     head.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); head.click(); } });
     head.addEventListener("contextmenu", (e) => showMenu(e, [
-      ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
+      ["New Tab in Stack", () => newTabInStack(tabs)],
+      ["Rename…", () => renameStack(id, tabs)],
+      ["Copy All Links", () => copy(tabs.map((t) => t.url).join("\n"))],
       [],
-      ["Close Stack", () => closeTabs(tabs.map((t) => t.id))],
+      ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
+      ["Close Stack", close],
     ]));
-    if (tabs.some((t) => t.active) && window.__vm.keyed.autoOpens(collapsedStacks.delete(id), !animateOpen)) {
-      // The class only seeds the unfold: dropped once it is done, a node moved later does not replay it.
-      wrap.classList.add("vm-auto-open");
-      const done = () => wrap.classList.remove("vm-auto-open");
-      body.addEventListener("transitionend", (e) => { if (e.target === body && e.propertyName === "grid-template-rows") done(); });
-      setTimeout(done, 400);
-    }
-    sync();
-    wrap.append(head, body);
+    wrap.append(head, content);
+    paintFold(wrap, foldedStacks.get(id) ?? null);
     return wrap;
   };
 
@@ -1259,7 +1282,7 @@
   const tabNodes = new Map();
   const tabSig = (tab) => window.__vm.keyed.tabSig(tab, { muted: isMuted(tab), tiled: !!window.__vm.tilingOf(tab),
     selected: selected.has(tab.id), hasIcon: !!icons[originOf(tab.url)] });
-  const stackSig = (id, tabs) => window.__vm.keyed.stackSig(stacksOf.nameOf(tabs), tabs.some((t) => t.active), collapsedStacks.has(id), tabs.map(tabSig));
+  const stackSig = (tabs) => window.__vm.keyed.stackSig(stacksOf.nameOf(tabs), tabs.map(tabSig));
   // Ids of tabs the user closed (chrome.tabs.onRemoved): their top-level row collapses before it goes.
   const closedIds = new Set();
   const collapseRows = (nodes) => {
@@ -1280,15 +1303,33 @@
         else node.remove();
         continue;
       }
-      if (op === "replace") { tabNodes.get(key).replaceWith(built.get(key)); tabNodes.set(key, built.get(key)); continue; }
+      if (op === "replace") {
+        const old = tabNodes.get(key), node = built.get(key);
+        node.classList.toggle("vm-hovered", old.matches(":hover")); // until settle: a new node is not :hover yet, and a stack's box would blink
+        old.replaceWith(node);
+        tabNodes.set(key, node);
+        continue;
+      }
       const node = op === "insert" ? built.get(key) : tabNodes.get(key);
       view.tabs.insertBefore(node, before === null ? null : tabNodes.get(before));
       tabNodes.set(key, node);
     }
     collapseRows(closing);
-    // A stack's builder unfolds it when a member is active, so its sig is read again once built.
-    tabRows = next.map(({ key, sig, resig }) => ({ key, sig: resig ? resig() : sig }));
+    tabRows = next.map(({ key, sig }) => ({ key, sig }));
     for (const id of closedIds) if (!tabNodes.has(`t${id}`)) closedIds.delete(id);
+  };
+
+  // A tab activated in a folded stack joins its listed rows. A stack is built as it was folded before, so once in place
+  // (its style read) the row that joins grows; on a reset nothing animates.
+  const syncFolds = (reset, stacks) => {
+    for (const { id, tabs } of stacks) {
+      if (!foldedStacks.has(id)) continue;
+      const kept = stacksOf.shownRows(foldedStacks.get(id), tabs);
+      const node = tabNodes.get(`s${id}`);
+      if (!reset) node.getBoundingClientRect();
+      foldedStacks.set(id, kept);
+      paintFold(node, kept);
+    }
   };
 
   // Pinned rows are rebuilt on every render: for a moment a row under the cursor is not :hover, so its button would blink.
@@ -1296,7 +1337,10 @@
   const settle = () => {
     view.body.classList.add("vm-settling");
     clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => view.body.classList.remove("vm-settling"), 120);
+    settleTimer = setTimeout(() => {
+      view.body.classList.remove("vm-settling");
+      view.tabs.querySelectorAll(".vm-hovered").forEach((node) => node.classList.remove("vm-hovered"));
+    }, 120);
   };
 
   const render = () => {
@@ -1339,8 +1383,9 @@
     const pinned = state.pinned ? state.pinned.children.map((c) => pinnedNode(c, 0)) : [];
     const open = state.tabs.filter(isLoose);
     const reset = fresh || (renderedSpace !== null && renderedSpace !== state.active);
-    const next = stacksOf.layout(open).map((entry) => (entry.type === "stack"
-      ? { key: `s${entry.id}`, sig: stackSig(entry.id, entry.tabs), resig: () => stackSig(entry.id, entry.tabs), build: () => tabStack(entry.id, entry.tabs, !reset) }
+    const entries = stacksOf.layout(open);
+    const next = entries.map((entry) => (entry.type === "stack"
+      ? { key: `s${entry.id}`, sig: stackSig(entry.tabs), build: () => tabStack(entry.id, entry.tabs) }
       : { key: `t${entry.tab.id}`, sig: tabSig(entry.tab), build: () => tabRow(entry.tab) }));
     const ops = window.__vm.keyed.plan(reset ? [] : tabRows, next);
     const built = new Map(ops.filter((o) => o.op === "replace" || o.op === "insert")
@@ -1353,6 +1398,7 @@
     view.head.replaceChildren(...head);
     view.pinned.replaceChildren(...pinned);
     syncTabs(reset, ops, next, built);
+    syncFolds(reset, entries.filter((entry) => entry.type === "stack"));
     view.grid = swapNode(view.grid, grid, (node) => panel.insertBefore(node, view.body));
     view.pill = swapNode(view.pill, pill, (node) => panel.insertBefore(node, view.bar));
     view.bar = swapNode(view.bar, bar, (node) => panel.append(node));
