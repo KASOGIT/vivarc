@@ -985,6 +985,7 @@
 #browser.vm-on.vm-glass #vm-panel .vm-fav.drop-after { box-shadow: var(--vm-lozenge-rim), inset -3px 0 0 0 var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-panel .vm-update { box-shadow: var(--vm-lozenge-rim), 0 2px 8px rgba(0, 0, 0, 0.16); }
 #browser.vm-on.vm-glass #vm-panel .vm-row { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2); }
+#browser.vm-on.vm-glass #vm-panel .vm-stack-content > .vm-row.vm-tab { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2), height var(--vm-fold), min-height var(--vm-fold), opacity var(--vm-fold); }
 #browser.vm-on.vm-glass #vm-panel .vm-row:hover { background: var(--vm-lozenge-soft); }
 #browser.vm-on.vm-glass #vm-panel .vm-row.active { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass #vm-panel .vm-zone-tabs > .vm-tab.active { background: transparent; box-shadow: none; }
