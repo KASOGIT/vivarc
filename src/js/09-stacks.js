@@ -59,5 +59,6 @@
     }
     return [...bySite.values()].filter((ids) => ids.length > 1);
   };
-  window.__vm.stacks = { groupOf, nameOf, layout, range, shownRows, clickHead, foldState, tidyPlan };
+  const asShown = (tabs) => tabs;
+  window.__vm.stacks = { groupOf, nameOf, layout, asShown, range, shownRows, clickHead, foldState, tidyPlan };
 })();

@@ -84,6 +84,12 @@ class Stacks(unittest.TestCase):
     def test_a_stack_of_one_tab_is_shown_as_a_plain_tab(self):
         self.assertEqual(layout([tab(1, 0, "g"), tab(2, 1)]), [2, 1])
 
+    def test_picked_tabs_keep_the_order_the_sidebar_shows_them_in(self):
+        shown = lambda tabs: run_js("09-stacks.js", "window.__vm.stacks.asShown(tabs).map((t) => t.id)", tabs=tabs)
+        self.assertEqual(shown([tab(1, 3), tab(2, 4)]), [2, 1])
+        self.assertEqual(shown([tab(1, 0), tab(2, 1, "g"), tab(3, 2), tab(4, 3, "g"), tab(5, 4)]), [5, 2, 4, 3, 1])
+        self.assertEqual(shown([]), [])
+
     def test_the_stack_name_is_vivaldis_own_title_when_set(self):
         self.assertEqual(run_js("09-stacks.js", "window.__vm.stacks.nameOf(tabs)", tabs=[tab(1, 0, "g"), tab(2, 1, "g", "Reading")]), "Reading")
         self.assertEqual(run_js("09-stacks.js", "window.__vm.stacks.nameOf(tabs)", tabs=[tab(1, 0, "g")]), "")

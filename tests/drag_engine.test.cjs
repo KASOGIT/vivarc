@@ -23,6 +23,7 @@ class Node {
   setAttribute(name, value) { this.attributes[name] = value; }
   removeAttribute(name) { delete this.attributes[name]; }
   get nextSibling() { const all = this.parentNode?.children ?? []; return all[all.indexOf(this) + 1] ?? null; }
+  get isConnected() { for (let n = this; n; n = n.parentNode) if (n.name === 'panel') return true; return false; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); this.parentNode = null; }
   insertBefore(node, before) { node.remove(); const at = before ? this.children.indexOf(before) : this.children.length; this.children.splice(at, 0, node); node.parentNode = this; return node; }
   append(...nodes) { nodes.forEach(n => this.insertBefore(n, null)); }
@@ -41,7 +42,7 @@ class Node {
   get offsetWidth() { return this.rect().width; }
 }
 
-function load({ accept, into = false, folder = false, favorites = false } = {}) {
+function load({ accept, into = false, folder = false, favorites = false, stuck = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
@@ -70,7 +71,7 @@ function load({ accept, into = false, folder = false, favorites = false } = {}) 
     const row = new Node(id);
     list.append(row);
     engine.source(row, { id });
-    engine.target(row, { into: into && id === 'c', accept, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); } });
+    engine.target(row, { into: into && id === 'c', accept, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); if (stuck) await new Promise(() => {}); } });
     return row;
   });
   if (favorites) {
@@ -147,7 +148,7 @@ test('a render that never comes does not leave the gap behind', async () => {
 });
 
 test('Escape, a lost capture and a window blur put everything back and drop nothing', async () => {
-  for (const [type, event] of [['keydown', { key: 'Escape' }], ['pointercancel', {}], ['blur', {}]]) {
+  for (const [type, event] of [['keydown', { key: 'Escape' }], ['pointercancel', {}], ['lostpointercapture', {}], ['blur', {}]]) {
     const ui = load();
     ui.press('a', 118);
     ui.move(200);
@@ -156,6 +157,65 @@ test('Escape, a lost capture and a window blur put everything back and drop noth
     await ui.release(200);
     assert.deepEqual([ui.shown(), ui.engine.active(), ui.log], ['abcd', false, ['lifted a', 'ended']], type);
   }
+});
+
+test('a button released where the sidebar cannot see it never starts or drops a drag', async () => {
+  for (const lifted of [false, true]) {
+    const ui = load();
+    ui.press('a', 118);
+    ui.move(lifted ? 200 : 122);
+    await ui.fire('pointermove', { clientX: 50, clientY: 200, buttons: 0 });
+    await ui.release(200);
+    assert.deepEqual([ui.engine.active(), ui.shown(), ui.log], [false, 'abcd', lifted ? ['lifted a', 'ended'] : []]);
+  }
+});
+
+test('Escape keeps the pointer until the button is up, and the next click is a click', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(200);
+  await ui.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.panel.captured, 1);
+  let swallowed = false;
+  await ui.fire('pointerdown', { button: 0 });
+  await ui.fire('click', { stopPropagation() { swallowed = true; } });
+  assert.equal(swallowed, false);
+});
+
+test('a row that a render took away before it was lifted starts no drag', () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.panel.children[0].children[0].remove();
+  ui.move(200);
+  assert.deepEqual([ui.engine.active(), ui.shown(), ui.log], [false, 'bcd', []]);
+});
+
+test('a text field losing the focus to the press does not stop the drag', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  await ui.fire('blur', { target: new Node('input') });
+  ui.move(200);
+  assert.equal(ui.engine.active(), true);
+});
+
+test('a second drag before the render shows the first row again', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(200);
+  await ui.release(200);
+  ui.press('d', 226);
+  ui.move(240);
+  assert.deepEqual([ui.shown(), ui.panel.querySelectorAll('.vm-ghost').length], ['abc_', 1]);
+});
+
+test('a drop that never answers does not hold the sidebar', async () => {
+  const ui = load({ stuck: true });
+  ui.press('a', 118);
+  ui.move(200);
+  await ui.release(200);
+  assert.equal(ui.engine.active(), true);
+  await ui.timeUp();
+  assert.deepEqual([ui.engine.active(), ui.log], [false, ['lifted a', 'a after c', 'ended']]);
 });
 
 test('dropping where it was lifted changes nothing', async () => {
