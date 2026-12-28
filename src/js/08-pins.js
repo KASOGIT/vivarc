@@ -37,6 +37,10 @@
     try { return new URL(url).pathname.length; } catch (_) { return 0; }
   };
 
+  const origin = (url) => {
+    try { return new URL(url).origin; } catch (_) { return null; }
+  };
+
   const norm = (url) => {
     try {
       const u = new URL(url);
@@ -128,9 +132,18 @@
   };
 
   // The home to remember once a page opened for a pin has loaded, or null. again: the tab was sent back to its pinned
-  // page, so its old home may be wrong. A sign-in page met on the way is on another site, and is not home.
-  const landing = (tab, pin, again) => pinOf(tab) === pin.id && (again ? sameSite(tab.url, pin.url) : homeOf(tab) === undefined)
-    ? { [HOME]: norm(tab.url) } : null;
+  // page, so its old home may be wrong. A sign-in page on another site, met on the way, is not home; one on
+  // the same site is, until the tab goes back again.
+  // left: a link was followed before the pinned page had loaded, so where it lands is not known.
+  const landing = (tab, pin, again, left = false) => {
+    if (pinOf(tab) !== pin.id) return null;
+    if (left) return homeOf(tab) === undefined ? { [HOME]: norm(pin.url) } : null;
+    return (again ? origin(tab.url) === origin(pin.url) : homeOf(tab) === undefined) ? { [HOME]: norm(tab.url) } : null;
+  };
 
-  window.__vm.pins = { landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  // loads: the transitionQualifiers of each page load of the tab, from the pinned page's own on. A redirect goes on to
+  // where the pinned page lands, any other load goes elsewhere.
+  const leftPinned = (loads) => loads.slice(1).some((qualifiers) => !qualifiers.some((q) => q.endsWith("_redirect")));
+
+  window.__vm.pins = { leftPinned, landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();

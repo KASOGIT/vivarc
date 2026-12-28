@@ -140,23 +140,33 @@
 
   // A pin opened from the sidebar, or sent back to its pinned page, remembers where it landed after the site's redirects.
   const recordHome = (tabId, node, again = false) => {
-    const done = () => chrome.tabs.onUpdated.removeListener(onUpdated);
-    const onUpdated = async (id, change) => {
-      if (id !== tabId || change.status !== "complete") return;
+    const loads = [];
+    const done = () => {
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      chrome.webNavigation.onCommitted.removeListener(onCommitted);
+    };
+    const learn = async (left) => {
       done();
       try {
-        const patch = pinLinks.landing(await chrome.tabs.get(tabId), node, again);
+        const patch = pinLinks.landing(await chrome.tabs.get(tabId), node, again, left);
         if (patch) writeExt(tabId, patch);
       } catch (_) {}
     };
+    const onUpdated = (id, change) => { if (id === tabId && change.status === "complete") learn(false); };
+    const onCommitted = (load) => {
+      if (load.tabId !== tabId || load.frameId !== 0) return;
+      loads.push(load.transitionQualifiers);
+      if (pinLinks.leftPinned(loads)) learn(true);
+    };
     chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.webNavigation.onCommitted.addListener(onCommitted);
     setTimeout(done, 60000);
   };
 
   const openPin = async (node, active = true) => {
     const tab = await chrome.tabs.create({ url: node.url, active });
-    await writeExt(tab.id, { [pinLinks.PIN]: node.id });
     recordHome(tab.id, node);
+    await writeExt(tab.id, { [pinLinks.PIN]: node.id });
     return tab;
   };
 
