@@ -418,7 +418,7 @@
     panel: () => panel,
     scroller: () => view.body,
     lifted: (payload) => { lifted = payload; closeMenu(); showPageDrop(payload); },
-    ended: () => { lifted = null; removePageDrop(); refresh(true); },
+    ended: () => { lifted = null; pressing = false; removePageDrop(); refresh(true); },
     page: { over: (x, y) => pageDrop?.over(x, y), drop: dropOnPage },
   });
 
@@ -442,7 +442,10 @@
   const unpin = async (node) => {
     const tab = boundTab(node);
     discard(node);
-    return tab ?? await chrome.tabs.create({ url: node.url, active: false });
+    if (tab) return tab;
+    const made = await chrome.tabs.create({ url: node.url, active: false });
+    const data = spacesOf.stamp(made, state.active, made.windowId); // now: the drop looks for it in this space
+    return data ? chrome.tabs.update(made.id, { vivExtData: data }) : made;
   };
   // Drops tabs, or a pin as a tab, beside an open tab: in its stack (`stack`), or in the main list, where a stack
   // counts as one row. Moving a tab by index neither puts it in a stack nor takes it out: tabsPrivate.move does.
@@ -837,7 +840,7 @@
     row.addEventListener("auxclick", (e) => { if (e.button === 1) closeTabs(tab.id); });
     // One of several picked tabs brings the others along.
     const tabs = () => (selected.size > 1 && selected.has(tab.id) ? selectedTabs() : [liveTab(tab)]);
-    dragging.source(row, { type: "tab", get tab() { return liveTab(tab); }, get url() { return liveTab(tab).url; }, get tabs() { return tabs(); }, get count() { return tabs().length; } });
+    dragging.source(row, { type: "tab", get tab() { return liveTab(tab); }, get url() { return liveTab(tab).url; }, get tabs() { return stacksOf.asShown(tabs()); }, get count() { return tabs().length; } });
     dragging.target(row, { accept: listable, outer: stack && stack.head, onDrop: (zone, data) => dropInTabs(zone, data, tab.id, stack?.id) });
     // The menu waits for the other windows, so the browser's own menu is held back first.
     row.addEventListener("contextmenu", async (e) => {
@@ -1335,6 +1338,7 @@
 
   const render = () => {
     if (!panel || dragging.active()) return;
+    if (pressing) { refreshAfterPress = true; return; } // the pressed row must live to be lifted or clicked
     let fresh = false;
     if (!view || view.body.parentNode !== panel) {
       fresh = true;

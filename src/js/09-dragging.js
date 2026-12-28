@@ -6,7 +6,7 @@
   const EASE = "linear(0,.208,.505,.721,.852,.924,.962,.982,.991,.996,1)";
   const SLIDE = 94; // ms, the gap and the landing
   const SHAPE = 135; // ms, a row turning into a tile
-  const LANDED = 600; // ms after which the row is shown again even if no render came
+  const LANDED = 600; // ms after which the row is shown again even if the drop is still being written or no render came
 
   // panel, scroller: the sidebar and its scrolling list. lifted, ended: around a drag. page: over(x, y) is truthy where
   // the web page takes the drop, drop(payload) does it.
@@ -132,6 +132,8 @@
     const lift = () => {
       const { node, payload, id, startX, startY } = press;
       press = null;
+      if (!node.isConnected) return; // a render replaced the row under the button
+      settle();
       moved = true;
       const box = targets.get(node)?.box ?? node;
       const grid = !!targets.get(node)?.grid;
@@ -167,11 +169,11 @@
       for (const n of panel()?.querySelectorAll(".vm-drop-into") ?? []) n.classList.remove("vm-drop-into");
       document.querySelector("#browser")?.classList.remove("vm-dragging");
     };
-    // `write` is false when the drag is called off: the ghost goes home and nothing is dropped.
+    // `write` is false when the drag is called off: the ghost goes home and nothing is dropped. The panel keeps the
+    // pointer until the button is up, or a release over the page would never be seen.
     const finish = async (write) => {
       const done = drag;
       cancelAnimationFrame(done.frame);
-      if (panel().hasPointerCapture(done.id)) panel().releasePointerCapture(done.id);
       const { target, payload } = done;
       const onPage = write && done.onPage;
       const drop = write && !onPage && target && !target.home ? targets.get(target.node).onDrop : null;
@@ -179,11 +181,11 @@
       const goal = target?.zone === "into" && drop ? target.node : done.gap;
       const flight = goal ? flyTo(goal.getBoundingClientRect()) : done.ghost.classList.add("vm-ghost-out");
       finishing = done;
-      try {
+      const written = (async () => {
         if (onPage) await page.drop(payload);
         else if (drop) await drop(target.zone, payload);
-      } catch (err) { console.warn("[vivarc] drop:", err); }
-      await flight;
+      })().catch((err) => console.warn("[vivarc] drop:", err));
+      await Promise.race([Promise.all([written, flight]), new Promise((late) => setTimeout(late, LANDED))]);
       drag = null;
       finishing = null;
       landing = { box: done.box, ghost: done.ghost, gap: done.gap, timer: setTimeout(settle, LANDED) };
@@ -193,7 +195,9 @@
     let finishing = null;
     const cancel = () => { press = null; if (drag && !finishing) finish(false); };
 
+    window.addEventListener("pointerdown", () => { moved = false; }, true);
     window.addEventListener("pointermove", (e) => {
+      if (!(e.buttons & 1)) { cancel(); return; } // released over the page before the lift: the UI never saw it
       if (press) {
         if (!lifts(e.clientX - press.startX, e.clientY - press.startY)) return;
         lift();
@@ -210,12 +214,12 @@
     }, true);
     window.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
     window.addEventListener("keydown", (e) => { if (drag && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } }, true);
-    for (const type of ["pointercancel", "blur"]) window.addEventListener(type, cancel, true);
+    for (const type of ["pointercancel", "lostpointercapture"]) window.addEventListener(type, cancel, true);
+    window.addEventListener("blur", (e) => { if (e.target === window) cancel(); }); // not a text field's
 
     return {
       source: (node, payload) => node.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || !e.isPrimary || drag || e.target.closest(".vm-act, .vm-sound, input")) return;
-        moved = false;
         press = { node, payload, id: e.pointerId, startX: e.clientX, startY: e.clientY };
       }),
       // options: onDrop(zone, payload); accept(payload); into: a header that is dropped into; grid: a tile, tiles: the
