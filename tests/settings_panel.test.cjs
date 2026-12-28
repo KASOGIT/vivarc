@@ -433,6 +433,7 @@ test('the search field points a screen reader to the picked result', () => {
   const options = app.all('vm-set-result');
   assert.deepEqual(options.map(n => attr(n, 'role')), options.map(() => 'option'));
   assert.equal(new Set(options.map(n => n.id)).size, options.length);
+  assert.deepEqual(options.map(n => n.tabIndex), options.map(() => -1), 'Tab does not leave the field for a result');
   for (const [key, index] of [[null, 0], ['ArrowDown', 1], ['ArrowUp', 0]]) {
     if (key) app.key(key);
     assert.equal(pointed(app), app.all('vm-set-result')[index]);
@@ -449,5 +450,6 @@ test('with nothing found or nothing typed, the search field points to no result'
     assert.equal(attr(app.search(), 'aria-expanded'), String(found), query);
     assert.equal('aria-activedescendant' in app.search().attributes, found, query);
     assert.equal(attr(app.all('vm-set-nav')[0], 'role'), found ? 'listbox' : undefined, query);
+    assert.equal('aria-label' in app.all('vm-set-nav')[0].attributes, found, query);
   }
 });
