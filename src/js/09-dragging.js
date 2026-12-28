@@ -251,7 +251,7 @@
         closeGap();
         openGap([done.box.parentNode, done.box], !!targets.get(done.node)?.grid, true);
         done.over = done.target = null;
-        boxAround(write ? done.box.parentNode : null);
+        boxAround(write && target ? done.box.parentNode : null);
         shapeGhost();
       }
       const goal = drop && onRow(target.zone) ? target.node : done.gap;

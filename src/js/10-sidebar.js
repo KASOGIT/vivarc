@@ -310,12 +310,13 @@
   let looks = new Map();
   const looksChannel = new BroadcastChannel("vivarc-looks");
   const loadLooks = async () => { looks = await store.get("looks", new Map()); };
-  looksChannel.onmessage = () => loadLooks().then(() => refresh(false)); // the pinned folders are in every window
+  const reloadLooks = async () => { await loadLooks(); refresh(false); };
   const setLook = async (id, change) => {
     looks = put(looks, id, change);
     refresh(false);
     await store.update("looks", (saved) => put(saved, id, change), new Map());
     looksChannel.postMessage(null);
+    await reloadLooks(); // a read for another window's change may have come back without this one
   };
 
   const cloneTree = async (node, parentId, suffix = "") => {
@@ -361,6 +362,7 @@
   // items: [label, action, danger, {color, checked}], or [] for a line. An action that is a list opens beside the item.
   const menuNode = (items, depth = 0) => {
     const node = el("div", "vm-menu");
+    node.addEventListener("mouseenter", () => clearTimeout(hovering));
     for (const [label, action, danger, { color, checked } = {}] of items) {
       if (!label) { node.append(el("div", "vm-menu-sep")); continue; }
       const nested = Array.isArray(action);
@@ -415,7 +417,7 @@
     field.addEventListener("keydown", (e) => {
       if (e.key === "Escape") return;
       e.stopPropagation();
-      if (e.key === "Enter" && !e.isComposing) grid.firstElementChild?.click();
+      if (e.key === "Enter" && !e.isComposing && field.value.trim()) grid.firstElementChild?.click();
     });
     list();
     node.append(field, grid);
@@ -437,7 +439,8 @@
   document.addEventListener("mousedown", outside, true);
   document.addEventListener("focusin", outside, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  window.addEventListener("blur", () => { closeMenu(); preview.close(); });
+  // The icon field stays: its emoji may come from the emoji picker or another app.
+  window.addEventListener("blur", () => { if (!menu?.contains(document.activeElement)) closeMenu(); preview.close(); });
   // With the focus in the page, Escape comes only this way: the engine's own keydown listener does not see it.
   window.__vm?.onShortcut((key) => {
     if (key !== "esc") return;
@@ -2135,6 +2138,7 @@
     (await store.get("open", [])).forEach((id) => openFolders.add(id));
     await loadLooks();
     icons = await store.get("icons", {});
+    looksChannel.onmessage = reloadLooks; // the pinned folders are in every window
     start();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

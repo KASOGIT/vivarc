@@ -56,7 +56,7 @@
   const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const fromField = (text) => {
     const trimmed = text.trim();
-    return [...segments.segment(trimmed)].length === 1 && /\p{Emoji_Presentation}|\p{Extended_Pictographic}/u.test(trimmed) ? trimmed : "";
+    return [...segments.segment(trimmed)].length === 1 && /\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u20E3/u.test(trimmed) ? trimmed : "";
   };
 
   window.__vm.looks = { COLORS, ICONS, put, fromField };
