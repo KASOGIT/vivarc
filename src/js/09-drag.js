@@ -57,5 +57,6 @@
     if (below) return Math.max(...below) + (moved < Math.max(...below) ? 0 : 1);
     return above ? Math.min(...above) - (moved < Math.min(...above) ? 1 : 0) : null;
   };
-  window.__vm.dragPlan = { lifts, inReach, slot, zone, rests, aim, staying, scrollStep, tabIndex };
+  const moveBlock = () => [];
+  window.__vm.dragPlan = { lifts, inReach, slot, zone, rests, aim, staying, scrollStep, tabIndex, moveBlock };
 })();
