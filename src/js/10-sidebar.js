@@ -378,7 +378,9 @@
         item.classList.add("vm-open");
         submenus.push({ node: sub, item });
         addMenu(sub, box.right + 4, box.top - 7);
-        if (sub.getBoundingClientRect().left < box.right) sub.style.left = `${Math.max(8, box.left - sub.offsetWidth - 4)}px`;
+        // No room on the right: to the left, and further submenus go on that way.
+        const left = box.left - sub.offsetWidth - 4;
+        if (sub.offsetLeft < box.right || (node.offsetLeft < menu.offsetLeft && left >= 8)) sub.style.left = `${Math.max(8, left)}px`;
       };
       // A moment's rest, so the way to an open submenu can cross the items beside it.
       item.addEventListener("mouseenter", () => { clearTimeout(hovering); hovering = setTimeout(show, 120); });
