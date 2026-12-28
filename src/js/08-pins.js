@@ -37,6 +37,10 @@
     try { return new URL(url).pathname.length; } catch (_) { return 0; }
   };
 
+  const origin = (url) => {
+    try { return new URL(url).origin; } catch (_) { return null; }
+  };
+
   const norm = (url) => {
     try {
       const u = new URL(url);
@@ -128,8 +132,8 @@
   };
 
   // The home to remember once a page opened for a pin has loaded, or null. again: the tab was sent back to its pinned
-  // page, so its old home may be wrong. A sign-in page met on the way is on another site, and is not home.
-  const landing = (tab, pin, again) => pinOf(tab) === pin.id && (again ? sameSite(tab.url, pin.url) : homeOf(tab) === undefined)
+  // page, so its old home may be wrong. A sign-in page on another site, met on the way, is not home.
+  const landing = (tab, pin, again) => pinOf(tab) === pin.id && (again ? origin(tab.url) === origin(pin.url) : homeOf(tab) === undefined)
     ? { [HOME]: norm(tab.url) } : null;
 
   window.__vm.pins = { landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
