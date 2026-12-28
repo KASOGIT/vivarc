@@ -177,7 +177,7 @@ A favorites grid on top, your pinned folders below, a divider with *Clear*, then
 
 - **Pins behave like Arc's.** A pinned tab stays on its pin when you navigate inside it: the row shows a `/` and the title of the page you are on, and on hover you can jump back to the pinned page or separate the page you are on into its own tab.
 - **Mute one tab.** A tab playing sound shows a speaker on its row or favorite tile: click it to mute just that tab.
-- **Sleep tabs.** Right-click a tab, a stack or a selection to put tabs to sleep: they free their memory, stay in place dimmed, and load again on click. On a pin or favorite it is **Unload**. Tabs on screen or playing sound stay awake.
+- **Sleep tabs.** Right-click a tab, a stack or a selection to put tabs to sleep: they free their memory, stay in the list dimmed, and load again on click. On a pin or favorite it is **Unload**. Tabs on screen or playing sound stay awake.
 - **Tab stacks.** Vivaldi's tab stacks show as a group you can fold: the tab you are on stays in sight. Right-click its title to add a tab, rename it or copy all its links. Cmd+click (Ctrl+click on Windows) picks several tabs and Shift+click a range; right-click them for **Stack N Tabs** or **Close N Tabs**.
 - **A fuller tab menu.** Right-click a tab for Reload Tab, Split View, Move to New Window, Move to Window and **Move to Space**.
 

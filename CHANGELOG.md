@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- **Put tabs to sleep.** Right-click a tab for **Sleep Tab** or **Sleep Other Tabs**, a stack for **Sleep Tabs**, a selection for **Sleep 3 Tabs**, a pin or favorite for **Unload**. A sleeping tab frees its memory, stays in its place dimmed, and loads again when you click it. The tab on screen, a split beside it and a tab playing sound are never put to sleep.
+- **Put tabs to sleep.** Right-click a tab for **Sleep Tab** or **Sleep Other Tabs**, a stack for **Sleep Tabs**, a selection for **Sleep 3 Tabs**, a pin or favorite for **Unload**. A sleeping tab frees its memory and loads again when you click it; in the tab list it stays in place, dimmed. The tab on screen, a split beside it and a tab playing sound are never put to sleep.
 - **Tab stacks look and fold better.** Pointing at a stack draws one box around all of it, with a button that closes the stack. A folded stack keeps showing the tab you are on, and the tabs you visit while it is folded stay listed until you click its title: it no longer opens by itself. Right-click the title for **New Tab in Stack**, **Rename** and **Copy All Links**.
 
 ## 0.1.46 - 2026-12-27

@@ -505,8 +505,15 @@
   const muteItem = (tab) => [isMuted(tab) ? "Unmute Tab" : "Mute Tab", () => toggleMute(tab)];
   // The menu line that puts tabs to sleep, or nothing when none of them can.
   const sleepItem = (label, tabs) => {
-    const list = window.__vm.sleep.sleepable(tabs, state.allTabs);
-    return list.length ? [[label(list.length), () => list.forEach((t) => chrome.tabs.discard(t.id).catch(() => {}))]] : [];
+    const { sleepable } = window.__vm.sleep;
+    const list = sleepable(tabs, state.allTabs);
+    if (!list.length) return [];
+    return [[label(list.length), async () => {
+      // Read again: a tab may have started playing, or come on screen, while the menu was open.
+      const all = await chrome.tabs.query({ currentWindow: true });
+      const now = all.filter((t) => list.some((l) => l.id === t.id));
+      for (const t of sleepable(now, all)) chrome.tabs.discard(t.id).catch(() => {});
+    }]];
   };
   const soundButton = (tab) => {
     if (!tab?.audible && !isMuted(tab)) return [];
@@ -880,7 +887,7 @@
         ["Copy Link", () => copy(tab.url)],
         muteItem(tab),
         ...sleepItem(() => "Sleep Tab", [tab]),
-        ...sleepItem(() => "Sleep Other Tabs", state.tabs.filter((t) => t.id !== tab.id && !BLANK.test(t.url || ""))),
+        ...sleepItem(() => "Sleep Other Tabs", state.tabs.filter((t) => t.id !== tab.id && !t.pinned && !BLANK.test(t.url || ""))),
         [],
         ["Split View: Side by Side", () => window.__vm.commandBar.splitView(tab, "row")],
         ["Split View: Top and Bottom", () => window.__vm.commandBar.splitView(tab, "column")],
@@ -1750,6 +1757,8 @@
     });
     chrome.tabs.onDetached.addListener((id, info) => { if (info?.oldWindowId === window.vivaldiWindowId) leftSpace(id); });
     chrome.tabs.onReplaced?.addListener((added, removed) => {
+      // A refresh under way may still hold the old id, and would drop the new one from the lists below.
+      for (const t of state.allTabs) if (t.id === removed) t.id = added;
       if (selected.delete(removed)) selected.add(added);
       if (selectAnchor === removed) selectAnchor = added;
       for (const [id, kept] of foldedStacks) foldedStacks.set(id, window.__vm.sleep.carry(kept, added, removed));
