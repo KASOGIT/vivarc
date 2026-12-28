@@ -75,6 +75,36 @@ class FoldedStack(unittest.TestCase):
         self.assertEqual(folded("foldState", [1]), "ajar")
 
 
+# Pinned folders as groups: `kept` maps each folded folder to the links it still lists, an open one is not in it.
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the stacks' JavaScript")
+class PinnedGroups(unittest.TestCase):
+    TREE = [{"id": "a"}, {"id": "F", "children": [{"id": "b"}, {"id": "G", "children": [{"id": "c"}, {"id": "d"}]}, {"id": "E", "children": []}]}]
+
+    def rows(self, **kept):
+        out = run_js("09-stacks.js", "window.__vm.stacks.foldTree(tree, (node) => kept[node.id] ?? null)", tree=self.TREE, kept=kept)
+        self.assertEqual([r["id"] for r in out], ["a", "F", "b", "G", "c", "d", "E"])
+        return [r["id"] for r in out if not r["hidden"]], {r["id"]: r["fold"] for r in out if r.get("fold")}
+
+    def test_open_groups_list_everything(self):
+        self.assertEqual(self.rows(), (["a", "F", "b", "G", "c", "d", "E"], {"F": "open", "G": "open", "E": "open"}))
+
+    def test_a_folded_group_lists_only_its_header(self):
+        self.assertEqual(self.rows(F=[]), (["a", "F"], {"F": "closed", "G": "closed", "E": "closed"}))
+
+    def test_a_folded_group_keeps_the_active_link_in_sight(self):
+        self.assertEqual(self.rows(F=["b"]), (["a", "F", "b"], {"F": "ajar", "G": "closed", "E": "closed"}))
+
+    def test_a_link_kept_in_a_nested_group_shows_without_the_nested_header(self):
+        self.assertEqual(self.rows(F=["d"]), (["a", "F", "d"], {"F": "ajar", "G": "ajar", "E": "closed"}))
+
+    def test_a_folded_nested_group_leaves_the_outer_one_open(self):
+        self.assertEqual(self.rows(G=["c"]), (["a", "F", "b", "G", "c", "E"], {"F": "open", "G": "ajar", "E": "open"}))
+
+    def test_a_link_shows_only_when_every_folded_group_around_it_keeps_it(self):
+        self.assertEqual(self.rows(F=["c", "d"], G=["d"]), (["a", "F", "d"], {"F": "ajar", "G": "ajar", "E": "closed"}))
+        self.assertEqual(self.rows(F=["c"], G=[]), (["a", "F"], {"F": "closed", "G": "closed", "E": "closed"}))
+
+
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the stacks' JavaScript")
 class Stacks(unittest.TestCase):
     def test_a_stack_is_listed_where_its_newest_tab_would_be_with_its_tabs_oldest_first(self):

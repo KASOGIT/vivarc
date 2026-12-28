@@ -9,6 +9,11 @@
     for (const t of tabs) { try { const n = JSON.parse(t.vivExtData || "{}").fixedGroupTitle; if (n) return n; } catch (_) {} }
     return "";
   };
+  // Its color, one of Vivaldi's ("groupColor" on its tabs), or "".
+  const colorOf = (tabs) => {
+    for (const t of tabs) { try { const c = JSON.parse(t.vivExtData || "{}").groupColor; if (c) return c; } catch (_) {} }
+    return "";
+  };
   // What the sidebar lists, newest first as for loose tabs: a tab, or a stack where its newest tab would be. A
   // stack's tabs keep their order (oldest first). A "stack" of one tab is shown as a plain tab.
   const layout = (tabs) => {
@@ -43,6 +48,16 @@
     return !kept || shownRows(kept, tabs).length > least.length ? least : null;
   };
   const foldState = (kept) => (!kept ? "open" : kept.length ? "ajar" : "closed");
+  // Every row of the pinned tree, from top to bottom, with what folding does to it. keptOf(folder): the links a folded
+  // folder still lists, null when it is open. A link shows when every folded folder around it keeps it, the header of a
+  // folder inside a folded one never does.
+  const foldTree = (nodes, keptOf, around = []) => nodes.flatMap((node) => {
+    if (!node.children) return [{ id: node.id, hidden: around.some((kept) => !kept.includes(node.id)) }];
+    const kept = keptOf(node);
+    const rows = foldTree(node.children, keptOf, kept ? [...around, kept] : around);
+    const shown = rows.filter((row) => !row.fold && !row.hidden);
+    return [{ id: node.id, hidden: around.length > 0, fold: foldState(kept || around.length ? shown : null) }, ...rows];
+  });
   const tiled = (tab) => {
     try { return !!JSON.parse(tab.vivExtData || "{}").tiling; } catch (_) { return false; }
   };
@@ -61,5 +76,5 @@
   };
   // Tabs from top to bottom, as the sidebar lists them.
   const asShown = (tabs) => layout(tabs).flatMap((e) => e.tabs ?? [e.tab]);
-  window.__vm.stacks = { groupOf, nameOf, layout, asShown, range, shownRows, clickHead, foldState, tidyPlan };
+  window.__vm.stacks = { groupOf, nameOf, colorOf, layout, asShown, range, shownRows, clickHead, foldState, foldTree, tidyPlan };
 })();

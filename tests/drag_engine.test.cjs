@@ -42,13 +42,16 @@ class Node {
   get offsetWidth() { return this.rect().width; }
 }
 
-function load({ accept, into = false, folder = false, favorites = false, stuck = false, rest, offSide = false } = {}) {
+function load({ accept, into = false, folder = false, favorites = false, stuck = false, rest, offSide = false, stack = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), html = new Node('html'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
   const box = (top, height) => ({ left: 0, right: WIDTH, width: WIDTH, top, bottom: top + height, height });
-  const layout = n => { let y = TOP; for (const c of list.children) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
-  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list ? layout(this) : box(0, ROW); };
+  const group = new Node('group'); // a stack around c and d
+  group.className = 'vm-tab-stack';
+  const shownRows = () => list.children.flatMap(n => (n === group ? n.children : [n]));
+  const layout = n => { let y = TOP; for (const c of shownRows()) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
+  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list || this.parentNode === group ? layout(this) : box(0, ROW); };
   panel.append(list);
   const timers = new Map();
   let ids = 0, clock = 0, frame;
@@ -69,7 +72,8 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   });
   const rows = ['a', 'b', 'c', 'd'].map(id => {
     const row = new Node(id);
-    list.append(row);
+    if (stack && id === 'c') list.append(group);
+    (stack && 'cd'.includes(id) ? group : list).append(row);
     engine.source(row, { id });
     engine.target(row, { into: into && id === 'c', accept, rest: id === 'a' ? undefined : rest, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); if (stuck) await new Promise(() => {}); } });
     return row;
@@ -92,7 +96,8 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
     lit: () => rows.filter(r => r.names.has('vm-drop-into')).map(r => r.name + (r.names.has('vm-drop-left') ? ' left' : r.names.has('vm-drop-right') ? ' right' : r.names.has('vm-drop-top') ? ' top' : r.names.has('vm-drop-bottom') ? ' bottom' : '')).join(','),
     ghost: () => [...panel.children.find(n => n.names.has('vm-ghost')).names].filter(n => n.startsWith('vm-ghost-')).join(),
     // What the list shows: rows in order, "_" for the gap, without the lifted row.
-    shown: () => list.children.filter(n => !gone(n)).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
+    boxed: () => group.names.has('vm-hovered'),
+    shown: () => shownRows().filter(n => !gone(n)).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
   };
 }
 
@@ -528,4 +533,92 @@ test('only the main button lifts, and not from a row\'s own buttons', () => {
   row.fire('pointerdown', { clientX: 50, clientY: 118, pointerId: 1, button: 0, isPrimary: true });
   ui.move(200);
   assert.equal(ui.engine.active(), true);
+});
+
+test('the box of a stack stays while one of its tabs is dragged in it, and goes when the tab leaves', () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(202);
+  assert.deepEqual([ui.shown(), ui.boxed()], ['ab_d', true]);
+  ui.move(240);
+  assert.deepEqual([ui.shown(), ui.boxed()], ['abd_', true]);
+  ui.move(101);
+  assert.deepEqual([ui.shown(), ui.boxed()], ['_abd', false]);
+});
+
+test('a stack shows its box when a tab from outside would land in it', () => {
+  const ui = load({ stack: true });
+  ui.press('a', 118);
+  ui.move(130);
+  assert.equal(ui.boxed(), false);
+  ui.move(180);
+  ui.move(240); // past the middle of d
+  assert.deepEqual([ui.shown(), ui.boxed()], ['bcd_', true]);
+  ui.move(240, 500); // over the page
+  assert.equal(ui.boxed(), false);
+});
+
+test('the box is still there after the drop, until the list is rendered', async () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(202);
+  ui.move(240);
+  await ui.release(240);
+  assert.equal(ui.boxed(), true);
+});
+
+test('a drag called off in a stack leaves its box to the pointer', async () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(101);
+  await ui.fire('keydown', { key: 'Escape' });
+  assert.deepEqual([ui.shown(), ui.boxed()], ['abcd', false]);
+});
+
+test('a drag called off while the box of its stack shows takes the box off', async () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(202);
+  assert.equal(ui.boxed(), true);
+  await ui.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.boxed(), false);
+});
+
+test('a tab let go where it was, in its stack, keeps the box', async () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(202);
+  await ui.release(202);
+  assert.deepEqual([ui.shown(), ui.boxed(), ui.log], ['abcd', true, ['lifted c', 'ended']]);
+});
+
+test('a tab of a stack let go off the sidebar does not light the stack again', async () => {
+  const ui = load({ stack: true, offSide: true });
+  ui.press('c', 190);
+  ui.move(202);
+  ui.move(202, 350);
+  assert.equal(ui.boxed(), false);
+  await ui.release(202, 350);
+  assert.deepEqual([ui.shown(), ui.boxed()], ['abcd', false]);
+});
+
+test('a stack shows its box when the drop goes on one of its rows, until the pointer is back at the gap', () => {
+  const ui = load({ stack: true, into: true });
+  ui.press('a', 118);
+  ui.move(130);
+  ui.move(190);
+  assert.deepEqual([ui.lit(), ui.boxed()], ['c', true]);
+  ui.move(118);
+  assert.deepEqual([ui.lit(), ui.shown(), ui.boxed()], ['', '_bcd', false]);
+});
+
+test('in a nested group both boxes stay, and the outer one alone once the tab leaves the inner one', () => {
+  const ui = load({ stack: true });
+  const outer = ui.panel.children[0]; // the list, as a folder around the stack
+  outer.classList.add('vm-tab-stack');
+  ui.press('c', 190);
+  ui.move(202);
+  assert.deepEqual([ui.boxed(), outer.names.has('vm-hovered')], [true, true]);
+  ui.move(101);
+  assert.deepEqual([ui.boxed(), outer.names.has('vm-hovered')], [false, true]);
 });

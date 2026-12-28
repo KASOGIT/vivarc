@@ -95,6 +95,30 @@ class Drag(unittest.TestCase):
         self.assertEqual([self.index(0, 1), self.index(2, 1), self.index(5, 1)], [9, 5, 2])
         self.assertEqual([self.index(0, 12), self.index(2, 12), self.index(5, 12)], [10, 6, 3])
 
+    # The steps of chrome.tabs.move that bring a whole stack beside a tab, played on the window's tabs.
+    def moved(self, order, block, anchor, after):
+        steps = plan("moveBlock(order, block, anchor, after)", order=order, block=block, anchor=anchor, after=after)
+        order = list(order)
+        for step in steps:
+            order.remove(step["id"])
+            order.insert(step["index"], step["id"])
+        return order, len(steps)
+
+    def test_a_stack_moves_as_a_block_beside_a_tab(self):
+        order = [1, 2, 3, 4, 5, 6]
+        self.assertEqual(self.moved(order, [2, 3], 5, True)[0], [1, 4, 5, 2, 3, 6])
+        self.assertEqual(self.moved(order, [2, 3], 5, False)[0], [1, 4, 2, 3, 5, 6])
+        self.assertEqual(self.moved(order, [4, 5], 1, True)[0], [1, 4, 5, 2, 3, 6])
+        self.assertEqual(self.moved(order, [4, 5], 1, False)[0], [4, 5, 1, 2, 3, 6])
+        self.assertEqual(self.moved(order, [1, 2], 6, True)[0], [3, 4, 5, 6, 1, 2])
+
+    def test_a_stack_whose_tabs_were_apart_comes_together_in_order(self):
+        self.assertEqual(self.moved([1, 2, 3, 4, 5], [1, 5], 3, True)[0], [2, 3, 1, 5, 4])
+        self.assertEqual(self.moved([5, 2, 3, 4, 1], [1, 5], 3, False)[0], [2, 1, 5, 3, 4])
+
+    def test_a_stack_already_in_place_does_not_move(self):
+        self.assertEqual(self.moved([1, 2, 3, 4], [2, 3], 1, True), ([1, 2, 3, 4], 0))
+
 
 if __name__ == "__main__":
     unittest.main()
