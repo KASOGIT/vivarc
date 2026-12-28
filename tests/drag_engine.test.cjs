@@ -41,13 +41,13 @@ class Node {
   get offsetWidth() { return this.rect().width; }
 }
 
-function load({ accept, into = false, folder = false } = {}) {
+function load({ accept, into = false, folder = false, favorites = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
   const box = (top, height) => ({ left: 0, right: WIDTH, width: WIDTH, top, bottom: top + height, height });
   const layout = n => { let y = TOP; for (const c of list.children) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
-  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.parentNode === list ? layout(this) : box(0, ROW); };
+  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list ? layout(this) : box(0, ROW); };
   panel.append(list);
   const timers = new Map();
   let ids = 0;
@@ -73,6 +73,11 @@ function load({ accept, into = false, folder = false } = {}) {
     engine.target(row, { into: into && id === 'c', accept, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); } });
     return row;
   });
+  if (favorites) {
+    const grid = new Node('grid');
+    panel.append(grid);
+    engine.target(grid, { grid: true, tiles: true, place: () => [grid, null], onDrop: async (zone, payload) => { log.push(`${payload.id} to favorites`); } });
+  }
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
   return {
     engine, log, panel, browser, window,
@@ -233,6 +238,21 @@ test('the click that ends a drag is swallowed, the next one is not', async () =>
   await ui.timeUp();
   ui.press('b', 154);
   assert.equal(click(), false);
+});
+
+test('over the favorites the ghost turns into a tile at once, and back over the rows', async () => {
+  const ui = load({ favorites: true });
+  const ghost = () => ui.panel.children.find(n => n.names.has('vm-ghost')).names.has('vm-ghost-tile');
+  ui.press('a', 118);
+  ui.move(140);
+  assert.equal(ghost(), false);
+  ui.move(80);
+  assert.deepEqual([ghost(), ui.shown()], [true, 'bcd']);
+  ui.move(200);
+  assert.equal(ghost(), false);
+  ui.move(80);
+  await ui.release(80);
+  assert.deepEqual(ui.log, ['lifted a', 'a to favorites', 'ended']);
 });
 
 test('a row that does not accept the drop gets no gap', async () => {
