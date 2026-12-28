@@ -61,7 +61,7 @@
       Each space keeps its own theme, and the tint cross-fades when you switch.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.png" alt="Vivarc Settings panel, Appearance section, with Liquid glass on" width="100%"><br>
+      <img src="docs/screenshots/settings.png" alt="Vivarc Settings window, Appearance pane, with Liquid glass on" width="100%"><br>
       <b>Vivarc Settings</b><br>
       Switch features on and off live, per profile, and tune the look.
     </td>
