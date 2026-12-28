@@ -1,3 +1,4 @@
+import json
 import shutil
 import unittest
 
@@ -52,6 +53,20 @@ class Extras(unittest.TestCase):
     def test_a_tab_playing_sound_is_never_closed_even_muted(self):
         self.assertEqual(extras([tab(1, used=10, audible=True), tab(2, used=20)]), [])
         self.assertEqual(extras([tab(1, used=10, audible=True, mutedInfo={"muted": True}), tab(2, used=20)]), [])
+
+    def test_a_loose_copy_closes_when_the_one_that_stays_was_used_last(self):
+        self.assertEqual(extras([tab(1, used=30), tab(2, used=20)], bound=[1]), [2])
+        self.assertEqual(extras([tab(1, used=30, audible=True), tab(2, used=20)]), [2])
+
+    def test_the_tab_of_a_pin_from_another_space_is_never_closed(self):
+        self.assertEqual(extras([tab(1, used=10, vivExtData=json.dumps({"vivarcPin": "42"})), tab(2, used=20)]), [])
+
+    def test_a_tab_in_a_split_view_is_never_closed(self):
+        split = [tab(id, used=used, active=id == 1, vivExtData=json.dumps({"tiling": {"id": "s1", "index": id - 1}})) for id, used in ((1, 30), (2, 20))]
+        self.assertEqual([extras(split), extras([*split, tab(3, used=10)])], [[], [3]])
+
+    def test_a_tab_with_unreadable_data_can_be_closed(self):
+        self.assertEqual(extras([tab(1, used=10, vivExtData="not json"), tab(2, used=20)]), [1])
 
     def test_blank_tabs_and_tabs_without_an_address_are_left_alone(self):
         for url in ("", "chrome://newtab/", "vivaldi://newtab/", "chrome://vivaldi-webui/startpage"):
