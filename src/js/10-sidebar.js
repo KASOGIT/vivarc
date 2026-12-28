@@ -896,6 +896,7 @@
           const ids = state.tabs.filter((t) => t.id !== tab.id && !t.pinned).map((t) => t.id);
           if (ids.length) closeTabs(ids);
         }],
+        ...(duplicates(state.tabs).length ? [["Close Duplicate Tabs", closeDuplicateTabs]] : []),
       ]);
     });
     return row;
@@ -1228,6 +1229,16 @@
     if (loose.length + state.tabs.filter((t) => BLANK.test(t.url || "")).length === state.tabs.length) await chrome.tabs.create({});
     closeTabs(loose.map((t) => t.id));
   };
+
+  const duplicates = (tabs) => window.__vm.duplicates.extras(tabs, [...state.bound.values()].map((t) => t.id));
+  const closeDuplicateTabs = async () => {
+    // Read again: the tabs may have changed since the last render, or while a menu was open.
+    const all = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
+    const extra = duplicates(spacesOf.scope(all, state.workspaces).tabs);
+    if (extra.length) await closeTabs(extra.map((t) => t.id));
+    return extra.length;
+  };
+  window.__vm.closeDuplicateTabs = closeDuplicateTabs;
 
   window.__vm.tidyTabs = async () => {
     const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));

@@ -179,7 +179,7 @@ A favorites grid on top, your pinned folders below, a divider with *Clear*, then
 - **Mute one tab.** A tab playing sound shows a speaker on its row or favorite tile: click it to mute just that tab.
 - **Sleep tabs.** Right-click a tab, a stack or a selection to put tabs to sleep: they free their memory, stay in the list dimmed, and load again on click. On a pin or favorite it is **Unload**. Tabs on screen or playing sound stay awake.
 - **Tab stacks.** Vivaldi's tab stacks show as a group you can fold: the tab you are on stays in sight. Right-click its title to add a tab, rename it or copy all its links. Cmd+click (Ctrl+click on Windows) picks several tabs and Shift+click a range; right-click them for **Stack N Tabs** or **Close N Tabs**.
-- **A fuller tab menu.** Right-click a tab for Reload Tab, Split View, Move to New Window, Move to Window and **Move to Space**.
+- **A fuller tab menu.** Right-click a tab for Reload Tab, Split View, Move to New Window, Move to Window and **Move to Space**, and **Close Duplicate Tabs** when an address is open more than once in the space.
 
 ### Command bar
 
@@ -187,7 +187,7 @@ Cmd+T opens it over the page you are on. Type to jump to an open tab, a bookmark
 
 - **Search shortcuts.** Type `yt` then Tab to search YouTube. 18 are built in (`g`, `gm` Gmail, `gd` Drive, `gc` Calendar, `gh`, `so`, `npm`, `mdn`, `li`, `x`, `w`, `r`, `m`, `az`, `tr`, `d`, `b`). The search engine keywords you already set in Vivaldi work too.
 - **Tab completes.** In the command bar, Tab accepts the address completed inline (type `cl`, Tab keeps `claude.ai`), or fills in the suggestion, tab, bookmark or history row picked with the arrow keys so you can keep typing. A search shortcut still wins: `yt` then Tab searches YouTube.
-- **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), **Open Profile: {name}** (type `profile`), Collapse / Expand All Folders, **Tidy Tabs** (stacks the space's loose tabs by site, two tabs or more per site; type `tidy`), **Archive Tab** and **View Archived Tabs** (reopen a tab archived in the last 7 days, back in its space; type `archive`), Copy Current URL, **Copy Clean Link** (the page's link without `utm_*`, `fbclid`, `gclid` and other tracking parameters; type `clean`), **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
+- **Quick actions.** Type `history`, `downloads`, `pin`, `theme`, `private`, `guide`, `reddit`... and run it: View History, View Downloads, Pin This Tab, Add to Favorites, **Pin to {folder}** (pins the page into one of the space's pinned folders; type `pin to`), **Open Profile: {name}** (type `profile`), Collapse / Expand All Folders, **Tidy Tabs** (stacks the space's loose tabs by site, two tabs or more per site; type `tidy`), **Close Duplicate Tabs** (keeps one tab per address in the space; type `duplicate`), **Archive Tab** and **View Archived Tabs** (reopen a tab archived in the last 7 days, back in its space; type `archive`), Copy Current URL, **Copy Clean Link** (the page's link without `utm_*`, `fbclid`, `gclid` and other tracking parameters; type `clean`), **Split View** (side by side or top and bottom, like Arc), Duplicate, Mute, New Private Window and more.
 
 ### Split view
 
