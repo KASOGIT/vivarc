@@ -3,7 +3,7 @@
 // that one is on.
 (() => {
   const { settings } = window.__vm;
-  let overlay = null, search = null, nav = null, title = null, body = null;
+  let overlay = null, search = null, nav = null, status = null, title = null, body = null;
   let pane = null; // the section on show
   let results = [], picked = 0;
   settings.isOpen = () => !!overlay;
@@ -185,16 +185,37 @@
     text.append(el("span", "vm-set-result-name", item.label), el("span", "vm-set-result-place", `${item.section} › ${item.group}`));
     button.append(badge(item.section), text);
     button.classList.toggle("sel", i === picked);
+    button.id = `vm-set-result-${i}`;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(i === picked));
     button.addEventListener("click", () => { picked = i; show(item.section, item); });
     return button;
+  };
+  // The focus stays in the search field while the arrows pick a result: the field tells screen readers which one.
+  const describe = (found) => {
+    search.setAttribute("aria-expanded", String(found));
+    if (found) {
+      nav.setAttribute("role", "listbox");
+      search.setAttribute("aria-activedescendant", `vm-set-result-${picked}`);
+    } else {
+      nav.removeAttribute("role");
+      search.removeAttribute("aria-activedescendant");
+    }
   };
   // The left column: the panes, or what the search finds.
   const list = () => {
     const query = search.value;
-    if (!query.trim()) { nav.replaceChildren(...sections().map(paneRow)); return; }
+    if (!query.trim()) {
+      nav.replaceChildren(...sections().map(paneRow));
+      status.textContent = "";
+      describe(false);
+      return;
+    }
     results = settings.search(query, rows(), window.__vm.config, settings.all(), window.__vm.platform);
     picked = Math.min(picked, Math.max(0, results.length - 1));
     nav.replaceChildren(...(results.length ? results.map(resultRow) : [el("div", "vm-set-none", "No settings found")]));
+    status.textContent = results.length ? `${results.length} setting${results.length === 1 ? "" : "s"} found` : "No settings found";
+    describe(results.length > 0);
   };
   const onSearchKey = (e) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -219,11 +240,17 @@
     const side = el("div", "vm-set-side");
     search = el("input", "vm-set-search");
     Object.assign(search, { type: "text", placeholder: "Search settings", spellcheck: false, autocomplete: "off" });
-    search.setAttribute("aria-label", "Search settings");
+    for (const [name, value] of [["aria-label", "Search settings"], ["role", "combobox"], ["aria-autocomplete", "list"], ["aria-controls", "vm-set-nav"]]) {
+      search.setAttribute(name, value);
+    }
     search.addEventListener("input", () => { picked = 0; list(); });
     search.addEventListener("keydown", onSearchKey);
     nav = el("div", "vm-set-nav");
-    side.append(search, nav);
+    nav.id = "vm-set-nav";
+    nav.setAttribute("aria-label", "Settings");
+    status = el("div", "vm-set-status");
+    status.setAttribute("role", "status");
+    side.append(search, nav, status);
     const main = el("div", "vm-set-main");
     const head = el("div", "vm-set-head");
     title = el("div", "vm-set-title");
