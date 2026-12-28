@@ -26,11 +26,6 @@ const control = async (label, selector = "input", extra = "") => {
   return p;
 };
 const toggle = async (label, ms = 450) => { const [x, y] = await control(label); input(`click ${x} ${y} ${ms}`); };
-// A choice setting is a native <select>: its menu opens on click, a letter picks the first matching option.
-const choose = async (label, letter) => {
-  const [x, y] = await control(label, "select");
-  input(`click ${x} ${y} 450; wait 600; type ${letter}; wait 400; key 36; wait 900`);
-};
 // Drags a range setting's thumb from its value to `to`.
 const slide = async (label, to, ms = 900) => {
   const thumb = (v) => `const b=e.getBoundingClientRect();const f=(${v}-e.min)/(e.max-e.min);return [Math.round(screenX+b.x+9+f*(b.width-18)),Math.round(screenY+b.y+b.height/2)]`;
@@ -58,8 +53,8 @@ await toggle("Liquid glass", 500); wait(1000);
 await slide("Glass opacity", 18, 800); wait(700);
 await slide("Glass opacity", 80, 900); wait(700);
 await slide("Glass opacity", 45, 500); wait(600);
-await choose("Density", "c");
-await choose("Corners", "r");
+await click(".vm-set-option", "Compact", 450); wait(900);
+await click(".vm-set-option", "Round", 450); wait(900);
 await click(".vm-set-close", "", 500); wait(800);
 
 // Drag a tab onto the right half of the page: split view.

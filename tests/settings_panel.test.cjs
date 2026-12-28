@@ -9,6 +9,13 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const walk = (node) => [node, ...node.children.flatMap(walk)];
 const names = (node) => String(node.className).split(/\s+/).filter(Boolean);
 const hasClass = (node, name) => names(node).includes(name);
+// .class, tag, tag:checked or tag:not([type=radio])
+const matches = (node, selector) => {
+  if (selector.startsWith('.')) return hasClass(node, selector.slice(1));
+  const [, tag, rest] = /^([a-z]+)(.*)$/.exec(selector);
+  if (!['', ':checked', ':not([type=radio])'].includes(rest)) throw new Error(`the fake DOM does not know ${selector}`);
+  return node.tag === tag && (rest === ':checked' ? node.checked : rest ? node.type !== 'radio' : true);
+};
 
 // The settings are the real ones of 01-settings.js; saving them is replaced by a plain object.
 function load({ version, startUrl, saved = {}, peekInstalled } = {}) {
@@ -29,7 +36,9 @@ function load({ version, startUrl, saved = {}, peekInstalled } = {}) {
       setAttribute: (name, value) => { e.attributes[name] = String(value); },
       removeAttribute: (name) => { delete e.attributes[name]; },
       addEventListener: (type, fn) => { (e.listeners[type] ||= []).push(fn); },
-      querySelector: (selector) => walk(e).slice(1).find(n => selector.split(',').some(s => n.tag === s.trim())) ?? null,
+      querySelectorAll: (selector) => walk(e).slice(1).filter(n => selector.split(',').some(s => matches(n, s.trim()))),
+      querySelector: (selector) => e.querySelectorAll(selector)[0] ?? null,
+      checkVisibility: () => { for (let n = e; n; n = n.parent) if (n.hidden) return false; return true; },
       focus: () => { focused = e; },
       scrollIntoView: () => { scrolled.push(e); },
       // Bubbles, and says whether the default was prevented.
@@ -220,7 +229,7 @@ test('the arrows pick a result, and Enter opens its pane on that row', () => {
   const row = ui.row('Close navigated pinned tabs');
   assert.equal(ui.shown(), 'Tabs');
   assert.deepEqual(ui.all('vm-set-flash'), [row]);
-  assert.deepEqual(ui.scrolled, [row]);
+  assert.equal(ui.scrolled.at(-1), row);
   assert.equal(ui.focused(), row.querySelector('input'));
 });
 
@@ -230,6 +239,36 @@ test('clicking a result opens it too', () => {
   ui.type('density');
   ui.all('vm-set-result')[0].click();
   assert.deepEqual(ui.all('vm-set-flash'), [ui.row('Density')]);
+});
+
+test('a result on a choice focuses the option in use', () => {
+  const ui = load({ saved: { corners: 'round' } });
+  ui.open();
+  ui.type('corners');
+  ui.key('Enter');
+  assert.equal(ui.focused().value, 'round');
+});
+
+test('Tab stays in the window: past the last control it goes to the first, and back', () => {
+  const ui = load();
+  ui.open();
+  const first = ui.search();
+  const last = walk(ui.row('Motion')).find(n => n.tag === 'input' && n.checked);
+  const tab = (from, shiftKey) => { const prevented = from.fire('keydown', { key: 'Tab', shiftKey }); return [prevented, prevented && ui.focused()]; };
+  assert.deepEqual(tab(last, false), [true, first]);
+  assert.deepEqual(tab(first, true), [true, last]);
+  assert.deepEqual(tab(ui.all('vm-set-card')[0], true), [true, last]); // as the window opens
+  assert.deepEqual([tab(first, false), tab(last, true)], [[false, false], [false, false]]);
+});
+
+test('a hidden setting is not the last control of the window', () => {
+  const ui = load();
+  ui.open();
+  ui.go('Tabs');
+  ui.settings.set('archive', false);
+  const last = ui.row('Close navigated pinned tabs').querySelector('input');
+  assert.equal(last.fire('keydown', { key: 'Tab' }), true);
+  assert.equal(ui.focused(), ui.search());
 });
 
 test('a result goes when its setting is hidden', () => {
