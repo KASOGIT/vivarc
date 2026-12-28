@@ -66,10 +66,10 @@
   overflow: hidden;
 }
 
-/* "Back closes opened tabs" (13-back.js): a disabled button gets no clicks, so the click on a greyed-out Back
-   falls through to the toolbar, where the script picks it up by position. */
-#browser.vm-on.vm-back-closes [data-name="Back"]:disabled,
-#browser.vm-on.vm-back-closes [data-name="Back"] button:disabled { pointer-events: none; }
+/* Back on a greyed-out button (13-back.js): a disabled button gets no clicks, so the click falls through to the
+   toolbar, where the script picks it up by position. */
+#browser.vm-on [data-name="Back"]:disabled,
+#browser.vm-on [data-name="Back"] button:disabled { pointer-events: none; }
 
 /* URL bar: collapsed until focused (Cmd+L), then floats over the sidebar. It also floats while one of its
    popups is open: Vivaldi puts site permission requests (camera, microphone...) there, and they would be invisible.
