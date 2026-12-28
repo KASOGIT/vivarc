@@ -32,7 +32,8 @@ function load({ version, startUrl, saved = {}, peekInstalled } = {}) {
         toggle: (name, on) => { e.className = [...names(e).filter(n => n !== name), ...(on ? [name] : [])].join(' '); },
       },
       append: (...nodes) => { nodes.forEach((n) => { n.parent = e; }); e.children.push(...nodes); },
-      replaceChildren: (...nodes) => { e.children = []; e.append(...nodes); },
+      // As in a browser, the focus is lost with the element that holds it.
+      replaceChildren: (...nodes) => { if (walk(e).slice(1).includes(focused)) focused = null; e.children = []; e.append(...nodes); },
       setAttribute: (name, value) => { e.attributes[name] = String(value); },
       removeAttribute: (name) => { delete e.attributes[name]; },
       addEventListener: (type, fn) => { (e.listeners[type] ||= []).push(fn); },
@@ -85,6 +86,7 @@ function load({ version, startUrl, saved = {}, peekInstalled } = {}) {
   return {
     window, left, body, created, settings, search, all, scrolled,
     saved: () => plain(saved),
+    watching: () => changes.size,
     focused: () => focused,
     panel: window.__vm.settingsPanel,
     open: () => listeners['vm-open-settings'](),
@@ -247,6 +249,72 @@ test('a result on a choice focuses the option in use', () => {
   ui.type('corners');
   ui.key('Enter');
   assert.equal(ui.focused().value, 'round');
+});
+
+test('opening the window gives it the focus, and picking a pane keeps it on that pane', () => {
+  const ui = load();
+  ui.open();
+  assert.equal(ui.focused(), ui.all('vm-set-card')[0]);
+  ui.go('Tabs');
+  assert.equal(ui.focused(), ui.all('vm-set-pane').find(n => n.attributes['aria-current']));
+});
+
+test('a result with a button focuses its row, so that holding Enter does not press the button', () => {
+  const ui = load({ saved: { density: 'compact' } });
+  ui.open();
+  ui.type('reset');
+  ui.key('Enter');
+  assert.equal(ui.focused(), ui.row('Reset to defaults'));
+});
+
+test('the controls follow a change made in another window', () => {
+  const ui = load();
+  ui.open();
+  ui.settings.set('glass', true);
+  ui.settings.set('glassOpacity', 80);
+  ui.settings.set('density', 'compact');
+  const slider = ui.row('Glass opacity').querySelector('input');
+  assert.equal(ui.row('Liquid glass').querySelector('input').checked, true);
+  assert.deepEqual([slider.value, walk(ui.row('Glass opacity')).find(n => hasClass(n, 'vm-set-value')).textContent], ['80', '80%']);
+  assert.deepEqual(walk(ui.row('Density')).filter(n => n.tag === 'input').map(n => n.checked), [true, false, false]);
+});
+
+test('moving a slider saves its value and shows it', () => {
+  const ui = load({ saved: { glass: true } });
+  ui.open();
+  const slider = ui.row('Glass opacity').querySelector('input');
+  slider.value = '30';
+  slider.fire('input');
+  assert.deepEqual(ui.saved(), { glass: true, glassOpacity: 30 });
+  assert.equal(walk(ui.row('Glass opacity')).find(n => hasClass(n, 'vm-set-value')).textContent, '30%');
+});
+
+test('going through the panes and closing leaves nothing listening', () => {
+  const ui = load();
+  ui.open();
+  const atFirst = ui.watching();
+  ui.go('Tabs');
+  ui.go('Appearance');
+  assert.equal(ui.watching(), atFirst);
+  ui.esc();
+  assert.equal(ui.watching(), 0);
+});
+
+test('a pane opens at its top', () => {
+  const ui = load();
+  ui.open();
+  ui.all('vm-set-body')[0].scrollTop = 120;
+  ui.go('Tabs');
+  assert.equal(ui.all('vm-set-body')[0].scrollTop, 0);
+});
+
+test('a click outside closes the window, one inside does not', () => {
+  const ui = load();
+  ui.open();
+  ui.all('vm-set-card')[0].fire('mousedown');
+  assert.equal(ui.settings.isOpen(), true);
+  ui.body.children[0].fire('mousedown');
+  assert.equal(ui.settings.isOpen(), false);
 });
 
 test('Tab stays in the window: past the last control it goes to the first, and back', () => {

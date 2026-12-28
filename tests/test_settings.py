@@ -277,7 +277,7 @@ class Sections(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class Search(unittest.TestCase):
     def found(self, query, platform="mac", config=None, **saved):
-        return js("settings.search(query, settings.SCHEMA, config, settings.resolve(settings.SCHEMA, config, saved), platform).map((s) => s.key)",
+        return js("window.__vm.keyLabel = (key) => ({ alt: 'Option', shift: 'Shift' })[key], settings.search(query, settings.SCHEMA, config, settings.resolve(settings.SCHEMA, config, saved), platform).map((s) => s.key)",
                   query=query, platform=platform, config=config or {}, saved=saved)
 
     def test_nothing_typed_finds_nothing(self):
@@ -291,6 +291,9 @@ class Search(unittest.TestCase):
 
     def test_the_name_of_an_option_finds_its_setting(self):
         self.assertEqual(self.found("compact"), ["compactBottomBar", "density"])
+
+    def test_an_option_named_after_a_key_and_the_ends_of_a_slider_are_found(self):
+        self.assertEqual([self.found("shift+click", config={"peekInstalled": True}), self.found("frosted", glass=True)], [["peekShortcut"], ["glassOpacity"]])
 
     def test_the_section_and_the_heading_count(self):
         self.assertEqual(self.found("updates"), ["updateCheck", "releaseNotes"])
