@@ -4,7 +4,8 @@
 (() => {
   const SHOWN = 5;
 
-  const order = (tabs) => [...tabs].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0)).slice(0, SHOWN);
+  const byUse = (tabs) => [...tabs].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+  const order = (tabs) => byUse(tabs).slice(0, SHOWN);
 
   const step = (index, dir, count) => (index + dir + count) % count;
 
@@ -12,5 +13,5 @@
   // Null when there is no other tab.
   const first = (dir, count) => (count < 2 ? null : step(0, dir, count));
 
-  window.__vm.recent = { order, step, first };
+  window.__vm.recent = { byUse, order, step, first };
 })();

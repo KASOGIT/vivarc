@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **See the tabs of a collapsed stack.** Rest the pointer on its title for a moment and its tabs show in a list beside the sidebar, the last used first, with the time you last used each. Type to search them, pick one with the arrow keys and Enter or a click, and press Escape to close the list. The stack stays collapsed.
 - **Find the tab you are on.** When its row is scrolled out of view in the sidebar, a small pill with its icon and title shows at the top or bottom of the list, on the side where the tab is. Click it to scroll back to the tab.
 - **Close Duplicate Tabs.** When the same address is open more than once in the space, one tab stays: the one you are on, else the one you used last. In a tab's right-click menu and in the command bar (type `duplicate`). Tabs of a pin or favorite, tabs in a split view and tabs playing sound are never closed, and **Reopen Closed Tab** brings one back.
 - **Vivarc Settings is a real settings window.** The panes are listed on the left, settings are grouped in cards, Density and Corners are picked from pictures, and other choices show all their options at once. Press `/` to search: Enter opens the setting and lights up its row. The version, the guide, Reddit and the reset moved from the footer to **About**. Switches that are off show their knob again. Your settings do not change.
