@@ -31,7 +31,9 @@
       (el.matches(":disabled") || !!el.querySelector("button:disabled"));
   }) ?? null;
 
-  window.__vm.back = { shouldClose, comboKey, backKeys, disabledBackAt };
+  const followReplaced = () => {};
+
+  window.__vm.back = { shouldClose, comboKey, backKeys, disabledBackAt, followReplaced };
   if (!window.__vm.store) return;
 
   const { settings, pins, peek, tilingOf, platform } = window.__vm;
