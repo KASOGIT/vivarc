@@ -574,3 +574,51 @@ test('a drag called off in a stack leaves its box to the pointer', async () => {
   await ui.fire('keydown', { key: 'Escape' });
   assert.deepEqual([ui.shown(), ui.boxed()], ['abcd', false]);
 });
+
+test('a drag called off while the box of its stack shows takes the box off', async () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(202);
+  assert.equal(ui.boxed(), true);
+  await ui.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.boxed(), false);
+});
+
+test('a tab let go where it was, in its stack, keeps the box', async () => {
+  const ui = load({ stack: true });
+  ui.press('c', 190);
+  ui.move(202);
+  await ui.release(202);
+  assert.deepEqual([ui.shown(), ui.boxed(), ui.log], ['abcd', true, ['lifted c', 'ended']]);
+});
+
+test('a tab of a stack let go off the sidebar does not light the stack again', async () => {
+  const ui = load({ stack: true, offSide: true });
+  ui.press('c', 190);
+  ui.move(202);
+  ui.move(202, 350);
+  assert.equal(ui.boxed(), false);
+  await ui.release(202, 350);
+  assert.deepEqual([ui.shown(), ui.boxed()], ['abcd', false]);
+});
+
+test('a stack shows its box when the drop goes on one of its rows, until the pointer is back at the gap', () => {
+  const ui = load({ stack: true, into: true });
+  ui.press('a', 118);
+  ui.move(130);
+  ui.move(190);
+  assert.deepEqual([ui.lit(), ui.boxed()], ['c', true]);
+  ui.move(118);
+  assert.deepEqual([ui.lit(), ui.shown(), ui.boxed()], ['', '_bcd', false]);
+});
+
+test('in a nested group both boxes stay, and the outer one alone once the tab leaves the inner one', () => {
+  const ui = load({ stack: true });
+  const outer = ui.panel.children[0]; // the list, as a folder around the stack
+  outer.classList.add('vm-tab-stack');
+  ui.press('c', 190);
+  ui.move(202);
+  assert.deepEqual([ui.boxed(), outer.names.has('vm-hovered')], [true, true]);
+  ui.move(101);
+  assert.deepEqual([ui.boxed(), outer.names.has('vm-hovered')], [false, true]);
+});

@@ -53,7 +53,7 @@ class Looks(unittest.TestCase):
             self.assertRegex(svg, r"^<svg .*</svg>$", name)
 
     def test_an_emoji_in_the_field_is_taken_at_once_other_text_waits_for_enter(self):
-        for text, taken in (("🎯", "🎯"), (" 👩‍💻 ", "👩‍💻"), ("🇫🇷", "🇫🇷"), ("👍🏽", "👍🏽"), ("❤️", "❤️"), ("", ""), ("a", ""), ("1", ""), ("work 🎯", "")):
+        for text, taken in (("🎯", "🎯"), (" 👩‍💻 ", "👩‍💻"), ("🇫🇷", "🇫🇷"), ("👍🏽", "👍🏽"), ("❤️", "❤️"), ("1️⃣", "1️⃣"), ("#️⃣", "#️⃣"), ("", ""), ("a", ""), ("1", ""), ("work 🎯", "")):
             with self.subTest(text=text):
                 self.assertEqual(looks("fromField(text)", text=text), taken)
 
