@@ -116,5 +116,13 @@
     return "close";
   };
 
-  window.__vm.pins = { pinFor, minusAction, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  // What a click on a favorite does. count: its place in a quick series (event.detail). beganHere: the series began on
+  // this favorite. The first click goes to the tab without waiting for a second, which brings a navigated-away tab back
+  // to its saved page.
+  const favoriteClick = (count, beganHere, isAway) => {
+    if (count < 2 || !beganHere) return "go";
+    return count === 2 && isAway ? "reset" : null;
+  };
+
+  window.__vm.pins = { pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();

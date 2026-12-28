@@ -173,7 +173,7 @@ The installer offers it. When a Vivaldi update removes Vivarc, a small dialog as
 
 ### Sidebar
 
-A favorites grid on top, your pinned folders below, a divider with *Clear*, then your open tabs. Drag and drop between all of them (the rows slide apart to show where it lands, Escape cancels), nest folders, rename in place, right-click for everything. Removed items go to Vivaldi's bookmark trash.
+A favorites grid on top, your pinned folders below, a divider with *Clear*, then your open tabs. Drag and drop between all of them (the rows slide apart to show where it lands, Escape cancels), nest folders, rename in place, right-click for everything. Double-click a favorite to bring its tab back to the saved page. Removed items go to Vivaldi's bookmark trash.
 
 - **Pins behave like Arc's.** A pinned tab stays on its pin when you navigate inside it: the row shows a `/` and the title of the page you are on, and on hover you can jump back to the pinned page or separate the page you are on into its own tab.
 - **Mute one tab.** A tab playing sound shows a speaker on its row or favorite tile: click it to mute just that tab.

@@ -275,6 +275,35 @@ class PinFor(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class FavoriteClick(unittest.TestCase):
+    """count is the click's place in a quick series (event.detail): 1, then 2 for a double-click. 0 comes from a script."""
+
+    def click(self, count, is_away, began_here=True):
+        return js("pins.favoriteClick(count, beganHere, isAway)", count=count, beganHere=began_here, isAway=is_away)
+
+    def test_the_first_click_goes_to_the_favorite_at_once(self):
+        for count in (0, 1):
+            self.assertEqual(self.click(count, True), "go")
+            self.assertEqual(self.click(count, False), "go")
+
+    def test_a_double_click_brings_back_the_saved_page(self):
+        self.assertEqual(self.click(2, True), "reset")
+
+    def test_a_double_click_on_the_saved_page_does_nothing(self):
+        self.assertIsNone(self.click(2, False))
+
+    def test_more_clicks_do_nothing_more(self):
+        for count in (3, 4):
+            self.assertIsNone(self.click(count, True))
+            self.assertIsNone(self.click(count, False))
+
+    def test_a_second_click_that_began_elsewhere_is_a_first_one_here(self):
+        """The first may have been on the tile's speaker, or have closed a menu over the tile."""
+        self.assertEqual(self.click(2, True, began_here=False), "go")
+        self.assertEqual(self.click(2, False, began_here=False), "go")
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class MinusAction(unittest.TestCase):
     def action(self, has_tab, is_away, close_away=False):
         return js("pins.minusAction(hasTab, isAway, closeAway)", hasTab=has_tab, isAway=is_away, closeAway=close_away)
