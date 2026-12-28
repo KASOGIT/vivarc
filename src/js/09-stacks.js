@@ -71,5 +71,6 @@
   };
   // Tabs from top to bottom, as the sidebar lists them.
   const asShown = (tabs) => layout(tabs).flatMap((e) => e.tabs ?? [e.tab]);
-  window.__vm.stacks = { groupOf, nameOf, layout, asShown, range, shownRows, clickHead, foldState, foldTree, tidyPlan };
+  const colorOf = () => null;
+  window.__vm.stacks = { groupOf, nameOf, colorOf, layout, asShown, range, shownRows, clickHead, foldState, foldTree, tidyPlan };
 })();
