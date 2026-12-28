@@ -33,11 +33,25 @@ class Binding(unittest.TestCase):
         away = tab(1, "https://other.example.org/", ext={"vivarcPin": "p1"})
         self.assertEqual(plan([away], [self.PIN])["bound"], [["p1", 1]])
 
-    def test_an_unbound_tab_on_the_pinned_page_gets_bound_and_its_landing_url_remembered(self):
-        result = plan([tab(1, "https://git.example.com/org/repo/actions/runs/1")], [self.PIN])
+    def test_an_unbound_tab_on_the_pinned_page_gets_bound_and_is_at_home_there(self):
+        result = plan([tab(1, "https://git.example.com/org/repo/actions/")], [self.PIN])
         self.assertEqual(result["bound"], [["p1", 1]])
         self.assertEqual(result["writes"], [{"tabId": 1, "patch": {
-            "vivarcPin": "p1", "vivarcHome": "https://git.example.com/org/repo/actions/runs/1"}}])
+            "vivarcPin": "p1", "vivarcHome": "https://git.example.com/org/repo/actions"}}])
+
+    def test_an_unbound_tab_on_another_page_of_the_site_gets_bound_but_is_away(self):
+        """Opened from a link: the pinned page stays home, or the pin could not bring the tab back to it."""
+        for url in ("https://git.example.com/org/repo/actions/runs/1", "https://git.example.com/org/repo/actions?page=2"):
+            for status in ("loading", "complete"):
+                with self.subTest(url=url, status=status):
+                    opened = tab(1, url, status=status)
+                    result = plan([opened], [self.PIN])
+                    self.assertEqual(result["bound"], [["p1", 1]])
+                    self.assertEqual(result["writes"], [{"tabId": 1, "patch": {
+                        "vivarcPin": "p1", "vivarcHome": "https://git.example.com/org/repo/actions"}}])
+                    settled = tab(1, url, ext=result["writes"][0]["patch"])
+                    self.assertTrue(js("pins.away(t, pinUrl)", t=settled, pinUrl=self.PIN["url"]))
+                    self.assertEqual(plan([settled], [self.PIN])["writes"], [])
 
     def test_a_tab_still_loading_is_bound_without_a_landing_url(self):
         result = plan([tab(1, "https://git.example.com/org/repo/actions", status="loading")], [self.PIN])
@@ -176,6 +190,34 @@ class AtHome(unittest.TestCase):
 
     def test_another_site_is_away(self):
         self.assertTrue(self.away("https://other.example.org/", "https://docs.example.com/page", "https://docs.example.com/page"))
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class Landing(unittest.TestCase):
+    """The page to remember as home once a page opened for a pin has loaded."""
+    PIN = {"id": "p", "url": "https://mail.example.com/mail"}
+
+    def landing(self, url, again, pin="p", home=None):
+        t = tab(1, url, ext={"vivarcPin": pin, **({"vivarcHome": home} if home else {})})
+        return js("pins.landing(t, pin, again)", t=t, pin=self.PIN, again=again)
+
+    def test_a_pin_just_opened_remembers_where_it_landed(self):
+        self.assertEqual(self.landing("https://mail.example.com/mail/u/0/#inbox", False),
+                         {"vivarcHome": "https://mail.example.com/mail/u/0"})
+
+    def test_a_pin_just_opened_keeps_a_home_it_already_has(self):
+        self.assertIsNone(self.landing("https://mail.example.com/mail/u/0/", False, home="https://mail.example.com/mail/u/1"))
+
+    def test_going_back_to_the_pinned_page_learns_where_it_lands(self):
+        self.assertEqual(self.landing("https://mail.example.com/mail/u/0/", True, home="https://mail.example.com/mail"),
+                         {"vivarcHome": "https://mail.example.com/mail/u/0"})
+
+    def test_a_sign_in_page_on_the_way_back_is_not_home(self):
+        self.assertIsNone(self.landing("https://accounts.example.com/login", True, home="https://mail.example.com/mail/u/0"))
+
+    def test_a_tab_that_belongs_to_another_pin_by_then_is_left_alone(self):
+        for again in (False, True):
+            self.assertIsNone(self.landing("https://mail.example.com/mail/u/0/", again, pin="other"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")

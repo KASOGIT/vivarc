@@ -124,5 +124,7 @@
     return count === 2 && isAway ? "reset" : null;
   };
 
-  window.__vm.pins = { pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  const landing = () => null;
+
+  window.__vm.pins = { landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
