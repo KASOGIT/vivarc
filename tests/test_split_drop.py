@@ -191,6 +191,10 @@ class SplitDropSide(unittest.TestCase):
         self.assertEqual([self.side(210, 200, "column"), self.side(1190, 700, "column"), self.side(210, 440, "column")],
                          ["top", "bottom", None])
 
+    def test_a_grid_offers_left_and_right(self):
+        self.assertEqual([self.side(300, 50, "grid"), self.side(1100, 830, "grid"), self.side(700, 50, "grid")],
+                         ["left", "right", None])
+
     def test_active_split_layout_ignores_a_stale_one_tab_group(self):
         solo = tab(1, "g", "column", 0)
         self.assertIsNone(self.layout(solo, [solo, tab(2)]))

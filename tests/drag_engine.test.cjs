@@ -43,7 +43,7 @@ class Node {
 }
 
 function load({ accept, into = false, folder = false, favorites = false, stuck = false, rest, offSide = false } = {}) {
-  const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
+  const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), html = new Node('html'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
   const box = (top, height) => ({ left: 0, right: WIDTH, width: WIDTH, top, bottom: top + height, height });
@@ -51,11 +51,11 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list ? layout(this) : box(0, ROW); };
   panel.append(list);
   const timers = new Map();
-  let ids = 0, clock = 0;
+  let ids = 0, clock = 0, frame;
   const context = vm.createContext({
     console, window, Map, Promise,
-    document: { createElement: () => new Node('gap'), querySelector: s => (s === '#browser' ? browser : null) },
-    requestAnimationFrame: () => 0, cancelAnimationFrame() {}, performance: { now: () => 0 },
+    document: { documentElement: html, createElement: () => new Node('gap'), querySelector: s => (s === '#browser' ? browser : null) },
+    requestAnimationFrame: fn => { frame = fn; return 0; }, cancelAnimationFrame() {}, performance: { now: () => 0 },
     setTimeout: (fn, delay = 0) => { timers.set(++ids, { fn, at: clock + delay }); return ids; }, clearTimeout: id => timers.delete(id),
   });
   window.__vm = {};
@@ -81,14 +81,15 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   }
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
   return {
-    engine, log, panel, browser, window,
+    engine, log, panel, browser, html, window,
     press: (id, y) => rows.find(r => r.name === id).fire('pointerdown', at(50, y)),
     move: (y, x = 50) => window.fire('pointermove', at(x, y)),
     release: async (y, x = 50) => { window.fire('pointerup', at(x, y)); await flush(); await flush(); },
     fire: async (type, event) => { window.fire(type, event); await flush(); await flush(); },
     timeUp: async () => { const due = [...timers.values()]; timers.clear(); due.forEach(({ fn }) => fn()); await flush(); },
     wait: ms => { clock += ms; for (const [id, { fn, at }] of [...timers]) if (at <= clock) { timers.delete(id); fn(); } },
-    lit: () => rows.filter(r => r.names.has('vm-drop-into')).map(r => r.name + (r.names.has('vm-drop-left') ? ' left' : r.names.has('vm-drop-right') ? ' right' : '')).join(','),
+    scroll: () => frame(),
+    lit: () => rows.filter(r => r.names.has('vm-drop-into')).map(r => r.name + (r.names.has('vm-drop-left') ? ' left' : r.names.has('vm-drop-right') ? ' right' : r.names.has('vm-drop-top') ? ' top' : r.names.has('vm-drop-bottom') ? ' bottom' : '')).join(','),
     ghost: () => [...panel.children.find(n => n.names.has('vm-ghost')).names].filter(n => n.startsWith('vm-ghost-')).join(),
     // What the list shows: rows in order, "_" for the gap, without the lifted row.
     shown: () => list.children.filter(n => !gone(n)).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
@@ -363,6 +364,83 @@ test('a tab that can only be split waits for the split', () => {
   assert.deepEqual([ui.lit(), ui.shown()], ['', '_bcd']);
   ui.wait(650);
   assert.equal(ui.lit(), 'b left');
+});
+
+test('waiting for the split alone, the row lets go like any other', () => {
+  const ui = overB({ rest: () => ({ stack: false, split: true }) });
+  ui.wait(250);
+  ui.move(168); // past the middle half
+  assert.deepEqual([ui.shown(), ui.lit()], ['b_cd', '']);
+});
+
+test('in a split one above the other, the halves are top and bottom', async () => {
+  const ui = overB({ rest: () => ({ stack: true, split: 'column' }) });
+  ui.wait(250);
+  ui.wait(650);
+  ui.move(150, 250);
+  assert.equal(ui.lit(), 'b top');
+  ui.move(158);
+  assert.equal(ui.lit(), 'b bottom');
+  await ui.release(158);
+  assert.deepEqual(ui.log, ['lifted a', 'a bottom b', 'ended']);
+});
+
+test('coming back from the page to a tab, or jumping to one, the row stays under the pointer', () => {
+  const back = load({ rest: both });
+  back.press('a', 118);
+  back.move(154, 600);
+  back.move(150); // c, whose middle half is 145 to 163 with no gap open
+  assert.equal(back.shown(), 'bc_d');
+  back.wait(250);
+  assert.equal(back.lit(), 'c');
+  const jump = load({ rest: both });
+  jump.press('a', 118);
+  jump.move(230); // d, with the gap still at the top
+  assert.equal(jump.shown(), 'bc_d');
+  jump.wait(250);
+  assert.equal(jump.lit(), 'd');
+});
+
+test('leaving for the page forgets the rest', () => {
+  const ui = overB({ rest: both });
+  ui.wait(200);
+  ui.move(154, 600);
+  ui.wait(50);
+  ui.move(118);
+  assert.equal(ui.lit(), '');
+});
+
+test('a list that scrolls under the pointer never arms', () => {
+  const ui = load({ rest: both });
+  ui.press('a', 118);
+  ui.move(154, 600);
+  ui.move(118); // in the top edge, on the middle of b
+  ui.wait(200);
+  let top = 50;
+  Object.defineProperty(ui.panel.children[0], 'scrollTop', { get: () => top, set: () => { top -= 1; }, configurable: true });
+  ui.scroll();
+  ui.wait(50);
+  assert.equal(ui.lit(), '');
+});
+
+// A page would take the moves and the release from the panel.
+test('pages ignore the pointer from the lift until the drag is over and the button is up', async () => {
+  const ui = load();
+  const ignored = () => ui.html.names.has('vm-dragging');
+  ui.press('a', 118);
+  assert.equal(ignored(), false);
+  ui.move(140);
+  assert.equal(ignored(), true);
+  await ui.release(200);
+  ui.engine.rendered();
+  assert.equal(ignored(), false);
+  ui.press('a', 118);
+  ui.move(140);
+  await ui.fire('keydown', { key: 'Escape' });
+  await ui.timeUp();
+  assert.equal(ignored(), true); // the button is still down
+  await ui.release(140);
+  assert.equal(ignored(), false);
 });
 
 test('a tab that can only be stacked stays at the stack', () => {
