@@ -61,7 +61,7 @@
       Each space keeps its own theme, and the tint cross-fades when you switch.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.png" alt="Vivarc Settings panel, Appearance section, with Liquid glass on" width="100%"><br>
+      <img src="docs/screenshots/settings.png" alt="Vivarc Settings window, Appearance pane, with Liquid glass on" width="100%"><br>
       <b>Vivarc Settings</b><br>
       Switch features on and off live, per profile, and tune the look.
     </td>
@@ -224,7 +224,7 @@ An optional **Liquid glass** look makes the sidebar, menus and command bar trans
 
 ### Vivarc Settings
 
-Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile. The panel shows the Vivarc version (click it for that version's release notes) and has buttons for the **Vivarc Guide** and **Vivarc on Reddit**.
+Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile. The left column lists the panes, with a search field on top: press `/` to reach it, type, and Enter opens the setting. **About** shows the Vivarc version with its release notes, opens the **Vivarc Guide** and **Vivarc on Reddit**, and resets the profile's settings.
 
 - **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L). Either way it widens over the page while you edit the address.
 - **Slide the sidebar:** Cmd+S slides the page over the sidebar and back. On by default; off, it hides and shows at once.

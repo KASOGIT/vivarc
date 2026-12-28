@@ -62,9 +62,9 @@ Steps:
   1100 px / 12 fps; per-frame palettes weigh ~230 MB.
 - Drag and drop (`input drag`): real CGEvents start an HTML drag after a few `leftMouseDragged` pixels; the pointer must keep
   moving over the target for the drop zone to show, so `drag` lingers before letting go.
-- A Settings choice is a native `<select>`: click it, type the option's first letter, press Return.
+- A Settings row is on screen only while its pane is open (the window opens on Appearance); a choice is a row of options, click the one you want.
 - Consent walls (Unsplash, Dribbble) are dismissed by `warmup.mjs` in every page of that site: a space's own
   unloaded tab of the same site may be listed first.
 - Query `glass` in the command bar to open Vivarc Settings; `settings` picks Vivaldi's own Settings first.
-- `vivarc.py status` prints the repo version; the version the demo films is the one in the Settings footer. Re-apply
+- `vivarc.py status` prints the repo version; the version the demo films is the one in Settings, About. Re-apply
   (`./vivarc.py apply`, the user's Vivaldi closed) when they differ.
