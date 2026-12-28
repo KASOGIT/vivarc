@@ -85,7 +85,6 @@
   pointer-events: none;
 }
 #browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container .UrlBar-AddressField {
-  --vm-url-rest: calc(100% - 16px);
   position: absolute;
   z-index: 100;
   top: 8px;
@@ -94,10 +93,11 @@
 }
 
 #browser.vm-on.vm-url-bar #tabs-tabbar-container .UrlBar-AddressField { margin-bottom: 8px; }
-/* The focused field grows over the page, away from the side the sidebar is on, and Vivaldi's suggestions follow its
-   width. Vivaldi sizes it itself (min-width: 360px, max-width: 0), hence the !important. z-index waits for the end of
+/* While its text is edited, the field grows over the page, away from the side the sidebar is on, and Vivaldi's suggestions
+   follow its width. Only then: focus on its buttons (site info) or a permission request must not move them under the
+   pointer. Vivaldi sizes it itself (min-width: 360px, max-width: 0), hence the !important. z-index waits for the end of
    the closing, or the field would slip under the page while it shrinks. */
-#browser.vm-on #tabs-tabbar-container .UrlBar-AddressField {
+#browser.vm-on #tabs-tabbar-container:is(.left, .right) .UrlBar-AddressField {
   --vm-url-rest: 100%;
   --vm-url-open: min(max(350px, var(--vm-url-rest) + 137px), 100vw - 16px);
   width: var(--vm-url-rest) !important;
@@ -106,14 +106,18 @@
   transition: width 100ms var(--vm-ease-out), margin-left 100ms var(--vm-ease-out), opacity 100ms var(--vm-ease-out),
     z-index 0s 100ms, height 0s 100ms, padding 0s 100ms, border-width 0s 100ms;
 }
-#browser.vm-on #tabs-tabbar-container .UrlBar-AddressField:focus-within {
+#browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container:is(.left, .right) .UrlBar-AddressField { --vm-url-rest: calc(100% - 16px); }
+#browser.vm-on #tabs-tabbar-container:is(.left, .right) .UrlBar-AddressField:is(:focus-within, :has(.addressfield-popup-container)) {
+  transition: width 140ms var(--vm-ease-out), margin-left 140ms var(--vm-ease-out), opacity 140ms var(--vm-ease-out);
+}
+#browser.vm-on:not(.toolbar-edit-mode) #tabs-tabbar-container:is(.left, .right) .UrlBar-AddressField:has(.UrlBar-UrlFieldWrapper:focus-within) {
   width: var(--vm-url-open) !important;
-  transition: width 140ms var(--vm-ease-out), margin-left 140ms var(--vm-ease-out);
+  flex-shrink: 0;
 }
 /* On the right, Vivaldi moves the focused field with a transform that ends at once on blur: the margin moves it instead */
 #browser.vm-on #tabs-tabbar-container.right .UrlBar-AddressField { margin-left: 0; }
 #browser.vm-on #tabs-tabbar-container.right .UrlBar-AddressField:focus-within { right: 0 !important; transform: none !important; }
-#browser.vm-on.vm-url-bar #tabs-tabbar-container.right .UrlBar-AddressField:focus-within { margin-left: calc(100% - var(--vm-url-open)); }
+#browser.vm-on.vm-url-bar:not(.toolbar-edit-mode) #tabs-tabbar-container.right .UrlBar-AddressField:has(.UrlBar-UrlFieldWrapper:focus-within) { margin-left: calc(100% - var(--vm-url-open)); }
 #browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container.right .UrlBar-AddressField { left: auto; right: 8px !important; }
 /* The buttons on its right (feed, translate, install, bookmark) stay out, except a pending site permission request */
 #browser.vm-on #tabs-tabbar-container .UrlBar-UrlFieldWrapper + .toolbar
@@ -1037,7 +1041,7 @@
 #browser.vm-on.vm-reduce-motion :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, #vm-copied) * { transition-property: opacity, background-color, color, box-shadow, border-color !important; transition-duration: var(--vm-dur-1) !important; transition-timing-function: ease !important; }
 #browser.vm-on.vm-reduce-motion :is(.vm-fav, .vm-space-pill, .vm-space-chip):is(:hover, :active) { transform: none !important; }
 #browser.vm-on.vm-reduce-motion #vm-copied { transform: none; }
-#browser.vm-on.vm-reduce-motion #tabs-tabbar-container .UrlBar-AddressField { transition: none; }
+#browser.vm-on.vm-reduce-motion #tabs-tabbar-container .UrlBar-AddressField { transition: none !important; }
 #browser.vm-on.vm-reduce-motion :is(.vm-leaving.vm-menu, .vm-leaving.vm-theme-pop, .vm-leaving .vm-cmd-box, .vm-leaving .vm-set-card) { transform: none !important; }
 #browser.vm-on.vm-reduce-motion .vm-set-switch::after { transition: none; }
 #browser.vm-on.vm-reduce-motion.vm-tint-fade { transition: none; }
