@@ -292,21 +292,11 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 /* Only an active change between two top-level rows slides (10-sidebar.js adds the class); other moves follow at once. */
 #vm-panel .vm-tab-indicator.vm-sliding { transition: top var(--vm-dur-3) var(--vm-ease-spring), height var(--vm-dur-3) var(--vm-ease-spring); }
 #vm-panel .vm-row.discarded { opacity: 0.6; }
-#vm-panel .vm-folder-head { font-weight: 600; }
 #vm-panel .vm-glyph { display: flex; flex: none; opacity: 0.8; }
-#vm-panel .vm-glyph svg { width: 20px; height: 20px; }
 #vm-panel .vm-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-/* Folders slide open and shut: the body's single grid row grows from 0fr to 1fr, the inner content clips. */
-#vm-panel .vm-folder-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--vm-dur-3) var(--vm-ease-out);
-}
-#vm-panel .vm-folder.open > .vm-folder-body { grid-template-rows: 1fr; }
-#vm-panel .vm-folder-content { min-height: 0; overflow: hidden; }
 /* The sidebar shows stacks itself: Vivaldi's own second strip for the stack you are in would cover it. */
 #browser.vm-on #tabs-subcontainer { display: none !important; }
-/* Tab stacks (#122): the stack's row is its title (it folds and unfolds; it is not a tab), with a stack glyph and the
+/* Tab stacks (#122) and pinned folders, which are the same group, pinned or not: the group's row is its title (it folds and unfolds; it is not a tab), with a stack glyph and the
    number of tabs. Its tabs are listed under it, indented. Pointing anywhere at the stack draws one box around all of it. */
 #vm-panel .vm-tab-stack {
   border-radius: var(--vm-r-3);
@@ -318,23 +308,44 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   background-color: oklch(from var(--colorFg, #fff) l c h / clamp(0.05, (l - 0.5) * 1000, 0.1));
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--colorFg, #fff) 10%, transparent);
 }
+/* A group's color (Customize in its menu), Vivaldi's nine: its box is always drawn. Light on a dark sidebar, deep on a light one. */
+[data-color] { --vm-group: oklch(from var(--colorFg, #fff) clamp(0.55, (l - 0.5) * 1000, 0.8) var(--vm-hue)); }
+[data-color="color1"] { --vm-hue: 0.007 256; }
+[data-color="color2"] { --vm-hue: 0.13 256; }
+[data-color="color3"] { --vm-hue: 0.16 25; }
+[data-color="color4"] { --vm-hue: 0.15 88; }
+[data-color="color5"] { --vm-hue: 0.13 154; }
+[data-color="color6"] { --vm-hue: 0.17 348; }
+[data-color="color7"] { --vm-hue: 0.17 308; }
+[data-color="color8"] { --vm-hue: 0.11 206; }
+[data-color="color9"] { --vm-hue: 0.14 57; }
+#vm-panel .vm-tab-stack[data-color] {
+  background-color: color-mix(in srgb, var(--vm-group) 14%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vm-group) 45%, transparent);
+}
+#vm-panel .vm-tab-stack[data-color]:is(:hover, .vm-hovered) {
+  background-color: color-mix(in srgb, var(--vm-group) 21%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vm-group) 65%, transparent);
+}
+#vm-panel .vm-stack-glyph[data-color] { color: var(--vm-group); opacity: 1; }
 #browser.vm-on #vm-panel .vm-tab-stack > .vm-row.vm-stack-head:hover { background: none; box-shadow: none; }
 #vm-panel .vm-stack-head { padding-left: 8px; }
+#vm-panel .vm-stack-glyph { justify-content: center; width: 18px; font-size: 14px; line-height: 18px; }
 #vm-panel .vm-stack-glyph svg { width: 18px; height: 18px; }
 #vm-panel .vm-stack-line { transition: opacity 150ms; }
 #vm-panel .vm-tab-stack[data-fold="closed"] .vm-stack-line, #vm-panel .vm-tab-stack[data-fold="ajar"] .vm-stack-line + .vm-stack-line { opacity: 0; }
 #vm-panel .vm-stack-count { flex: none; margin: 0 6px 0 auto; font-size: 11px; font-weight: 600; opacity: 0.55; font-variant-numeric: tabular-nums; }
 /* The close button takes the count's place. */
-#vm-panel .vm-stack-head:is(:hover, :focus-within) .vm-stack-count { display: none; }
+#vm-panel .vm-stack-head:is(:hover, :focus-within):has(> .vm-act) .vm-stack-count { display: none; }
 #vm-panel .vm-stack-content { padding: 0 3px 2.5px 16px; transition: padding-bottom 150ms cubic-bezier(0.33, 1, 0.68, 1); }
 #vm-panel .vm-tab-stack[data-fold="closed"] > .vm-stack-content { padding-bottom: 0; }
 /* Folding shrinks and fades each row that goes, and leaves the listed ones alone. */
-#browser.vm-on #vm-panel .vm-stack-content > .vm-row.vm-tab {
+#browser.vm-on #vm-panel .vm-stack-content :is(.vm-tab, .vm-link, .vm-stack-head) {
   --vm-fold: 150ms cubic-bezier(0.33, 1, 0.68, 1);
   height: var(--vm-row-h);
   transition: height var(--vm-fold), min-height var(--vm-fold), opacity var(--vm-fold);
 }
-#browser.vm-on #vm-panel .vm-stack-content > .vm-row.vm-tab.vm-folded { height: 0; min-height: 0; opacity: 0; }
+#browser.vm-on #vm-panel .vm-stack-content :is(.vm-tab, .vm-link, .vm-stack-head).vm-folded { height: 0; min-height: 0; opacity: 0; }
 /* Picked tabs (Cmd+click, Shift+click): an outlined, lightly filled row. */
 #vm-panel .vm-tab.vm-selected {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vm-accent) 70%, transparent);
@@ -424,8 +435,20 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   border: 1px solid var(--vm-fill-2);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
-.vm-menu-item { padding: 7px 12px; border-radius: var(--vm-r-2); cursor: pointer; }
-.vm-menu-item:hover { background-color: var(--vm-fill-2); }
+.vm-menu-item { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--vm-r-2); cursor: pointer; }
+.vm-menu-item:is(:hover, .vm-open) { background-color: var(--vm-fill-2); }
+.vm-menu-item:is(.vm-more, .vm-checked)::after { margin-left: auto; }
+.vm-menu-item.vm-more::after { content: "›"; opacity: 0.6; }
+.vm-menu-item.vm-checked::after { content: "✓"; }
+.vm-menu ~ .vm-menu { min-width: 180px; }
+.vm-menu-dot { flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; background-color: var(--vm-group); }
+.vm-menu-dot[data-color=""] { background: none; border: 1.5px solid color-mix(in srgb, var(--vm-text) 45%, transparent); }
+/* The icons of a group. */
+.vm-icon-pick { width: 264px; box-sizing: border-box; }
+.vm-icon-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.vm-icon-tile { display: flex; align-items: center; justify-content: center; height: 34px; padding: 0; border: 0; border-radius: var(--vm-r-2); color: inherit; background: none; cursor: pointer; }
+.vm-icon-tile:is(:hover, .vm-checked) { background-color: var(--vm-fill-2); }
+.vm-icon-tile svg { width: 20px; height: 20px; }
 .vm-menu-item.danger { color: #ff6b6b; }
 .vm-menu-sep { height: 1px; margin: 5px 8px; background-color: var(--vm-fill-2); }
 
@@ -1196,7 +1219,7 @@ label.vm-set-row { cursor: pointer; }
 .vm-dragging #browser.vm-on #vm-panel .vm-fav:is(:hover, :active) { transform: none; }
 #browser.vm-on.vm-glass #vm-panel .vm-update { box-shadow: var(--vm-lozenge-rim), 0 2px 8px rgba(0, 0, 0, 0.16); }
 #browser.vm-on.vm-glass #vm-panel .vm-row { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2); }
-#browser.vm-on.vm-glass #vm-panel .vm-stack-content > .vm-row.vm-tab { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2), height var(--vm-fold), min-height var(--vm-fold), opacity var(--vm-fold); }
+#browser.vm-on.vm-glass #vm-panel .vm-stack-content :is(.vm-tab, .vm-link, .vm-stack-head) { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2), height var(--vm-fold), min-height var(--vm-fold), opacity var(--vm-fold); }
 #browser.vm-on.vm-glass #vm-panel .vm-row:hover { background: var(--vm-lozenge-soft); }
 #browser.vm-on.vm-glass #vm-panel .vm-row.active { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass #vm-panel .vm-zone-tabs > .vm-tab.active { background: transparent; box-shadow: none; }
@@ -1205,7 +1228,7 @@ label.vm-set-row { cursor: pointer; }
 #browser.vm-on.vm-glass .vm-space-chip { box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass .vm-space-chip.active { box-shadow: var(--vm-lozenge-rim), 0 0 0 2px var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-cmd .vm-cmd-row.sel { background: var(--vm-lozenge-strong), var(--vm-sel); box-shadow: var(--vm-lozenge-rim); }
-#browser.vm-on.vm-glass :is(.vm-menu-item:hover, .vm-preview-row.sel, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
+#browser.vm-on.vm-glass :is(.vm-menu-item:is(:hover, .vm-open), .vm-icon-tile:is(:hover, .vm-checked), .vm-preview-row.sel, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   #browser.vm-on.vm-glass #tabs-tabbar-container { background-image: none; }

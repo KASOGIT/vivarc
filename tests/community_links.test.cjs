@@ -79,7 +79,7 @@ async function sidebarMenu({ startUrl }) {
   const context = {
     window: win, document, chrome, vivaldi: loose(), console: { log() {}, warn() {}, error() {} },
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-    requestAnimationFrame: () => 0, MutationObserver: class { observe() {} },
+    requestAnimationFrame: () => 0, MutationObserver: class { observe() {} }, BroadcastChannel: class { postMessage() {} },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     URL, Set, Map, Promise, JSON, Math, Array, Object, String, Number,
   };

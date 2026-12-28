@@ -173,11 +173,12 @@ The installer offers it. When a Vivaldi update removes Vivarc, a small dialog as
 
 ### Sidebar
 
-A favorites grid on top, your pinned folders below, a divider with *Clear*, then your open tabs. Drag and drop between all of them (the rows slide apart to show where it lands, Escape cancels), nest folders, rename in place, right-click for everything. Double-click a favorite to bring its tab back to the saved page. Removed items go to Vivaldi's bookmark trash.
+A favorites grid on top, your pinned folders below, a divider with *Clear*, then your open tabs. Drag and drop between all of them (the rows slide apart to show where it lands, Escape cancels), nest folders, rename in place, right-click for everything. Double-click a favorite to bring its tab back to the saved page. A folder folds like a tab stack: drag a stack above the line to pin it as a folder, drag a folder below it to get a stack back. Removed items go to Vivaldi's bookmark trash.
 
 - **Pins behave like Arc's.** A pinned tab stays on its pin when you navigate inside it: the row shows a `/` and the title of the page you are on, and on hover you can jump back to the pinned page or separate the page you are on into its own tab.
 - **Mute one tab.** A tab playing sound shows a speaker on its row or favorite tile: click it to mute just that tab.
 - **Sleep tabs.** Right-click a tab, a stack or a selection to put tabs to sleep: they free their memory, stay in the list dimmed, and load again on click. On a pin or favorite it is **Unload**. Tabs on screen or playing sound stay awake.
+- **Colors and icons.** Right-click a tab stack or a pinned folder, then **Customize**: pick one of nine colors, and a drawn icon or any emoji.
 - **Tab stacks.** Vivaldi's tab stacks show as a group you can fold: the tab you are on stays in sight. Rest the pointer on the title of a folded stack to list and search all its tabs beside the sidebar. Right-click its title to add a tab, rename it or copy all its links. Cmd+click (Ctrl+click on Windows) picks several tabs and Shift+click a range; right-click them for **Stack N Tabs** or **Close N Tabs**.
 - **The tab you are on, always one click away.** Scrolled out of view, it shows as a small pill at the top or bottom of the list. Click it to scroll back to the tab.
 - **A fuller tab menu.** Right-click a tab for Reload Tab, Split View, Move to New Window, Move to Window and **Move to Space**, and **Close Duplicate Tabs** when an address is open more than once in the space.
