@@ -8,7 +8,8 @@ const read = name => fs.readFileSync(path.join(__dirname, '../src/js', name), 'u
 const TOP = 100, ROW = 36, WIDTH = 300;
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-// A sidebar with one column of 36 px rows from y = 100. The gap takes its height; a lifted row takes none.
+// A sidebar with one column of 36 px rows from y = 100. The gap is as high as a row; a lifted row and a closing gap take
+// no room.
 class Node {
   constructor(name = '') {
     this.name = name; this.names = new Set(); this.children = []; this.parentNode = null; this.style = {}; this.dataset = {}; this.listeners = {}; this.attributes = {};
@@ -42,7 +43,8 @@ class Node {
 
 function load({ accept, into = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
-  const heightOf = n => (n.names.has('vm-lifted') ? 0 : ROW);
+  const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
+  const heightOf = n => (gone(n) ? 0 : ROW);
   const box = (top, height) => ({ left: 0, right: WIDTH, width: WIDTH, top, bottom: top + height, height });
   const layout = n => { let y = TOP; for (const c of list.children) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
   Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.parentNode === list ? layout(this) : box(0, ROW); };
@@ -80,7 +82,7 @@ function load({ accept, into = false } = {}) {
     fire: async (type, event) => { window.fire(type, event); await flush(); await flush(); },
     timeUp: async () => { const due = [...timers.values()]; timers.clear(); due.forEach(fn => fn()); await flush(); },
     // What the list shows: rows in order, "_" for the gap, without the lifted row.
-    shown: () => list.children.filter(n => !n.names.has('vm-lifted')).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
+    shown: () => list.children.filter(n => !gone(n)).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
   };
 }
 
@@ -189,6 +191,19 @@ test('the middle of a header drops into it and the gap stays where it was', asyn
   assert.deepEqual(ui.log, ['lifted a', 'a into c', 'ended']);
 });
 
+test('back from a header into the open gap, the drop goes to the gap again', async () => {
+  const ui = load({ into: true });
+  ui.press('b', 154);
+  ui.move(140);
+  ui.move(125); // after a: the gap is at 136 to 172
+  ui.move(101); // before a
+  assert.equal(ui.shown(), '_acd');
+  ui.move(190); // the middle of c
+  ui.move(120); // in the gap
+  await ui.release(120);
+  assert.deepEqual(ui.log, ['lifted b', 'b before a', 'ended']);
+});
+
 test('a row that does not accept the drop gets no gap', async () => {
   const ui = load({ accept: () => false });
   ui.press('a', 118);
@@ -202,6 +217,7 @@ test('only the main button lifts, and not from a row\'s own buttons', () => {
   const row = new Node('e'), button = new Node('x');
   button.names.add('vm-act');
   row.append(button);
+  ui.panel.append(row);
   ui.engine.source(row, { id: 'e' });
   for (const event of [{ button: 2 }, { target: button }]) {
     row.fire('pointerdown', { clientX: 50, clientY: 118, pointerId: 1, button: 0, isPrimary: true, ...event });

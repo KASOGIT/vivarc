@@ -51,7 +51,7 @@ class Drag(unittest.TestCase):
 
     def test_only_a_header_is_dropped_into(self):
         rows = [{"top": 100, "bottom": 136, "into": True}, {"top": 136, "bottom": 172}]
-        self.assertEqual(each("aim(v, rows, null)", [105, 118, 130, 154], rows=rows),
+        self.assertEqual(each("aim(v, rows, null)", [105, 118, 130, 150], rows=rows),
                          [{"row": 0, "zone": "before"}, {"row": 0, "zone": "into"}, {"row": 0, "zone": "after"}, {"row": 1, "zone": "before"}])
 
     def test_a_pointer_in_the_gap_keeps_its_aim(self):

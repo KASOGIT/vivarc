@@ -15,6 +15,16 @@
     const t = (y - row.top) / (row.bottom - row.top);
     return t < 1 / 3 ? "before" : t > 2 / 3 ? "after" : "into";
   };
+  // What the pointer aims at: into a header, after the row it is on, or before the next one. "keep" while it is in the
+  // gap that is open, which would otherwise move from under it; null when there is no row.
+  const aim = (y, rows, gap) => {
+    if (gap && y >= gap.top && y <= gap.bottom) return "keep";
+    const header = rows.findIndex((r) => r.into && y >= r.top && y <= r.bottom && zone(y, r) === "into");
+    if (header >= 0) return { row: header, zone: "into" };
+    const at = slot(y, rows), above = rows[at - 1];
+    if (above && (y <= above.bottom || at === rows.length)) return { row: at - 1, zone: "after" };
+    return rows.length ? { row: at, zone: "before" } : null;
+  };
   // How far the list scrolls in a 60 Hz frame: up to 7 px, faster the deeper the pointer is in the edge.
   const scrollStep = (y, box) => {
     const up = box.top + EDGE - y, down = y - (box.bottom - EDGE);
@@ -37,5 +47,5 @@
     if (below) return Math.max(...below) + (moved < Math.max(...below) ? 0 : 1);
     return above ? Math.min(...above) - (moved < Math.min(...above) ? 1 : 0) : null;
   };
-  window.__vm.dragPlan = { lifts, inReach, slot, zone, aim: () => {}, scrollStep, tabIndex };
+  window.__vm.dragPlan = { lifts, inReach, slot, zone, aim, scrollStep, tabIndex };
 })();
