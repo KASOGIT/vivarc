@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Smaller favorites, closer to the address field.** Tiles and their icons are smaller at every density, so five fit on a row at the usual sidebar width, and the first row sits as far below the address field as from the next row.
+- **A small gap around groups**: two groups side by side no longer touch.
+
 ## 0.1.47 - 2026-12-28
 - **Dragging in the sidebar feels like moving the row itself.** The row follows the pointer and the others slide apart to show where it will land, in place of the thin line. It turns into a tile over Favorites, a slot opens there when you have none, and the list scrolls near its edges. New drops: a tab in, out of and around a tab stack, several selected tabs at once, and below a folder's last row to leave the folder. Escape puts everything back. A pin can no longer be dragged out to another app as a link (#275).
 - **Hold a dragged tab on another tab to stack or split them.** Rest on its row for a moment and the drop makes a stack; keep holding and it opens the two side by side, on the half of the row you point at. On the page, a split now needs the drop to be near an edge: the preview shows the half the tab will take, and in the middle the tab shows as a small card and a drop does nothing (#276).
