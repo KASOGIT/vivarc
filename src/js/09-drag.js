@@ -57,6 +57,19 @@
     if (below) return Math.max(...below) + (moved < Math.max(...below) ? 0 : 1);
     return above ? Math.min(...above) - (moved < Math.min(...above) ? 1 : 0) : null;
   };
-  const moveBlock = () => [];
+  // The moves, one chrome.tabs.move each, that put the tabs of a block together, in order, right after or before the
+  // anchor. order: every tab of the window.
+  const moveBlock = (order, block, anchor, after) => {
+    const steps = [];
+    let now = order, last = null;
+    for (const id of block) {
+      const rest = now.filter((other) => other !== id);
+      const index = last === null ? rest.indexOf(anchor) + (after ? 1 : 0) : rest.indexOf(last) + 1;
+      if (now.indexOf(id) !== index) steps.push({ id, index });
+      now = rest.toSpliced(index, 0, id);
+      last = id;
+    }
+    return steps;
+  };
   window.__vm.dragPlan = { lifts, inReach, slot, zone, rests, aim, staying, scrollStep, tabIndex, moveBlock };
 })();
