@@ -256,12 +256,55 @@ class Sections(unittest.TestCase):
         out = js("settings.sections(settings.SCHEMA, config).map((s) => s.title)", config={})
         self.assertNotIn("Link preview", out)
 
+    def test_each_section_groups_its_settings_under_headings(self):
+        out = js("settings.sections(settings.SCHEMA, config).map((s) => [s.title, s.groups.map((g) => [g.title, g.items.map((i) => i.key)])])", config={"peekInstalled": True})
+        self.assertEqual(out, [
+            ["Appearance", [["Colour", ["glass", "glassOpacity", "spaceGradient"]], ["Shape and motion", ["density", "corners", "motion"]]]],
+            ["Sidebar", [["Address", ["urlBar", "commandBarAddress"]], ["Bars", ["spaceBar", "compactBottomBar"]], ["Show and hide", ["sidebarSlide", "hideDelay"]]]],
+            ["Tabs", [["Archive", ["archive", "archiveHours"]], ["Closing", ["backCloses", "closeAwayPin"]]]],
+            ["Link preview", [["Peek", ["peek", "peekPinned", "peekShortcut", "peekDim"]]]],
+            ["General", [["Command bar", ["searchSuggestions"]], ["Updates", ["updateCheck", "releaseNotes"]]]],
+        ])
+
     def test_a_setting_that_depends_on_another_is_shown_only_while_that_one_is_on(self):
         shown = lambda values: js("settings.shownRows(settings.SCHEMA, values).map((s) => s.key)", values=values)
         self.assertNotIn("glassOpacity", shown({"glass": False}))
         self.assertIn("glassOpacity", shown({"glass": True}))
         self.assertNotIn("peekShortcut", shown({"peek": False}))
         self.assertIn("peekShortcut", shown({"peek": True}))
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class Search(unittest.TestCase):
+    def found(self, query, platform="mac", config=None, **saved):
+        return js("settings.search(query, settings.SCHEMA, config, settings.resolve(settings.SCHEMA, config, saved), platform).map((s) => s.key)",
+                  query=query, platform=platform, config=config or {}, saved=saved)
+
+    def test_nothing_typed_finds_nothing(self):
+        self.assertEqual([self.found(""), self.found("  ")], [[], []])
+
+    def test_a_label_is_found_whatever_the_case_and_the_order_of_the_words(self):
+        self.assertEqual([self.found("DENSITY"), self.found("bar space")], [["density"], ["spaceBar"]])
+
+    def test_labels_come_before_hints(self):
+        self.assertEqual(self.found("close"), ["backCloses", "closeAwayPin", "archive"])
+
+    def test_the_name_of_an_option_finds_its_setting(self):
+        self.assertEqual(self.found("compact"), ["compactBottomBar", "density"])
+
+    def test_the_section_and_the_heading_count(self):
+        self.assertEqual(self.found("updates"), ["updateCheck", "releaseNotes"])
+
+    def test_every_word_has_to_match(self):
+        self.assertEqual([self.found("density zebra"), self.found("zebra")], [[], []])
+
+    def test_the_hint_of_the_other_platform_is_not_searched(self):
+        self.assertEqual([self.found("cmd+s"), self.found("cmd+s", platform="win")], [["sidebarSlide"], []])
+
+    def test_a_hidden_row_is_never_listed(self):
+        self.assertEqual([self.found("opacity"), self.found("opacity", glass=True)], [[], ["glassOpacity"]])
+        self.assertEqual([self.found("dim"), self.found("dim", config={"peekInstalled": True}), self.found("dim", config={"peekInstalled": True}, peek=False)],
+                         [[], ["peekDim"], []])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")

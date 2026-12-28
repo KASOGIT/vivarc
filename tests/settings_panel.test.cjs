@@ -3,46 +3,93 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../src/js/45-settings.js'), 'utf8');
+const read = name => fs.readFileSync(path.join(__dirname, '../src/js', name), 'utf8');
 
-function element(tag) {
-  const e = {
-    tag, className: '', textContent: '', children: [], listeners: {},
-    classList: { add: (...names) => { e.className = `${e.className} ${names.join(' ')}`.trim(); } },
-    append: (...nodes) => { e.children.push(...nodes); },
-    replaceChildren: (...nodes) => { e.children = nodes; },
-    addEventListener: (type, fn) => { (e.listeners[type] ||= []).push(fn); },
-    click: () => (e.listeners.click || []).forEach((fn) => fn({ target: e, preventDefault() {}, stopPropagation() {} })),
-  };
-  return e;
-}
-
+const plain = value => JSON.parse(JSON.stringify(value));
 const walk = (node) => [node, ...node.children.flatMap(walk)];
-const hasClass = (node, name) => String(node.className).split(/\s+/).includes(name);
+const names = (node) => String(node.className).split(/\s+/).filter(Boolean);
+const hasClass = (node, name) => names(node).includes(name);
 
-function load({ version, startUrl } = {}) {
-  const config = {};
+// The settings are the real ones of 01-settings.js; saving them is replaced by a plain object.
+function load({ version, startUrl, saved = {}, peekInstalled } = {}) {
+  const config = { peekInstalled };
   if (version !== undefined) config.version = version;
   if (startUrl !== undefined) config.startUrl = startUrl;
+  let focused = null;
+  const scrolled = [];
+  const element = (tag) => {
+    const e = {
+      tag, className: '', textContent: '', value: '', hidden: false, checked: false, children: [], listeners: {}, attributes: {}, dataset: {}, style: { setProperty() {} },
+      classList: {
+        add: (...add) => { e.className = [...new Set([...names(e), ...add])].join(' '); },
+        toggle: (name, on) => { e.className = [...names(e).filter(n => n !== name), ...(on ? [name] : [])].join(' '); },
+      },
+      append: (...nodes) => { nodes.forEach((n) => { n.parent = e; }); e.children.push(...nodes); },
+      replaceChildren: (...nodes) => { e.children = []; e.append(...nodes); },
+      setAttribute: (name, value) => { e.attributes[name] = String(value); },
+      removeAttribute: (name) => { delete e.attributes[name]; },
+      addEventListener: (type, fn) => { (e.listeners[type] ||= []).push(fn); },
+      querySelector: (selector) => walk(e).slice(1).find(n => selector.split(',').some(s => n.tag === s.trim())) ?? null,
+      focus: () => { focused = e; },
+      scrollIntoView: () => { scrolled.push(e); },
+      // Bubbles, and says whether the default was prevented.
+      fire: (type, event = {}) => {
+        const sent = { target: e, prevented: false, preventDefault() { sent.prevented = true; }, stopPropagation() {}, ...event };
+        for (let n = e; n; n = n.parent) (n.listeners[type] || []).forEach((fn) => fn(sent));
+        return sent.prevented;
+      },
+      click: () => e.fire('click'),
+    };
+    return e;
+  };
   const body = element('body');
-  const created = [];
-  const left = [];
-  const listeners = {};
+  const created = [], left = [], shortcuts = [], changes = new Set(), listeners = {};
   const window = {
     __vm: {
-      settings: { SCHEMA: [], sections: () => [], reset() {} },
       config,
+      platform: 'mac',
+      keyLabel: key => ({ alt: 'Option', shift: 'Shift' })[key],
       communityUrl: 'https://www.reddit.com/r/vivarc/',
       cssLoaded: true,
-      onShortcut() {},
+      onShortcut: (fn) => { shortcuts.push(fn); },
       leave: (node) => { left.push(node); },
     },
     addEventListener: (type, fn) => { listeners[type] = fn; },
   };
   const document = { createElement: element, querySelector: () => null, body };
   const chrome = { tabs: { create: (options) => { created.push(options); } } };
-  vm.runInNewContext(source, { window, document, chrome });
-  return { window, left, panel: window.__vm.settingsPanel, open: () => listeners['vm-open-settings'](), body, created };
+  const context = vm.createContext({ window, document, chrome });
+  vm.runInContext(read('01-settings.js'), context);
+  const { settings } = window.__vm;
+  const values = () => settings.resolve(settings.SCHEMA, config, saved);
+  const change = (next) => { saved = next; [...changes].forEach((fn) => fn(values())); };
+  Object.assign(settings, {
+    get: key => values()[key], all: values, set: (key, value) => change({ ...saved, [key]: value }), reset: () => change({}),
+    onChange: (fn) => { changes.add(fn); return () => changes.delete(fn); },
+  });
+  vm.runInContext(read('45-settings.js'), context);
+
+  const all = (name) => walk(body).filter(n => hasClass(n, name));
+  const text = (node, name) => walk(node).find(n => hasClass(n, name))?.textContent;
+  const one = (nodes, what) => { assert.equal(nodes.length, 1, `${what} is in the window`); return nodes[0]; };
+  const search = () => one(all('vm-set-search'), 'the search field');
+  return {
+    window, left, body, created, settings, search, all, scrolled,
+    saved: () => plain(saved),
+    focused: () => focused,
+    panel: window.__vm.settingsPanel,
+    open: () => listeners['vm-open-settings'](),
+    esc: () => shortcuts.forEach(fn => fn('esc')),
+    panes: () => all('vm-set-pane').map(n => text(n, 'vm-set-pane-name')),
+    go: (pane) => one(all('vm-set-pane').filter(n => text(n, 'vm-set-pane-name') === pane), pane).click(),
+    shown: () => all('vm-set-title')[0].textContent,
+    headings: () => all('vm-set-section-title').map(n => n.textContent),
+    row: (label) => all('vm-set-row').find(n => text(n, 'vm-set-label') === label),
+    type: (query) => { search().value = query; search().fire('input'); },
+    key: (key, on = search()) => on.fire('keydown', { key }),
+    results: () => all('vm-set-result').map(n => [text(n, 'vm-set-result-name'), text(n, 'vm-set-result-place')].join(' | ')),
+    picked: () => all('vm-set-result').filter(n => hasClass(n, 'sel')).map(n => text(n, 'vm-set-result-name')),
+  };
 }
 
 test('the version link points to the release notes of that version', () => {
@@ -62,39 +109,6 @@ test('there is no version link when the version is empty', () => {
 
 test('there is no version link when the version is not numeric', () => {
   assert.equal(load().panel.versionLink('dev'), null);
-});
-
-test('the open panel shows the version before the saved note, and a click opens its release notes', () => {
-  const { open, body, created } = load({ version: '0.1.36' });
-  open();
-  const nodes = walk(body);
-  const link = nodes.find((n) => hasClass(n, 'vm-set-version'));
-  assert.ok(link, 'an element with class vm-set-version');
-  assert.equal(link.textContent, 'Vivarc 0.1.36');
-  const note = nodes.find((n) => hasClass(n, 'vm-set-note'));
-  assert.equal(note.textContent, 'Saved for this profile.');
-  assert.ok(nodes.indexOf(link) < nodes.indexOf(note), 'the version comes before the note');
-  link.click();
-  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ url: 'https://github.com/KASOGIT/vivarc/releases/tag/v0.1.36' }]);
-});
-
-test('the open panel shows no version element when the version is unknown', () => {
-  const { open, body } = load();
-  open();
-  const nodes = walk(body);
-  assert.equal(nodes.some((n) => hasClass(n, 'vm-set-version')), false);
-  assert.equal(nodes.find((n) => hasClass(n, 'vm-set-note')).textContent, 'Saved for this profile.');
-});
-
-test('clicking the version closes the settings panel so the release notes are not hidden behind it', () => {
-  const { open, body, window, left } = load({ version: '0.1.36' });
-  open();
-  assert.equal(window.__vm.settings.isOpen(), true);
-  const overlay = body.children[0];
-  assert.ok(hasClass(overlay, 'vm-set-overlay'));
-  walk(body).find((n) => hasClass(n, 'vm-set-version')).click();
-  assert.equal(window.__vm.settings.isOpen(), false);
-  assert.deepEqual(left, [overlay]);
 });
 
 const GUIDE_URL = 'file:///Users/x/.vivarc/start/index.html';
@@ -120,66 +134,160 @@ test('there is no guide link when the start page is empty', () => {
   assert.equal(panel.guideLink(''), null);
 });
 
-test('the open panel shows a Vivarc Guide button, and a click opens the start page and closes the panel', () => {
-  const { open, body, window, left, created } = load({ startUrl: GUIDE_URL });
-  open();
-  const overlay = body.children[0];
-  const guide = walk(body).find((n) => hasClass(n, 'vm-set-guide'));
-  assert.ok(guide, 'an element with class vm-set-guide');
-  assert.equal(guide.textContent, 'Vivarc Guide');
-  guide.click();
-  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ url: GUIDE_URL }]);
-  assert.equal(window.__vm.settings.isOpen(), false);
-  assert.deepEqual(left, [overlay]);
+test('the window opens on Appearance, with one pane per section and About last', () => {
+  const ui = load({ peekInstalled: true });
+  ui.open();
+  assert.deepEqual(ui.panes(), ['Appearance', 'Sidebar', 'Tabs', 'Link preview', 'General', 'About']);
+  assert.equal(ui.shown(), 'Appearance');
+  assert.deepEqual(ui.headings(), ['Colour', 'Shape and motion']);
 });
 
-test('the guide button comes right after the version in the foot', () => {
-  const { open, body } = load({ version: '0.1.40', startUrl: GUIDE_URL });
-  open();
-  const foot = walk(body).find((n) => hasClass(n, 'vm-set-foot'));
-  const kids = foot.children;
-  const version = kids.findIndex((n) => hasClass(n, 'vm-set-version'));
-  assert.notEqual(version, -1, 'the version is in the foot');
-  assert.ok(hasClass(kids[version + 1], 'vm-set-guide'), 'the guide is the next element after the version');
+test('there is no Link preview pane without Peek', () => {
+  const ui = load();
+  ui.open();
+  assert.deepEqual(ui.panes(), ['Appearance', 'Sidebar', 'Tabs', 'General', 'About']);
 });
 
-test('the open panel shows no guide button when the start page is unknown', () => {
-  const { open, body } = load({ version: '0.1.40' });
-  open();
-  assert.equal(walk(body).some((n) => hasClass(n, 'vm-set-guide')), false);
+test('a pane shows its own settings and is marked as the current one', () => {
+  const ui = load();
+  ui.open();
+  ui.go('Tabs');
+  assert.equal(ui.shown(), 'Tabs');
+  assert.deepEqual(ui.headings(), ['Archive', 'Closing']);
+  assert.equal(ui.row('Density'), undefined);
+  assert.deepEqual(ui.all('vm-set-pane').map(n => n.attributes['aria-current'] ?? ''), ['', '', 'page', '', '']);
+});
+
+test('a setting that depends on another comes and goes with it', () => {
+  const ui = load();
+  ui.open();
+  assert.equal(ui.row('Glass opacity').hidden, true);
+  const glass = ui.row('Liquid glass').querySelector('input');
+  glass.checked = true;
+  glass.fire('change');
+  assert.deepEqual([ui.saved(), ui.row('Glass opacity').hidden], [{ glass: true }, false]);
+});
+
+test('a choice shows all its options with the saved one checked, and saves the one picked', () => {
+  const ui = load({ saved: { density: 'comfortable' }, peekInstalled: true });
+  ui.open();
+  const options = (label) => walk(ui.row(label)).filter(n => n.tag === 'input');
+  assert.deepEqual(options('Density').map(n => [n.value, n.checked]), [['compact', false], ['default', false], ['comfortable', true]]);
+  const compact = options('Density')[0];
+  compact.checked = true;
+  compact.fire('change');
+  assert.deepEqual(ui.saved(), { density: 'compact' });
+  ui.go('Link preview');
+  assert.deepEqual(walk(ui.row('Shortcut')).filter(n => n.tag === 'span' && n.textContent).map(n => n.textContent), ['Option+click', 'Shift+click', 'Off']);
+});
+
+test('a slash goes to the search, except while typing in it', () => {
+  const ui = load();
+  ui.open();
+  assert.notEqual(ui.focused(), ui.search());
+  assert.equal(ui.key('/', ui.row('Density')), true);
+  assert.equal(ui.focused(), ui.search());
+  assert.equal(ui.key('/'), false);
+});
+
+test('results take the place of the panes and say where each setting is', () => {
+  const ui = load();
+  ui.open();
+  ui.type('close');
+  assert.deepEqual(ui.panes(), []);
+  assert.deepEqual(ui.results(), ['Back closes opened tabs | Tabs › Closing', 'Close navigated pinned tabs | Tabs › Closing', 'Archive inactive tabs | Tabs › Archive']);
+  ui.type('');
+  assert.deepEqual([ui.results(), ui.panes().length], [[], 5]);
+});
+
+test('a search that finds nothing says so', () => {
+  const ui = load();
+  ui.open();
+  ui.type('zebra');
+  assert.deepEqual([ui.results(), ui.all('vm-set-none').map(n => n.textContent)], [[], ['No settings found']]);
+  assert.doesNotThrow(() => ui.key('Enter'));
+});
+
+test('the arrows pick a result, and Enter opens its pane on that row', () => {
+  const ui = load();
+  ui.open();
+  ui.type('close');
+  assert.deepEqual(ui.picked(), ['Back closes opened tabs']);
+  ui.key('ArrowUp'); // already on the first
+  ui.key('ArrowDown');
+  assert.deepEqual(ui.picked(), ['Close navigated pinned tabs']);
+  ui.key('Enter');
+  const row = ui.row('Close navigated pinned tabs');
+  assert.equal(ui.shown(), 'Tabs');
+  assert.deepEqual(ui.all('vm-set-flash'), [row]);
+  assert.deepEqual(ui.scrolled, [row]);
+  assert.equal(ui.focused(), row.querySelector('input'));
+});
+
+test('clicking a result opens it too', () => {
+  const ui = load();
+  ui.open();
+  ui.type('density');
+  ui.all('vm-set-result')[0].click();
+  assert.deepEqual(ui.all('vm-set-flash'), [ui.row('Density')]);
+});
+
+test('a result goes when its setting is hidden', () => {
+  const ui = load({ saved: { glass: true } });
+  ui.open();
+  ui.type('opacity');
+  assert.deepEqual(ui.results(), ['Glass opacity | Appearance › Colour']);
+  ui.settings.set('glass', false);
+  assert.deepEqual(ui.results(), []);
+});
+
+test('Escape clears the search, then closes the window', () => {
+  const ui = load();
+  ui.open();
+  ui.type('density');
+  ui.esc();
+  assert.deepEqual([ui.settings.isOpen(), ui.search().value, ui.panes().length], [true, '', 5]);
+  const overlay = ui.body.children[0];
+  ui.esc();
+  assert.deepEqual([ui.settings.isOpen(), ui.left], [false, [overlay]]);
 });
 
 const REDDIT_URL = 'https://www.reddit.com/r/vivarc/';
-const footButtons = (body) => walk(body).find((n) => hasClass(n, 'vm-set-foot')).children.filter((n) => n.tag === 'button');
+const about = (options) => {
+  const ui = load(options);
+  ui.open();
+  ui.go('About');
+  return ui;
+};
+const labels = (ui) => ui.all('vm-set-label').map(n => n.textContent);
 
-test('the foot shows Vivarc on Reddit right after the Vivarc Guide button', () => {
-  const { open, body } = load({ version: '0.1.40', startUrl: GUIDE_URL });
-  open();
-  const labels = footButtons(body).map((n) => n.textContent);
-  const guide = labels.indexOf('Vivarc Guide');
-  assert.notEqual(guide, -1, `the guide is in the foot: ${labels.join(' | ')}`);
-  assert.equal(labels[guide + 1], 'Vivarc on Reddit', `buttons: ${labels.join(' | ')}`);
-  assert.ok(hasClass(footButtons(body)[guide + 1], 'vm-set-reddit'), 'the button has class vm-set-reddit');
+test('About lists the version, the guide, Reddit and the reset', () => {
+  assert.deepEqual(labels(about({ version: '0.1.36', startUrl: GUIDE_URL })), ['Vivarc 0.1.36', 'Vivarc Guide', 'Vivarc on Reddit', 'Reset to defaults']);
 });
 
-test('the foot shows Vivarc on Reddit, and no guide, when the start page is empty', () => {
-  const { open, body } = load({ version: '0.1.40', startUrl: '' });
-  open();
-  const nodes = walk(body);
-  const reddit = nodes.find((n) => hasClass(n, 'vm-set-reddit'));
-  assert.ok(reddit, 'an element with class vm-set-reddit');
-  assert.equal(reddit.textContent, 'Vivarc on Reddit');
-  assert.equal(nodes.some((n) => hasClass(n, 'vm-set-guide')), false);
+test('About leaves out the version and the guide when they are unknown', () => {
+  assert.deepEqual(labels(about({ startUrl: '' })), ['Vivarc on Reddit', 'Reset to defaults']);
 });
 
-test('clicking Vivarc on Reddit closes the panel and opens the community in a tab', () => {
-  const { open, body, window, left, created } = load({ startUrl: GUIDE_URL });
-  open();
-  const overlay = body.children[0];
-  const reddit = walk(body).find((n) => hasClass(n, 'vm-set-reddit'));
-  assert.ok(reddit, 'an element with class vm-set-reddit');
-  reddit.click();
-  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ url: REDDIT_URL }]);
-  assert.equal(window.__vm.settings.isOpen(), false);
-  assert.deepEqual(left, [overlay]);
+for (const [label, url] of [['Vivarc 0.1.36', 'https://github.com/KASOGIT/vivarc/releases/tag/v0.1.36'], ['Vivarc Guide', GUIDE_URL], ['Vivarc on Reddit', REDDIT_URL]]) {
+  test(`${label} opens in a tab and closes the window, which would hide it`, () => {
+    const ui = about({ version: '0.1.36', startUrl: GUIDE_URL });
+    const overlay = ui.body.children[0];
+    ui.row(label).querySelector('button').click();
+    assert.deepEqual(plain(ui.created), [{ url }]);
+    assert.deepEqual([ui.settings.isOpen(), ui.left], [false, [overlay]]);
+  });
+}
+
+test('Reset to defaults forgets what was saved and keeps the window open', () => {
+  const ui = about({ saved: { density: 'compact', glass: true } });
+  ui.row('Reset to defaults').querySelector('button').click();
+  assert.deepEqual([ui.saved(), ui.settings.isOpen()], [{}, true]);
+});
+
+test('the search finds what is in About', () => {
+  const ui = load();
+  ui.open();
+  ui.type('reset');
+  assert.deepEqual(ui.results(), ['Reset to defaults | About › This profile']);
 });

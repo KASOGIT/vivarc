@@ -84,15 +84,17 @@
   const visible = (schema, config) => schema.filter((s) => !s.requires || !!config?.[s.requires]);
 
   const sections = (schema, config) => SECTIONS
-    .map((title) => ({ title, items: visible(schema, config).filter((s) => s.section === title) }))
+    .map((title) => ({ title, items: visible(schema, config).filter((s) => s.section === title), groups: [] }))
     .filter((section) => section.items.length);
 
   const shownRows = (schema, values) => schema.filter((s) => !s.needs || !!values[s.needs]);
 
+  const search = () => [];
+
   // A hint is one string, or { mac, win } when the text names a key or a system option.
   const hint = (item, platform) => (typeof item.hint === "object" ? item.hint[platform] : item.hint) ?? null;
 
-  const api = { SCHEMA, resolve, classes, vars, visible, sections, shownRows, hint, reduceMotion };
+  const api = { SCHEMA, resolve, classes, vars, visible, sections, shownRows, search, hint, reduceMotion };
   window.__vm.settings = api;
   if (!window.__vm.store) return;
 
