@@ -694,7 +694,14 @@
     if (tab?.active) tile.classList.add("active");
     if (away) tile.classList.add("away");
     tile.append(iconEl(node.url, away ? undefined : (tab || favoriteTabElsewhere(node))?.favIconUrl), ...soundButton(tab));
-    tile.addEventListener("click", () => focusOrOpen(node));
+    // The first click may have rebuilt the tile, so a dblclick event cannot be counted on. A tab it brought from
+    // another space may not be bound here yet.
+    tile.addEventListener("click", (e) => {
+      const known = boundTab(node) ?? favoriteTabElsewhere(node);
+      const action = pinLinks.favoriteClick(e.detail, isAway(known, node));
+      if (action === "go") focusOrOpen(node);
+      else if (action === "reset") backToPin(known, node);
+    });
     tile.addEventListener("contextmenu", bookmarkMenu(node, true));
     dragging.source(tile, { type: "bm", node, url: node.url });
     dragging.target(tile, { grid: true, accept: listable, onDrop: (zone, data) => insertPinned(data, node.parentId, node.index + (zone === "after" ? 1 : 0)) });

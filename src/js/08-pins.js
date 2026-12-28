@@ -116,7 +116,12 @@
     return "close";
   };
 
-  const favoriteClick = () => "";
+  // What a click on a favorite does. count: its place in a quick series (event.detail). The first one goes to the tab
+  // without waiting for a second, which brings a navigated-away tab back to its saved page.
+  const favoriteClick = (count, isAway) => {
+    if (count < 2) return "go";
+    return count === 2 && isAway ? "reset" : null;
+  };
 
   window.__vm.pins = { pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
