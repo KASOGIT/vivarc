@@ -341,7 +341,13 @@
   document.addEventListener("focusin", outside, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
   window.addEventListener("blur", closeMenu);
-  window.__vm?.onShortcut((key) => { if (key === "esc") { closeMenu(); clearSelection(); } });
+  // With the focus in the page, Escape comes only this way: the engine's own keydown listener does not see it.
+  window.__vm?.onShortcut((key) => {
+    if (key !== "esc") return;
+    if (dragging.active()) { dragging.cancel(); return; }
+    closeMenu();
+    clearSelection();
+  });
 
   // ---- drag and drop (09-dragging.js) ----
   // The window a chrome.tabs event belongs to, or undefined when the event does not say.
