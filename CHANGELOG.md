@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Dragging in the sidebar feels like moving the row itself.** The row follows the pointer and the others slide apart to show where it will land, in place of the thin line. It turns into a tile over Favorites, a slot opens there when you have none, and the list scrolls near its edges. New drops: a tab in, out of and around a tab stack, several selected tabs at once, and below a folder's last row to leave the folder. Escape puts everything back. A pin can no longer be dragged out to another app as a link.
 - **Cmd+S slides the page over the sidebar** (Ctrl+S on Windows), and back when it shows. The sidebar holds still under it, on the left or on the right, and pressing the keys again midway turns the slide around. On by default: **Vivarc Settings** > **Sidebar** > **Slide the sidebar** turns it off, and so does reduced motion.
 - **The address field grows when you edit it**: click it, or press Cmd+L (Ctrl+L on Windows), and it widens over the page so a long address and Vivaldi's suggestions have room, then shrinks back when you leave it. Same with the **URL bar** setting on or off; in a right-hand sidebar it grows to the left.
 - **Put tabs to sleep.** Right-click a tab for **Sleep Tab** or **Sleep Other Tabs**, a stack for **Sleep Tabs**, a selection for **Sleep 3 Tabs**, a pin or favorite for **Unload**. A sleeping tab frees its memory and loads again when you click it; in the tab list it stays in place, dimmed. The tab on screen, a split beside it and a tab playing sound are never put to sleep.

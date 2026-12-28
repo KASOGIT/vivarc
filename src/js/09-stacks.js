@@ -59,5 +59,7 @@
     }
     return [...bySite.values()].filter((ids) => ids.length > 1);
   };
-  window.__vm.stacks = { groupOf, nameOf, layout, range, shownRows, clickHead, foldState, tidyPlan };
+  // Tabs from top to bottom, as the sidebar lists them.
+  const asShown = (tabs) => layout(tabs).flatMap((e) => e.tabs ?? [e.tab]);
+  window.__vm.stacks = { groupOf, nameOf, layout, asShown, range, shownRows, clickHead, foldState, tidyPlan };
 })();
