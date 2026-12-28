@@ -41,7 +41,7 @@ class Node {
   get offsetWidth() { return this.rect().width; }
 }
 
-function load({ accept, into = false } = {}) {
+function load({ accept, into = false, folder = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
@@ -70,7 +70,7 @@ function load({ accept, into = false } = {}) {
     const row = new Node(id);
     list.append(row);
     engine.source(row, { id });
-    engine.target(row, { into: into && id === 'c', accept, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); } });
+    engine.target(row, { into: into && id === 'c', accept, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); } });
     return row;
   });
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
@@ -202,6 +202,22 @@ test('back from a header into the open gap, the drop goes to the gap again', asy
   ui.move(120); // in the gap
   await ui.release(120);
   assert.deepEqual(ui.log, ['lifted b', 'b before a', 'ended']);
+});
+
+test('under the last row of a folder, the drop goes below the folder', async () => {
+  const ui = load({ folder: true });
+  ui.press('a', 118);
+  ui.move(140);
+  ui.move(230); // the lower half of d, the folder's last row
+  assert.equal(ui.shown(), 'bcd_');
+  await ui.release(230);
+  assert.deepEqual(ui.log, ['lifted a', 'a after d', 'ended']);
+  const below = load({ folder: true });
+  below.press('a', 118);
+  below.move(140);
+  below.move(300);
+  await below.release(300);
+  assert.deepEqual(below.log, ['lifted a', 'a below b', 'ended']); // b stands for the folder's header
 });
 
 test('a row that does not accept the drop gets no gap', async () => {

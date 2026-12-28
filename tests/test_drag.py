@@ -54,6 +54,12 @@ class Drag(unittest.TestCase):
         self.assertEqual(each("aim(v, rows, null)", [105, 118, 130, 150], rows=rows),
                          [{"row": 0, "zone": "before"}, {"row": 0, "zone": "into"}, {"row": 0, "zone": "after"}, {"row": 1, "zone": "before"}])
 
+    def test_the_lower_quarter_of_a_folder_s_last_row_and_below_leave_the_folder(self):
+        rows = [{"top": 100, "bottom": 136, "last": True}, {"top": 156, "bottom": 192}]
+        self.assertEqual(each("aim(v, rows, null)", [120, 126, 128, 136], rows=rows),
+                         [{"row": 0, "zone": "after"}, {"row": 0, "zone": "after"}, {"row": 0, "zone": "below"}, {"row": 0, "zone": "below"}])
+        self.assertEqual(plan("aim(300, rows.slice(0, 1), null)", rows=rows), {"row": 0, "zone": "below"})
+
     def test_a_pointer_in_the_gap_keeps_its_aim(self):
         rows = [{"top": 100, "bottom": 136}, {"top": 172, "bottom": 208}]
         self.assertEqual(each("aim(v, rows, gap)", [137, 154, 171], rows=rows, gap={"top": 136, "bottom": 172}), ["keep"] * 3)
