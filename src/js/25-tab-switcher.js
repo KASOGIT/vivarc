@@ -43,6 +43,9 @@
   chrome.tabs.onActivated.addListener(({ tabId }) => captureSoon(tabId, 700));
   chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.status === "complete" && tab.active) captureSoon(id, 1500); });
   chrome.tabs.onRemoved.addListener((id) => thumbs.delete(id));
+  chrome.tabs.onReplaced?.addListener((added, removed) => {
+    if (thumbs.has(removed)) { thumbs.set(added, thumbs.get(removed)); thumbs.delete(removed); }
+  });
 
   const faviconOf = (tab, cls) => {
     const wrap = el("span", cls);

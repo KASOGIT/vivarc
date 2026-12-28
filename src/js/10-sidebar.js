@@ -503,6 +503,11 @@
   const isMuted = (tab) => !!tab?.mutedInfo?.muted;
   const toggleMute = (tab) => chrome.tabs.update(tab.id, { muted: !isMuted(tab) }).catch(() => {});
   const muteItem = (tab) => [isMuted(tab) ? "Unmute Tab" : "Mute Tab", () => toggleMute(tab)];
+  // The menu line that puts tabs to sleep, or nothing when none of them can.
+  const sleepItem = (label, tabs) => {
+    const list = window.__vm.sleep.sleepable(tabs, state.allTabs);
+    return list.length ? [[label(list.length), () => list.forEach((t) => chrome.tabs.discard(t.id).catch(() => {}))]] : [];
+  };
   const soundButton = (tab) => {
     if (!tab?.audible && !isMuted(tab)) return [];
     const b = el("span", `vm-sound${isMuted(tab) ? " muted" : ""}`);
@@ -580,7 +585,7 @@
         const target = isFav ? state.pinned : await ensureFolder("Favorites");
         if (target) chrome.bookmarks.move(node.id, { parentId: target.id });
       }],
-      ...(tab ? [muteItem(tab), ["Close Tab", () => closeTabs(tab.id)]] : []),
+      ...(tab ? [muteItem(tab), ...sleepItem(() => "Unload", [tab]), ["Close Tab", () => closeTabs(tab.id)]] : []),
       [],
       [isFav ? "Remove from Favorites" : "Remove from Pinned", () => discard(node), true],
     ]);
@@ -748,6 +753,7 @@
     const n = tabs.length;
     return [
       [`Stack ${n} Tabs`, () => { clearSelection(); stackTabs(tabs); }],
+      ...sleepItem((count) => `Sleep ${count} ${count === 1 ? "Tab" : "Tabs"}`, tabs),
       [],
       ["Clear Selection", clearSelection],
       [`Close ${n} Tabs`, () => { clearSelection(); closeTabs(tabs.map((t) => t.id)); }],
@@ -809,6 +815,7 @@
       ["New Tab in Stack", () => newTabInStack(tabs)],
       ["Rename…", () => renameStack(id, tabs)],
       ["Copy All Links", () => copy(tabs.map((t) => t.url).join("\n"))],
+      ...sleepItem(() => "Sleep Tabs", tabs.map(liveTab)),
       [],
       ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
       ["Close Stack", close],
@@ -872,6 +879,8 @@
         ["Duplicate Tab", () => chrome.tabs.duplicate(tab.id)],
         ["Copy Link", () => copy(tab.url)],
         muteItem(tab),
+        ...sleepItem(() => "Sleep Tab", [tab]),
+        ...sleepItem(() => "Sleep Other Tabs", state.tabs.filter((t) => t.id !== tab.id && !BLANK.test(t.url || ""))),
         [],
         ["Split View: Side by Side", () => window.__vm.commandBar.splitView(tab, "row")],
         ["Split View: Top and Bottom", () => window.__vm.commandBar.splitView(tab, "column")],
@@ -1740,6 +1749,11 @@
       if (info?.windowId === window.vivaldiWindowId && !info.isWindowClosing) leftSpace(id);
     });
     chrome.tabs.onDetached.addListener((id, info) => { if (info?.oldWindowId === window.vivaldiWindowId) leftSpace(id); });
+    chrome.tabs.onReplaced?.addListener((added, removed) => {
+      if (selected.delete(removed)) selected.add(added);
+      if (selectAnchor === removed) selectAnchor = added;
+      for (const [id, kept] of foldedStacks) foldedStacks.set(id, window.__vm.sleep.carry(kept, added, removed));
+    });
     for (const ev of ["onCreated", "onRemoved", "onUpdated", "onMoved", "onActivated", "onAttached", "onDetached", "onReplaced"]) {
       // Every window runs its own sidebar and sees the tab events of all windows (a popup loading, another window's
       // titles): only this window's events, or ones that do not say, re-render it.

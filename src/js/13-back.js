@@ -83,6 +83,7 @@
   chrome.tabs.onRemoved.addListener((id) => opened.delete(id));
   chrome.tabs.onReplaced?.addListener((added, removed) => {
     if (opened.has(removed)) { opened.set(added, opened.get(removed)); opened.delete(removed); }
+    for (const [id, source] of opened) if (source === removed) opened.set(id, added);
   });
 
   // Vivaldi's own Back shortcuts and mouse gestures, as set in its settings.
