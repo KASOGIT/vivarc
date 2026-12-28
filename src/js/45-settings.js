@@ -186,6 +186,7 @@
     button.append(badge(item.section), text);
     button.classList.toggle("sel", i === picked);
     button.id = `vm-set-result-${i}`;
+    button.tabIndex = -1;
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", String(i === picked));
     button.addEventListener("click", () => { picked = i; show(item.section, item); });
@@ -196,9 +197,11 @@
     search.setAttribute("aria-expanded", String(found));
     if (found) {
       nav.setAttribute("role", "listbox");
+      nav.setAttribute("aria-label", "Settings");
       search.setAttribute("aria-activedescendant", `vm-set-result-${picked}`);
     } else {
       nav.removeAttribute("role");
+      nav.removeAttribute("aria-label");
       search.removeAttribute("aria-activedescendant");
     }
   };
@@ -247,7 +250,6 @@
     search.addEventListener("keydown", onSearchKey);
     nav = el("div", "vm-set-nav");
     nav.id = "vm-set-nav";
-    nav.setAttribute("aria-label", "Settings");
     status = el("div", "vm-set-status");
     status.setAttribute("role", "status");
     side.append(search, nav, status);
