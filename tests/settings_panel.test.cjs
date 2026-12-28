@@ -399,3 +399,55 @@ test('the search finds what is in About', () => {
   ui.type('reset');
   assert.deepEqual(ui.results(), ['Reset to defaults | About › This profile']);
 });
+
+const attr = (node, name) => node.attributes[name];
+const spoken = (app) => app.all('vm-set-status')[0]?.textContent;
+const pointed = (app) => app.all('vm-set-result').find(n => n.id && n.id === attr(app.search(), 'aria-activedescendant'));
+
+test('a screen reader hears how many settings the search finds', () => {
+  const app = load();
+  app.open();
+  assert.equal(attr(app.all('vm-set-status')[0] ?? { attributes: {} }, 'role'), 'status');
+  assert.equal(spoken(app), '');
+  app.type('sidebar');
+  assert.equal(app.results().length > 1, true);
+  assert.equal(spoken(app), `${app.results().length} settings found`);
+  app.type('archive');
+  assert.equal(app.results().length, 1);
+  assert.equal(spoken(app), '1 setting found');
+  app.type('zzz');
+  assert.equal(spoken(app), 'No settings found');
+  app.type('');
+  assert.equal(spoken(app), '');
+});
+
+test('the search field points a screen reader to the picked result', () => {
+  const app = load();
+  app.open();
+  assert.equal(attr(app.search(), 'role'), 'combobox');
+  app.type('sidebar');
+  const list = app.all('vm-set-nav')[0];
+  assert.equal(attr(list, 'role'), 'listbox');
+  assert.equal(attr(app.search(), 'aria-controls'), list.id);
+  assert.equal(attr(app.search(), 'aria-expanded'), 'true');
+  const options = app.all('vm-set-result');
+  assert.deepEqual(options.map(n => attr(n, 'role')), options.map(() => 'option'));
+  assert.equal(new Set(options.map(n => n.id)).size, options.length);
+  for (const [key, index] of [[null, 0], ['ArrowDown', 1], ['ArrowUp', 0]]) {
+    if (key) app.key(key);
+    assert.equal(pointed(app), app.all('vm-set-result')[index]);
+    assert.deepEqual(app.all('vm-set-result').map(n => attr(n, 'aria-selected')), options.map((_, i) => String(i === index)));
+  }
+});
+
+test('with nothing found or nothing typed, the search field points to no result', () => {
+  const app = load();
+  app.open();
+  for (const query of ['', 'zzz', 'sidebar', '']) {
+    app.type(query);
+    const found = app.results().length > 0;
+    assert.equal(attr(app.search(), 'aria-expanded'), String(found), query);
+    assert.equal('aria-activedescendant' in app.search().attributes, found, query);
+    assert.equal(attr(app.all('vm-set-nav')[0], 'role'), found ? 'listbox' : undefined, query);
+  }
+});
