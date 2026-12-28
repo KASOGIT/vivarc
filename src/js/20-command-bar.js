@@ -716,7 +716,7 @@
     bar.append(box);
     // A click outside the box closes the bar and still reaches what it was on in the sidebar (a space, a tab),
     // instead of taking two clicks.
-    const PASS = "#vm-panel .vm-row, #vm-panel .vm-fav, .vm-space-bar .vm-space-pill";
+    const PASS = "#vm-panel .vm-row, #vm-panel .vm-fav, #vm-panel .vm-active-pill, .vm-space-bar .vm-space-pill";
     bar.addEventListener("mousedown", (e) => {
       if (e.target !== bar) return;
       close(true);
