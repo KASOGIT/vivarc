@@ -227,6 +227,7 @@ An optional **Liquid glass** look makes the sidebar, menus and command bar trans
 Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*) to switch features on and off live, per profile. The panel shows the Vivarc version (click it for that version's release notes) and has buttons for the **Vivarc Guide** and **Vivarc on Reddit**.
 
 - **URL bar:** always shown at the top of the sidebar like Arc (otherwise it appears with Cmd+L). Either way it widens over the page while you edit the address.
+- **Slide the sidebar:** Cmd+S slides the page over the sidebar and back. On by default; off, it hides and shows at once.
 - **Edit the address in the command bar:** Cmd+L opens the address in the command bar instead, like Arc. Off by default.
 - **Auto-hide after:** how long a hidden sidebar stays after the pointer leaves it, 100 to 1500 ms (150 by default). Vivaldi uses the same delay for every bar that auto-hides.
 - **Space bar** and **Compact bottom bar:** the row of space tiles and a tighter row for profiles and downloads.

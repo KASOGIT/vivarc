@@ -25,20 +25,20 @@ class Spring(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class Reversal(unittest.TestCase):
-    def covered(self, **run):
-        return js("window.__vm.slide.covered(run, now)", run=run, now=run.pop("now"))
+    def covered(self, origin, target, ms):
+        return js("window.__vm.slide.covered({ origin, target }, ms)", origin=origin, target=target, ms=ms)
 
     def test_hiding_goes_from_uncovered_to_covered(self):
-        self.assertEqual(self.covered(start=1000, origin=0, target=1, now=1000), 0)
-        self.assertAlmostEqual(self.covered(start=1000, origin=0, target=1, now=1100), 0.79, places=2)
-        self.assertEqual(self.covered(start=1000, origin=0, target=1, now=9000), 1)
+        self.assertEqual(self.covered(0, 1, ms=0), 0)
+        self.assertAlmostEqual(self.covered(0, 1, ms=100), 0.79, places=2)
+        self.assertEqual(self.covered(0, 1, ms=8000), 1)
 
     def test_showing_goes_the_other_way(self):
-        self.assertAlmostEqual(self.covered(start=0, origin=1, target=0, now=100), 0.21, places=2)
+        self.assertAlmostEqual(self.covered(1, 0, ms=100), 0.21, places=2)
 
     def test_a_slide_reversed_midway_starts_where_the_page_is(self):
-        self.assertAlmostEqual(self.covered(start=500, origin=0.43, target=0, now=500), 0.43, places=5)
-        self.assertAlmostEqual(self.covered(start=500, origin=0.5, target=0, now=600), 0.105, places=2)
+        self.assertAlmostEqual(self.covered(0.43, 0, ms=0), 0.43, places=5)
+        self.assertAlmostEqual(self.covered(0.5, 0, ms=100), 0.105, places=2)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")

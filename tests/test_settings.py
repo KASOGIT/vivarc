@@ -305,6 +305,10 @@ class Hints(unittest.TestCase):
             "mac": "Cmd+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
             "win": "Ctrl+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
         },
+        "sidebarSlide": {
+            "mac": "Cmd+S slides the page over the sidebar and back. Off, it hides and shows at once.",
+            "win": "Ctrl+S slides the page over the sidebar and back. Off, it hides and shows at once.",
+        },
         "peekShortcut": {
             "mac": "Click a link with this key held. Cmd+click still opens a new tab.",
             "win": "Click a link with this key held. Ctrl+click still opens a new tab.",
