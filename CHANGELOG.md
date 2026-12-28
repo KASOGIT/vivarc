@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Double-click a favorite to go back to its saved page.** When its tab has moved on to another page, a double-click loads the saved address in the same tab. A single click still goes to the tab at once.
+- **Pins and favorites know a tab that opened on another page of their site.** Open a deeper page from a link, and the pin or favorite it goes to shows it as away, so you can go back to the saved page. That page used to count as the saved one.
 - **See the tabs of a collapsed stack.** Rest the pointer on its title for a moment and its tabs show in a list beside the sidebar, the last used first, with the time you last used each. Type to search them, pick one with the arrow keys and Enter or a click, and press Escape to close the list. The stack stays collapsed.
 - **Find the tab you are on.** When its row is scrolled out of view in the sidebar, a small pill with its icon and title shows at the top or bottom of the list, on the side where the tab is. Click it to scroll back to the tab.
 - **Close Duplicate Tabs.** When the same address is open more than once in the space, one tab stays: the one you are on, else the one you used last. In a tab's right-click menu and in the command bar (type `duplicate`). Tabs of a pin or favorite, tabs in a split view and tabs playing sound are never closed, and **Reopen Closed Tab** brings one back.

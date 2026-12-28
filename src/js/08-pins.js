@@ -1,7 +1,8 @@
 // Which tab belongs to which pin or favorite. Like Arc, a tab stays on its pin when it navigates elsewhere.
 // The link is kept in the tab's vivExtData JSON (Vivaldi saves it with the session), next to Vivaldi's own keys:
 // vivarcPin = the bookmark id, vivarcHome = where the pin landed after its redirects (so a site that
-// redirects off its root is not shown as "away" the moment it opens).
+// redirects off its root is not shown as "away" the moment it opens). A tab that came to the pin on another page of
+// its site, from a link, has the pinned page for home: it is away, and can go back to it.
 (() => {
   const PIN = "vivarcPin";
   const HOME = "vivarcHome";
@@ -87,7 +88,9 @@
       }
       if (!best) continue;
       bound.set(best.id, tab);
-      writes.push({ tabId: tab.id, patch: { [PIN]: best.id, ...(tab.status === "complete" ? { [HOME]: norm(tab.url) } : {}) } });
+      // Still loading the pinned page, it may be redirected: its home is known once it has loaded.
+      const landing = tab.status !== "complete" && norm(tab.url) === norm(best.url);
+      writes.push({ tabId: tab.id, patch: { [PIN]: best.id, ...(landing ? {} : { [HOME]: norm(best.url) }) } });
     }
     return { bound, writes };
   };
@@ -124,7 +127,10 @@
     return count === 2 && isAway ? "reset" : null;
   };
 
-  const landing = () => null;
+  // The home to remember once a page opened for a pin has loaded, or null. again: the tab was sent back to its pinned
+  // page, so its old home may be wrong. A sign-in page met on the way is on another site, and is not home.
+  const landing = (tab, pin, again) => pinOf(tab) === pin.id && (again ? sameSite(tab.url, pin.url) : homeOf(tab) === undefined)
+    ? { [HOME]: norm(tab.url) } : null;
 
   window.__vm.pins = { landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
