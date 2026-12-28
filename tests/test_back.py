@@ -69,6 +69,28 @@ class FollowReplaced(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
+class BackOr(unittest.TestCase):
+    """A click on the greyed-out Back button. went: what the page's back() answers, None when it has no back()."""
+
+    def press(self, went):
+        return run_js("13-back.js", """(() => {
+          const did = [];
+          const webview = went === null ? null : { back: (done) => { did.push("back"); done(went); } };
+          back.backOr(webview, () => did.push("no page"));
+          return did;
+        })()""", went=went)
+
+    def test_a_woken_tab_goes_back_to_the_page_it_had(self):
+        self.assertEqual(self.press(True), ["back"])
+
+    def test_a_tab_with_no_page_to_go_back_to(self):
+        self.assertEqual(self.press(False), ["back", "no page"])
+
+    def test_a_tab_with_no_page_loaded(self):
+        self.assertEqual(self.press(None), ["no page"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
 class DisabledBackAt(unittest.TestCase):
     """A disabled Back button at (10, 10), 30 by 30, in a toolbar."""
 

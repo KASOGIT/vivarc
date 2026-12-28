@@ -138,27 +138,35 @@
     } catch (_) {}
   };
 
-  // A pin opened from the sidebar remembers where it landed after the site's redirects.
-  const recordHome = (tabId, pinId) => {
-    const done = () => chrome.tabs.onUpdated.removeListener(onUpdated);
-    const onUpdated = async (id, change) => {
-      if (id !== tabId || change.status !== "complete") return;
+  // A pin opened from the sidebar, or sent back to its pinned page, remembers where it landed after the site's redirects.
+  const recordHome = (tabId, node, again = false) => {
+    const loads = [];
+    const done = () => {
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      chrome.webNavigation.onCommitted.removeListener(onCommitted);
+    };
+    const learn = async (left) => {
       done();
       try {
-        const fresh = await chrome.tabs.get(tabId);
-        if (pinLinks.pinOf(fresh) === pinId && pinLinks.homeOf(fresh) === undefined) {
-          writeExt(tabId, { [pinLinks.HOME]: pinLinks.norm(fresh.url) });
-        }
+        const patch = pinLinks.landing(await chrome.tabs.get(tabId), node, again, left);
+        if (patch) writeExt(tabId, patch);
       } catch (_) {}
     };
+    const onUpdated = (id, change) => { if (id === tabId && change.status === "complete") learn(false); };
+    const onCommitted = (load) => {
+      if (load.tabId !== tabId || load.frameId !== 0) return;
+      loads.push(load.transitionQualifiers);
+      if (pinLinks.leftPinned(loads)) learn(true);
+    };
     chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.webNavigation.onCommitted.addListener(onCommitted);
     setTimeout(done, 60000);
   };
 
   const openPin = async (node, active = true) => {
     const tab = await chrome.tabs.create({ url: node.url, active });
+    recordHome(tab.id, node);
     await writeExt(tab.id, { [pinLinks.PIN]: node.id });
-    recordHome(tab.id, node.id);
     return tab;
   };
 
@@ -218,12 +226,15 @@
     return true;
   };
 
-  const backToPin = (tab, node) => chrome.tabs.update(tab.id, { url: node.url });
+  const backToPin = async (tab, node) => {
+    await chrome.tabs.update(tab.id, { url: node.url });
+    recordHome(tab.id, node, true);
+  };
 
   // The page you are on moves to a regular tab and the pinned tab goes back to its pinned page.
   const separate = async (tab, node) => {
     await chrome.tabs.create({ url: tab.url, index: tab.index + 1 });
-    await chrome.tabs.update(tab.id, { url: node.url });
+    await backToPin(tab, node);
   };
 
   const bindTabs = () => {
@@ -1707,6 +1718,11 @@
       // blank tab then opens the command bar). Two quick clicks on a folder header must only toggle the folder.
       panel.addEventListener("dblclick", (e) => e.stopPropagation());
       panel.addEventListener("pointerdown", () => { pressing = true; }, true);
+      // Vivaldi cancels the mouse press in its tab container, which leaves the focus in the address field: the field
+      // would stay open. On the click and not the press, or the rows could move under the pointer as it closes.
+      panel.addEventListener("click", () => {
+        if (document.activeElement?.matches(".UrlBar-UrlField")) document.activeElement.blur();
+      }, true);
       panel.addEventListener("dragstart", (e) => e.preventDefault()); // an icon would start the browser's own drag
       panel.addEventListener("contextmenu", (e) => showMenu(e, [
         ["New Folder", async () => { await newFolder(null); }],

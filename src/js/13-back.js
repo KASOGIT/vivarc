@@ -4,6 +4,7 @@
 // vivarc.css), Vivaldi's Back shortcut, and its Back mouse gesture. The rocker gesture is not covered: Vivaldi can map
 // it to another command. Neither is a trackpad swipe: Chromium handles it without asking Vivaldi, and with no page to
 // go back to it reports nothing.
+// The button also goes back on a tab that slept: Vivaldi greys it out there, while its shortcut and gesture still work.
 (() => {
   // The decision, kept pure for the tests. source: the tab the link was on, if it is still open. noHistory: the tab
   // cannot go back, read before Vivaldi acts on the same Back. kept: a pin, favorite, split view or Peek tab.
@@ -38,7 +39,14 @@
     for (const [id, source] of opened) if (source === removed) opened.set(id, added);
   };
 
-  window.__vm.back = { shouldClose, comboKey, backKeys, disabledBackAt, followReplaced };
+  // A click on the disabled Back button. Vivaldi also greys it out on a tab that slept and has pages to go back to: only
+  // back() itself knows, and answers whether it went.
+  const backOr = (webview, noPage) => {
+    if (webview?.back) webview.back((went) => { if (!went) noPage(); });
+    else noPage();
+  };
+
+  window.__vm.back = { backOr, shouldClose, comboKey, backKeys, disabledBackAt, followReplaced };
   if (!window.__vm.store) return;
 
   const { settings, pins, peek, tilingOf, platform } = window.__vm;
@@ -121,8 +129,8 @@
 
   // A click on the disabled Back button lands on the toolbar behind it; find the button by position.
   document.addEventListener("click", (e) => {
-    if (e.button !== 0 || !settings.get("backCloses")) return;
+    if (e.button !== 0) return;
     if (!disabledBackAt(e.target, e.clientX, e.clientY, [...document.querySelectorAll('[data-name="Back"]')])) return;
-    activeTab().then((tab) => tab && tryClose(tab.id, true));
+    activeTab().then((tab) => tab && backOr(webviewOf(tab.id), () => tryClose(tab.id, true)));
   }, true);
 })();

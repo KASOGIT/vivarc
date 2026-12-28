@@ -2,7 +2,7 @@
 
 ## Question
 
-Make the Vivarc Guide (the page opened after first install) as polished as ardia.dev, with its own visual identity rather than a copy. Make it openable from the Vivarc settings overlay.
+Make the Vivarc Guide (the page opened after first install) as polished as the reference browser's site, with its own visual identity rather than a copy. Make it openable from the Vivarc settings overlay.
 
 - Input: `src/start/index.html` (one self-contained file, 166 lines), copied by `sync_guide()` to `~/.vivarc/start/index.html` and opened as a `file://` URI (`config.startUrl`).
 - Outcome: a redesigned page at the same path with the same facts, plus a "Vivarc Guide" button in the settings overlay that closes the overlay and opens the guide in a new tab.
@@ -15,7 +15,7 @@ Make the Vivarc Guide (the page opened after first install) as polished as ardia
 - Keys are written as `<kbd>` symbols (`docs/HOW-IT-WORKS.md:81`). The Windows script (`index.html:154-164`) rewrites ⌘ ⌥ ⇧ ⌃ to Ctrl, Alt, Shift, applies `data-win` overrides and swaps the `import-arc` command. It must keep working, and any `<kbd>` built in JS must exist before it runs.
 - Tests: `tests/test_install_flow.py:114,143` check only that the file exists and its URL reaches the bundle, so an HTML redesign breaks neither. `tests/settings_panel.test.cjs` covers the overlay and is already in CI (`.github/workflows/test.yml:26`).
 - `.claude/rules/tdd.md`: the HTML and CSS redesign is exempt from spec-first. The settings button is not.
-- ardia.dev, measured from its CSS: warm paper `#f1ece2`, ink `#16130f`, forest `#1e5141`, a time-of-day palette for a sunset that follows scroll position, paint texture and grain images, the custom font Allo with Martian Mono, a fluid type scale up to 7.2rem, 2-3px radii, light only. Our design must not look like this.
+- The reference browser's site, measured from its CSS: warm paper `#f1ece2`, ink `#16130f`, forest `#1e5141`, a time-of-day palette for a sunset that follows scroll position, paint texture and grain images, the custom font Allo with Martian Mono, a fluid type scale up to 7.2rem, 2-3px radii, light only. Our design must not look like this.
 
 ## Options
 
@@ -39,7 +39,7 @@ Make the Vivarc Guide (the page opened after first install) as polished as ardia
 
 ## Recommendation
 
-Superseded on fonts by the Decision below (delivery (b) chosen). The original recommendation was direction A with delivery (a), in two PRs: `feat(settings)` first (spec-first), then `feat(guide)`, each with a CHANGELOG line. A teaches the product by looking like it, reuses the mod's own tokens and presets, and is the furthest from ardia: dark glass and saturated color against paper and paint, 14px radii against 2-3px. Nothing on this path is on the escalation list.
+Superseded on fonts by the Decision below (delivery (b) chosen). The original recommendation was direction A with delivery (a), in two PRs: `feat(settings)` first (spec-first), then `feat(guide)`, each with a CHANGELOG line. A teaches the product by looking like it, reuses the mod's own tokens and presets, and is the furthest from the reference site: dark glass and saturated color against paper and paint, 14px radii against 2-3px. Nothing on this path is on the escalation list.
 
 Risk: this is the first page a new user sees. It must load instantly and meet AA contrast for every tint, in both color schemes.
 

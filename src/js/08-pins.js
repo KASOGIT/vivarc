@@ -1,7 +1,8 @@
 // Which tab belongs to which pin or favorite. Like Arc, a tab stays on its pin when it navigates elsewhere.
 // The link is kept in the tab's vivExtData JSON (Vivaldi saves it with the session), next to Vivaldi's own keys:
 // vivarcPin = the bookmark id, vivarcHome = where the pin landed after its redirects (so a site that
-// redirects off its root is not shown as "away" the moment it opens).
+// redirects off its root is not shown as "away" the moment it opens). A tab that came to the pin on another page of
+// its site, from a link, has the pinned page for home: it is away, and can go back to it.
 (() => {
   const PIN = "vivarcPin";
   const HOME = "vivarcHome";
@@ -34,6 +35,10 @@
 
   const pathLength = (url) => {
     try { return new URL(url).pathname.length; } catch (_) { return 0; }
+  };
+
+  const origin = (url) => {
+    try { return new URL(url).origin; } catch (_) { return null; }
   };
 
   const norm = (url) => {
@@ -87,7 +92,9 @@
       }
       if (!best) continue;
       bound.set(best.id, tab);
-      writes.push({ tabId: tab.id, patch: { [PIN]: best.id, ...(tab.status === "complete" ? { [HOME]: norm(tab.url) } : {}) } });
+      // Still loading the pinned page, it may be redirected: its home is known once it has loaded.
+      const landing = tab.status !== "complete" && norm(tab.url) === norm(best.url);
+      writes.push({ tabId: tab.id, patch: { [PIN]: best.id, ...(landing ? {} : { [HOME]: norm(best.url) }) } });
     }
     return { bound, writes };
   };
@@ -124,5 +131,19 @@
     return count === 2 && isAway ? "reset" : null;
   };
 
-  window.__vm.pins = { pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  // The home to remember once a page opened for a pin has loaded, or null. again: the tab was sent back to its pinned
+  // page, so its old home may be wrong. A sign-in page on another site, met on the way, is not home; one on
+  // the same site is, until the tab goes back again.
+  // left: a link was followed before the pinned page had loaded, so where it lands is not known.
+  const landing = (tab, pin, again, left = false) => {
+    if (pinOf(tab) !== pin.id) return null;
+    if (left) return homeOf(tab) === undefined ? { [HOME]: norm(pin.url) } : null;
+    return (again ? origin(tab.url) === origin(pin.url) : homeOf(tab) === undefined) ? { [HOME]: norm(tab.url) } : null;
+  };
+
+  // loads: the transitionQualifiers of each page load of the tab, from the pinned page's own on. A redirect goes on to
+  // where the pinned page lands, any other load goes elsewhere.
+  const leftPinned = (loads) => loads.slice(1).some((qualifiers) => !qualifiers.some((q) => q.endsWith("_redirect")));
+
+  window.__vm.pins = { leftPinned, landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
