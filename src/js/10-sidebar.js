@@ -456,7 +456,7 @@
     if (stack && ids.some((id) => stacksOf.groupOf(byId(id)) !== stack)) {
       await vivaldi.tabsPrivate.move({ tabIds: ids, target: beside, workspaceId: spacesOf.of(byId(beside)) || null,
         tweaks: zone === "after" ? ["below"] : [], debug: "Vivarc.dropInStack" });
-      return;
+      if (ids.length === 1) return; // several land in an order of Vivaldi's: they are put right below
     }
     const stacked = stack ? [] : ids.filter((id) => stacksOf.groupOf(byId(id)));
     if (stacked.length) await unstack(stacked);
