@@ -48,6 +48,26 @@ class Keys(unittest.TestCase):
         self.assertEqual(run_js("13-back.js", "back.backKeys(['backspace', 'z', 'alt+left'], 'win')"), ["alt+left"])
 
 
+# A tab that falls asleep gets a new id, and once awake Vivaldi says it cannot go back even when it can.
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
+class FollowReplaced(unittest.TestCase):
+    def follow(self, opened, added, removed):
+        return run_js("13-back.js", "(() => { const m = new Map(opened); back.followReplaced(m, added, removed); return [...m]; })()",
+                      opened=opened, added=added, removed=removed)
+
+    def test_an_opened_tab_that_slept_is_no_longer_closed_by_back(self):
+        self.assertEqual(self.follow([[2, 1], [3, 1]], 9, 2), [[3, 1]])
+
+    def test_the_tab_the_link_was_on_is_followed_to_its_new_id(self):
+        self.assertEqual(self.follow([[2, 1], [3, 1], [4, 5]], 9, 1), [[2, 9], [3, 9], [4, 5]])
+
+    def test_a_tab_that_is_both_opened_and_a_source(self):
+        self.assertEqual(self.follow([[2, 1], [3, 2]], 9, 2), [[3, 9]])
+
+    def test_another_tab_changes_nothing(self):
+        self.assertEqual(self.follow([[2, 1]], 9, 7), [[2, 1]])
+
+
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
 class DisabledBackAt(unittest.TestCase):
     """A disabled Back button at (10, 10), 30 by 30, in a toolbar."""

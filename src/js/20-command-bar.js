@@ -755,11 +755,12 @@
     document.querySelector("#tabs-tabbar-container .UrlBar-UrlField")?.blur();
   });
 
-  const activeHistory = [];
+  let activeHistory = [];
   chrome.tabs.onActivated.addListener(({ tabId }) => {
     activeHistory.push(tabId);
     if (activeHistory.length > 6) activeHistory.shift();
   });
+  chrome.tabs.onReplaced?.addListener((added, removed) => { activeHistory = window.__vm.sleep.carry(activeHistory, added, removed); });
 
   chrome.tabs.onCreated.addListener(async (tab) => {
     // The landing tab of a space switch is not a new-tab request (the sidebar opens the bar on it once it is active).

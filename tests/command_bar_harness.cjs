@@ -15,6 +15,7 @@ function setup({ incognito = false, missing = false, suggestUrl = 'https://chose
     chrome: { windows: { getCurrent: async () => ({ incognito, type: "normal", focused: true, id: 1 }) }, tabs: {
       create: async opts => calls.navigation.push({ ...opts }), update: async (id, opts) => calls.navigation.push({ id, ...opts }),
       query: async () => [], onCreated: { addListener(fn) { calls.onCreated = fn; } }, onActivated: { addListener(fn) { calls.onActivated = fn; } },
+      onReplaced: { addListener(fn) { calls.onReplaced = fn; } },
       onUpdated: { addListener(fn) { calls.onUpdated = fn; } }, remove: async id => (calls.removed ||= []).push(id),
     }, bookmarks: { search: async () => [] }, history: { search: async () => [] } },
     vivaldi: { searchEngines: {
@@ -62,6 +63,7 @@ async function loadBar(context, settingsOpen = false, autoOpen = true) {
   const events = {};
   Object.assign(context.window, { addEventListener: (name, fn) => events[name] = fn, dispatchEvent() {} });
   Object.assign(context.window.__vm, { leave: n => n && n.remove(), config: {}, cssLoaded: true, settings: { get: () => true, isOpen: () => settingsOpen }, normalise: x => x, shortcut: x => x, keys: { commandBar: "ctrl+t" }, peek: { withoutPeekTabs: (tabs) => tabs }, onShortcut(fn) { context.shortcut = fn; } });
+  vm.runInContext(source('09-sleep.js'), context);
   vm.runInContext(source('20-command-bar.js'), context);
   context.openBar = events['vm-open-command-bar'];
   context.nodes = nodes;

@@ -41,3 +41,16 @@ test('the blank tab staying blank leaves the bar open', async () => {
   await flush();
   assert.deepEqual(leaves, []);
 });
+
+test('the page behind the bar is still found after that tab fell asleep and changed id', async () => {
+  const env = setup();
+  env.reply.templateUrls = [];
+  await loadBar(env.context, false, false);
+  env.context.Date = { now: () => Date.now() + 6000 };
+  env.context.setTimeout = fn => { fn(); };
+  env.calls.onActivated({ tabId: 5 });
+  env.calls.onReplaced(9, 5);
+  await env.calls.onCreated({ id: 20, windowId: 1, active: true, pendingUrl: 'chrome://newtab/' });
+  await flush();
+  assert.deepEqual(env.calls.navigation.filter(n => n.active === true).map(n => n.id), [9]);
+});
