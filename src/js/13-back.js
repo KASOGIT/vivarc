@@ -38,7 +38,9 @@
     for (const [id, source] of opened) if (source === removed) opened.set(id, added);
   };
 
-  window.__vm.back = { shouldClose, comboKey, backKeys, disabledBackAt, followReplaced };
+  const backOr = () => {};
+
+  window.__vm.back = { backOr, shouldClose, comboKey, backKeys, disabledBackAt, followReplaced };
   if (!window.__vm.store) return;
 
   const { settings, pins, peek, tilingOf, platform } = window.__vm;
