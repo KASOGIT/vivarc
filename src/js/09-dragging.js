@@ -2,14 +2,20 @@
 // that wanders lifts the row: a ghost follows the pointer in the top layer (still a child of the panel, so it keeps its
 // styles) and the row makes way for a gap of its size. Nothing is written before the drop.
 (() => {
-  const { lifts, inReach, aim, scrollStep } = window.__vm.dragPlan;
+  const { lifts, inReach, rests, aim, scrollStep } = window.__vm.dragPlan;
   const EASE = "linear(0,.208,.505,.721,.852,.924,.962,.982,.991,.996,1)";
   const SLIDE = 94; // ms, the gap and the landing
   const SHAPE = 135; // ms, a row turning into a tile
+  const CARD = { width: 209, height: 110, ms: 60 }; // the ghost over the page
+  const STACK = 250; // ms of rest on a tab's row before it would stack with it
+  const SPLIT = 900; // ms before it would split it instead
+  const REST = 4; // px a resting pointer may wander until then
+  const RESTED = new Set(["stack", "left", "right"]); // the zones a rest arms
+  const onRow = (zone) => zone === "into" || RESTED.has(zone); // the drop goes to the row itself, not beside it
   const LANDED = 600; // ms after which the row is shown again even if the drop is still being written or no render came
 
-  // panel, scroller: the sidebar and its scrolling list. lifted, ended: around a drag. page: over(x, y) is truthy where
-  // the web page takes the drop, drop(payload) does it.
+  // panel, scroller: the sidebar and its scrolling list. lifted, ended: around a drag. page: over(x, y) is truthy over
+  // the web page, "off" where it takes no drop; drop(payload) does the drop.
   window.__vm.dragEngine = ({ panel, scroller, lifted, ended, page }) => {
     const targets = new WeakMap();
     let press = null; // a button held on a row that has not moved enough yet
@@ -48,17 +54,24 @@
     const isHome = ([parent, before]) => parent === drag.box.parentNode && (before === drag.box || before === drag.box.nextSibling || (before === drag.gap && before?.nextSibling === drag.box));
 
     // ---- aiming ----
-    // The last row shown in its folder or stack.
-    const isLast = (node, { outer, box }) => {
-      if (!outer) return false;
-      let next = (box ?? node).nextSibling;
+    // The row shown after a node, besides the one dragged.
+    const rowAfter = (node) => {
+      let next = node.nextSibling;
       while (next && (next === drag.box || !next.classList.contains("vm-target") && !next.querySelector(".vm-target"))) next = next.nextSibling;
-      return !next;
+      return next;
     };
+    // The last row shown in its folder or stack.
+    const isLast = (node, { outer, box }) => !!outer && !rowAfter(box ?? node);
+    const unmark = () => { for (const n of panel()?.querySelectorAll(".vm-drop-into") ?? []) n.classList.remove("vm-drop-into", "vm-drop-left", "vm-drop-right"); };
     const aimAt = (node, zone) => {
-      for (const n of panel().querySelectorAll(".vm-drop-into")) n.classList.remove("vm-drop-into");
+      unmark();
       if (!node) { closeGap(); drag.target = null; return; }
-      if (zone === "into") { node.classList.add("vm-drop-into"); drag.target = { node, zone }; return; }
+      if (onRow(zone)) {
+        node.classList.add("vm-drop-into");
+        if (zone === "left" || zone === "right") node.classList.add(`vm-drop-${zone}`);
+        drag.target = { node, zone };
+        return;
+      }
       const place = placeOf(node, zone);
       drag.target = { node, zone, home: isHome(place) };
       if (drag.gap && place[0] === drag.gap.parentNode && (place[1] === drag.gap || place[1] === drag.gap.nextSibling)) return;
@@ -66,17 +79,44 @@
       openGap(place, targets.get(node).grid);
       drag.gapTarget = drag.target;
     };
+    // Back to the gap that is open.
+    const keepGap = () => { if (drag.target !== drag.gapTarget) { unmark(); drag.target = drag.gapTarget; } };
+    const stopResting = () => { clearTimeout(drag.rest?.timer); drag.rest = null; };
+    // The pointer resting on a tab's row, which would stack with it, then split it. True when that settles the aim. Until
+    // it is armed the gap beside the row stays where it is, or the row would slide away from under the pointer.
+    const resting = (rows) => {
+      const { x, y } = drag;
+      const row = rows.find(({ node, rect, options }) => options.rest && x >= rect.left && x <= rect.right && rests(y, rect, drag.rest?.node === node && drag.rest.armed));
+      if (!row) { stopResting(); return false; }
+      const { node, rect } = row;
+      if (drag.rest?.node !== node || (!drag.rest.armed && Math.hypot(x - drag.rest.x, y - drag.rest.y) > REST)) {
+        stopResting();
+        const rest = drag.rest = { node, x, y, can: row.options.rest(drag.payload) ?? {}, armed: false, long: false };
+        rest.timer = setTimeout(() => {
+          rest.armed = true;
+          rest.timer = setTimeout(() => { rest.long = true; track(); }, SPLIT - STACK);
+          track();
+        }, STACK);
+      }
+      const { can, armed, long } = drag.rest;
+      if (long && can.split) aimAt(node, x < (rect.left + rect.right) / 2 ? "left" : "right");
+      else if (armed && can.stack) aimAt(node, "stack");
+      else if ((can.stack || can.split) && drag.gap?.parentNode === node.parentNode && [node, rowAfter(node)].includes(rowAfter(drag.gap))) keepGap();
+      else return false;
+      return true;
+    };
     const retarget = () => {
       const { x, y } = drag;
       const box = panel().getBoundingClientRect();
-      drag.onPage = !!page.over(x, y);
-      if (drag.onPage || !inReach(x, y, box)) { aimAt(null); return; }
+      drag.over = page.over(x, y);
+      if (drag.over || !inReach(x, y, box)) { stopResting(); aimAt(null); return; }
       const rects = [...panel().querySelectorAll(".vm-target")]
         .filter((node) => !drag.box.contains(node) && !node.closest("[inert]") && (targets.get(node).accept?.(drag.payload) ?? true))
         .map((node) => ({ node, options: targets.get(node), rect: node.getBoundingClientRect() }));
       const gap = drag.gap?.getBoundingClientRect() ?? null;
       const grid = rects.find(({ options, rect }) => options.tiles && y <= rect.bottom);
       if (grid) {
+        stopResting();
         if (gap && x >= gap.left && x <= gap.right && y >= gap.top && y <= gap.bottom) return;
         const tiles = rects.filter(({ options }) => options.grid && !options.tiles);
         const far = ({ rect }) => Math.hypot((rect.left + rect.right) / 2 - x, (rect.top + rect.bottom) / 2 - y);
@@ -86,11 +126,9 @@
         return;
       }
       const rows = rects.filter(({ options }) => !options.grid);
+      if (resting(rows)) return;
       const found = aim(y, rows.map(({ node, rect, options }) => ({ top: rect.top, bottom: rect.bottom, into: options.into, last: isLast(node, options) })), gap);
-      if (found === "keep") {
-        if (drag.target?.zone === "into") { drag.target.node.classList.remove("vm-drop-into"); drag.target = drag.gapTarget; }
-        return;
-      }
+      if (found === "keep") { keepGap(); return; }
       if (found?.zone === "below") aimAt(rows[found.row].options.outer(), "below");
       else aimAt(found && rows[found.row].node, found?.zone);
     };
@@ -110,16 +148,22 @@
     };
 
     // ---- the ghost ----
+    // A row; a tile over the favorites; a card over the page; only the icon where the drop is shown under it.
+    const shapeGhost = () => {
+      const { ghost, over, target, gap } = drag;
+      const shape = over === "off" ? "card" : over || RESTED.has(target?.zone) ? "mini" : gap?.classList.contains("vm-gap-tile") ? "tile" : "row";
+      if (shape === drag.shape) return;
+      const from = { width: `${ghost.offsetWidth}px`, height: `${ghost.offsetHeight}px` };
+      const mini = drag.height - 8;
+      drag.size = { card: CARD, mini: { width: mini, height: mini }, tile: gap?.getBoundingClientRect(), row: drag }[shape];
+      ghost.classList.remove(`vm-ghost-${drag.shape}`);
+      if (shape !== "row") ghost.classList.add(`vm-ghost-${shape}`);
+      play(ghost, [from, { width: `${drag.size.width}px`, height: `${drag.size.height}px` }], [shape, drag.shape].includes("card") ? CARD.ms : SHAPE);
+      drag.shape = shape;
+    };
     const moveGhost = () => {
       const { ghost, x, y, grab } = drag;
-      const tile = drag.gap?.classList.contains("vm-gap-tile") ? drag.gap.getBoundingClientRect() : null;
-      if (!!tile !== drag.tile) {
-        const from = { width: `${ghost.offsetWidth}px`, height: `${ghost.offsetHeight}px` };
-        drag.tile = !!tile;
-        ghost.classList.toggle("vm-ghost-tile", drag.tile);
-        drag.size = tile ? { width: tile.width, height: tile.height } : { width: drag.width, height: drag.height };
-        play(ghost, [from, { width: `${drag.size.width}px`, height: `${drag.size.height}px` }], SHAPE);
-      }
+      shapeGhost();
       ghost.style.translate = `${x - grab.x * drag.size.width}px ${y - grab.y * drag.size.height}px`;
     };
     const flyTo = (rect) => {
@@ -145,7 +189,7 @@
       ghost.style.width = `${rect.width}px`;
       ghost.style.height = `${rect.height}px`;
       if (payload.count > 1) ghost.dataset.count = String(payload.count);
-      drag = { node, payload, box, ghost, id, x: startX, y: startY, width: rect.width, height: rect.height, size: rect, room: grid ? "var(--vm-row-h)" : `${rect.height}px`, tile: false, gap: null, target: null,
+      drag = { node, payload, box, ghost, id, x: startX, y: startY, width: rect.width, height: rect.height, size: rect, room: grid ? "var(--vm-row-h)" : `${rect.height}px`, shape: "row", gap: null, target: null, rest: null,
         grab: { x: (startX - rect.left) / rect.width, y: (startY - rect.top) / rect.height } };
       panel().append(ghost);
       ghost.showPopover();
@@ -166,7 +210,7 @@
       gap?.remove();
       ghost.remove();
       box.classList.remove("vm-lifted");
-      for (const n of panel()?.querySelectorAll(".vm-drop-into") ?? []) n.classList.remove("vm-drop-into");
+      unmark();
       document.querySelector("#browser")?.classList.remove("vm-dragging");
     };
     // `write` is false when the drag is called off: the ghost goes home and nothing is dropped. The panel keeps the
@@ -174,11 +218,17 @@
     const finish = async (write) => {
       const done = drag;
       cancelAnimationFrame(done.frame);
+      stopResting();
       const { target, payload } = done;
-      const onPage = write && done.onPage;
+      const onPage = write && done.over && done.over !== "off";
       const drop = write && !onPage && target && !target.home ? targets.get(target.node).onDrop : null;
-      if (!drop && !onPage) { closeGap(); openGap([done.box.parentNode, done.box], !!targets.get(done.node)?.grid, true); }
-      const goal = target?.zone === "into" && drop ? target.node : done.gap;
+      if (!drop && !onPage) {
+        closeGap();
+        openGap([done.box.parentNode, done.box], !!targets.get(done.node)?.grid, true);
+        done.over = done.target = null;
+        shapeGhost();
+      }
+      const goal = drop && onRow(target.zone) ? target.node : done.gap;
       const flight = goal ? flyTo(goal.getBoundingClientRect()) : done.ghost.classList.add("vm-ghost-out");
       finishing = done;
       const written = (async () => {
@@ -224,7 +274,8 @@
       }),
       // options: onDrop(zone, payload); accept(payload); into: a header that is dropped into; grid: a tile, tiles: the
       // grid around them; box: what moves with the row (a folder); place(zone): where the gap opens, [parent, before];
-      // outer(): the header of the folder or stack the row is in, which gets the zone "below".
+      // outer(): the header of the folder or stack the row is in, which gets the zone "below". rest(payload): what a
+      // pointer resting on the row may do, {stack, split}: the drop then gets the zone "stack", "left" or "right".
       target: (node, options) => { node.classList.add("vm-target"); targets.set(node, options); },
       active: () => !!drag,
       rendered: settle,

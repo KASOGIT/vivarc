@@ -364,7 +364,7 @@
     pressing = false;
     if (refreshAfterPress) { refreshAfterPress = false; refresh(false); }
   };
-  // Dropping a tab, pin or favorite on the left, right, top or bottom of the page splits it in next to the active tab.
+  // Dropping a tab, pin or favorite near the left, right, top or bottom edge of the page splits it in next to the active tab.
   // An overlay over #webview-container shows where; it is there only when the drop would do something.
   let pageDrop = null;
   const removePageDrop = () => { pageDrop?.node.remove(); pageDrop = null; };
@@ -396,7 +396,8 @@
     const activeLayout = window.__vm.commandBar.activeSplitLayout(active, state.allTabs);
     const over = (x, y) => {
       if (x < box.left || x > box.left + box.width || y < box.top || y > box.top + box.height) { delete node.dataset.side; return null; }
-      const side = window.__vm.commandBar.splitDropSide(x, y, box, activeLayout);
+      const side = window.__vm.commandBar.splitDropSide(x, y, box, activeLayout, node.dataset.side);
+      if (!side) { delete node.dataset.side; return "off"; }
       node.dataset.side = side;
       label.lastChild.textContent = `Add ${side} split`;
       return side;
@@ -470,6 +471,21 @@
       if (at >= 0 && index !== null) await chrome.tabs.move(id, { index });
       [next, side] = [id, "after"];
     }
+  };
+  // Resting on a tab's row with other tabs stacks them with it, or splits the one that is dragged with it. A tab in a
+  // stack only offers the split: beside it is in its stack already.
+  const restOnTab = (data, tab, stack) => {
+    if (data.type !== "tab" || data.tabs.some((t) => t.id === tab.id)) return null;
+    const plan = data.count === 1 && window.__vm.commandBar.splitDropPlan({ active: liveTab(tab), dragged: data.tab, side: "right", tabs: state.allTabs, newId: "" });
+    return { stack: !stack, split: !!plan };
+  };
+  const dropOnTab = async (zone, data, tab, stack) => {
+    if (zone === "left" || zone === "right") return window.__vm.commandBar.splitDrop(liveTab(tab), data.tab, zone);
+    if (zone !== "stack") return dropInTabs(zone, data, tab.id, stack?.id);
+    const { tabs } = data;
+    await stackTabs([liveTab(tab), ...tabs]);
+    await loadTabs();
+    await dropInTabs("after", { type: "tab", tabs }, tab.id, stacksOf.groupOf(liveTab(tab)));
   };
   // On the line above the open tabs or on New Tab: the top of the list.
   const dropOnTop = async (_zone, data) => {
@@ -841,7 +857,7 @@
     // One of several picked tabs brings the others along.
     const tabs = () => (selected.size > 1 && selected.has(tab.id) ? selectedTabs() : [liveTab(tab)]);
     dragging.source(row, { type: "tab", get tab() { return liveTab(tab); }, get url() { return liveTab(tab).url; }, get tabs() { return stacksOf.asShown(tabs()); }, get count() { return tabs().length; } });
-    dragging.target(row, { accept: listable, outer: stack && stack.head, onDrop: (zone, data) => dropInTabs(zone, data, tab.id, stack?.id) });
+    dragging.target(row, { accept: listable, outer: stack && stack.head, onDrop: (zone, data) => dropOnTab(zone, data, tab, stack), rest: (data) => restOnTab(data, tab, stack) });
     // The menu waits for the other windows, so the browser's own menu is held back first.
     row.addEventListener("contextmenu", async (e) => {
       e.preventDefault();

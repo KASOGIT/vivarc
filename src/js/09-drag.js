@@ -15,6 +15,11 @@
     const t = (y - row.top) / (row.bottom - row.top);
     return t < 1 / 3 ? "before" : t > 2 / 3 ? "after" : "into";
   };
+  // Resting on a tab's row counts in its middle half, and once armed (it would stack or split) nearly to its edges.
+  const rests = (y, row, armed) => {
+    const t = (y - row.top) / (row.bottom - row.top), edge = armed ? 0.1 : 0.25;
+    return t > edge && t < 1 - edge;
+  };
   // What the pointer aims at: into a header, after the row it is on, or before the next one. "keep" while it is in the
   // gap that is open, which would otherwise move from under it; null when there is no row. On the last row of a folder
   // or stack, the lower quarter and all that follows is "below": out of the folder.
@@ -52,5 +57,5 @@
     if (below) return Math.max(...below) + (moved < Math.max(...below) ? 0 : 1);
     return above ? Math.min(...above) - (moved < Math.min(...above) ? 1 : 0) : null;
   };
-  window.__vm.dragPlan = { lifts, inReach, slot, zone, aim, staying, scrollStep, tabIndex };
+  window.__vm.dragPlan = { lifts, inReach, slot, zone, rests, aim, staying, scrollStep, tabIndex };
 })();
