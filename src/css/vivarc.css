@@ -983,6 +983,8 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 }
 #browser.vm-on .vm-set-search:focus { border-color: var(--vm-accent); }
 #browser.vm-on .vm-set-search::placeholder { color: inherit; opacity: 0.6; }
+/* Read by screen readers only */
+.vm-set-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .vm-set-nav, .vm-set-body { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--vm-fill-3) transparent; }
 .vm-set-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 12px; }
 :is(.vm-set-pane, .vm-set-result) {
