@@ -10,7 +10,8 @@
   const STACK = 250; // ms of rest on a tab's row before it would stack with it
   const SPLIT = 900; // ms before it would split it instead
   const REST = 4; // px a resting pointer may wander until then
-  const RESTED = new Set(["stack", "left", "right"]); // the zones a rest arms
+  const HALVES = ["left", "right", "top", "bottom"];
+  const RESTED = new Set(["stack", ...HALVES]); // the zones a rest arms
   const onRow = (zone) => zone === "into" || RESTED.has(zone); // the drop goes to the row itself, not beside it
   const LANDED = 600; // ms after which the row is shown again even if the drop is still being written or no render came
 
@@ -62,13 +63,13 @@
     };
     // The last row shown in its folder or stack.
     const isLast = (node, { outer, box }) => !!outer && !rowAfter(box ?? node);
-    const unmark = () => { for (const n of panel()?.querySelectorAll(".vm-drop-into") ?? []) n.classList.remove("vm-drop-into", "vm-drop-left", "vm-drop-right"); };
+    const unmark = () => { for (const n of panel()?.querySelectorAll(".vm-drop-into") ?? []) n.classList.remove("vm-drop-into", ...HALVES.map((side) => `vm-drop-${side}`)); };
     const aimAt = (node, zone) => {
       unmark();
       if (!node) { closeGap(); drag.target = null; return; }
       if (onRow(zone)) {
         node.classList.add("vm-drop-into");
-        if (zone === "left" || zone === "right") node.classList.add(`vm-drop-${zone}`);
+        if (HALVES.includes(zone)) node.classList.add(`vm-drop-${zone}`);
         drag.target = { node, zone };
         return;
       }
@@ -83,26 +84,33 @@
     const keepGap = () => { if (drag.target !== drag.gapTarget) { unmark(); drag.target = drag.gapTarget; } };
     const stopResting = () => { clearTimeout(drag.rest?.timer); drag.rest = null; };
     // The pointer resting on a tab's row, which would stack with it, then split it. True when that settles the aim. Until
-    // it is armed the gap beside the row stays where it is, or the row would slide away from under the pointer.
+    // it is armed the gap stays beside the row, or opens on the side that leaves the row under the pointer.
     const resting = (rows) => {
       const { x, y } = drag;
-      const row = rows.find(({ node, rect, options }) => options.rest && x >= rect.left && x <= rect.right && rests(y, rect, drag.rest?.node === node && drag.rest.armed));
+      const row = rows.find(({ node, rect, options }) => options.rest && x >= rect.left && x <= rect.right && rests(y, rect, drag.rest?.node === node && !!drag.rest.armed));
       if (!row) { stopResting(); return false; }
       const { node, rect } = row;
       if (drag.rest?.node !== node || (!drag.rest.armed && Math.hypot(x - drag.rest.x, y - drag.rest.y) > REST)) {
         stopResting();
-        const rest = drag.rest = { node, x, y, can: row.options.rest(drag.payload) ?? {}, armed: false, long: false };
-        rest.timer = setTimeout(() => {
-          rest.armed = true;
-          rest.timer = setTimeout(() => { rest.long = true; track(); }, SPLIT - STACK);
-          track();
-        }, STACK);
+        const can = row.options.rest(drag.payload) ?? {};
+        const rest = drag.rest = { node, x, y, can, armed: null };
+        const arm = (what, after) => {
+          rest.timer = setTimeout(() => {
+            rest.armed = what;
+            if (what === "stack" && can.split) arm("split", SPLIT - STACK);
+            track();
+          }, after);
+        };
+        if (can.stack) arm("stack", STACK);
+        else if (can.split) arm("split", SPLIT);
       }
-      const { can, armed, long } = drag.rest;
-      if (long && can.split) aimAt(node, x < (rect.left + rect.right) / 2 ? "left" : "right");
-      else if (armed && can.stack) aimAt(node, "stack");
-      else if ((can.stack || can.split) && drag.gap?.parentNode === node.parentNode && [node, rowAfter(node)].includes(rowAfter(drag.gap))) keepGap();
-      else return false;
+      const { can, armed } = drag.rest, { gap } = drag;
+      if (!can.stack && !can.split) return false;
+      if (armed === "stack") aimAt(node, "stack");
+      else if (armed && can.split === "column") aimAt(node, y < (rect.top + rect.bottom) / 2 ? "top" : "bottom");
+      else if (armed) aimAt(node, x < (rect.left + rect.right) / 2 ? "left" : "right");
+      else if (gap?.parentNode === node.parentNode && [node, rowAfter(node)].includes(rowAfter(gap))) keepGap();
+      else aimAt(node, gap && gap.getBoundingClientRect().top < rect.top ? "before" : "after");
       return true;
     };
     const retarget = () => {
@@ -142,7 +150,7 @@
       if (step) {
         const was = list.scrollTop;
         list.scrollTop += step * Math.min(3, (now - last) / (1000 / 60));
-        if (list.scrollTop !== was) track();
+        if (list.scrollTop !== was) { stopResting(); track(); } // the rows move, so the pointer does not rest on one
       }
       drag.frame = requestAnimationFrame(() => autoscroll(now));
     };
@@ -194,7 +202,8 @@
       panel().append(ghost);
       ghost.showPopover();
       panel().setPointerCapture(id);
-      document.querySelector("#browser")?.classList.add("vm-dragging");
+      held = true;
+      document.documentElement.classList.add("vm-dragging");
       openGap([box.parentNode, box], grid, true);
       box.classList.add("vm-lifted");
       drag.target = drag.gapTarget = { node, zone: "before", home: true };
@@ -202,6 +211,11 @@
       autoscroll(performance.now());
     };
 
+    // On the root, not #browser, whose classes Vivaldi rewrites. Pages ignore the pointer while it is there, so it stays
+    // until the button is up, even when the drag is called off.
+    let held = false;
+    const idle = () => { if (!drag && !landing && !held) document.documentElement.classList.remove("vm-dragging"); };
+    const letGo = () => { held = false; idle(); };
     const settle = () => {
       if (!landing) return;
       const { timer, box, ghost, gap } = landing;
@@ -211,7 +225,7 @@
       ghost.remove();
       box.classList.remove("vm-lifted");
       unmark();
-      document.querySelector("#browser")?.classList.remove("vm-dragging");
+      idle();
     };
     // `write` is false when the drag is called off: the ghost goes home and nothing is dropped. The panel keeps the
     // pointer until the button is up, or a release over the page would never be seen.
@@ -247,7 +261,7 @@
 
     window.addEventListener("pointerdown", () => { moved = false; }, true);
     window.addEventListener("pointermove", (e) => {
-      if (!(e.buttons & 1)) { cancel(); return; } // released over the page before the lift: the UI never saw it
+      if (!(e.buttons & 1)) { cancel(); letGo(); return; } // released over the page before the lift: the UI never saw it
       if (press) {
         if (!lifts(e.clientX - press.startX, e.clientY - press.startY)) return;
         lift();
@@ -261,6 +275,7 @@
       press = null;
       if (moved) setTimeout(() => { moved = false; });
       if (drag && !finishing) finish(true);
+      letGo();
     }, true);
     window.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
     window.addEventListener("keydown", (e) => { if (drag && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } }, true);
@@ -275,7 +290,8 @@
       // options: onDrop(zone, payload); accept(payload); into: a header that is dropped into; grid: a tile, tiles: the
       // grid around them; box: what moves with the row (a folder); place(zone): where the gap opens, [parent, before];
       // outer(): the header of the folder or stack the row is in, which gets the zone "below". rest(payload): what a
-      // pointer resting on the row may do, {stack, split}: the drop then gets the zone "stack", "left" or "right".
+      // pointer resting on the row may do, {stack, split}: the drop then gets the zone "stack" or the side of the split,
+      // "left" or "right", or "top" or "bottom" when split is "column".
       target: (node, options) => { node.classList.add("vm-target"); targets.set(node, options); },
       active: () => !!drag,
       rendered: settle,

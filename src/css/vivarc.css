@@ -594,12 +594,15 @@
 #vm-panel .vm-lifted { display: none; }
 #vm-panel .vm-gap { flex: none; }
 #vm-panel .vm-gap-tile { height: var(--vm-fav-h); }
-#vm-panel .vm-drop-into { background-color: color-mix(in srgb, var(--vm-accent) 35%, transparent); }
+/* !important: also on the active tab's row, and with glass. */
+#vm-panel .vm-drop-into { background: color-mix(in srgb, var(--vm-accent) 35%, transparent) !important; }
 /* A page takes the pointer from the panel even while the panel holds it: the drag would hang there. */
-#browser.vm-dragging #webview-container webview { pointer-events: none; }
+.vm-dragging #webview-container webview { pointer-events: none; }
 /* Held on a tab: the half of its row the dragged one would take in the split. */
-#vm-panel .vm-drop-left { background: linear-gradient(to right, color-mix(in srgb, var(--vm-accent) 55%, transparent) 50%, var(--vm-fill-2) 50%); }
-#vm-panel .vm-drop-right { background: linear-gradient(to left, color-mix(in srgb, var(--vm-accent) 55%, transparent) 50%, var(--vm-fill-2) 50%); }
+#vm-panel .vm-drop-left { background: linear-gradient(to right, color-mix(in srgb, var(--vm-accent) 55%, transparent) 50%, var(--vm-fill-2) 50%) !important; }
+#vm-panel .vm-drop-right { background: linear-gradient(to left, color-mix(in srgb, var(--vm-accent) 55%, transparent) 50%, var(--vm-fill-2) 50%) !important; }
+#vm-panel .vm-drop-top { background: linear-gradient(to bottom, color-mix(in srgb, var(--vm-accent) 55%, transparent) 50%, var(--vm-fill-2) 50%) !important; }
+#vm-panel .vm-drop-bottom { background: linear-gradient(to top, color-mix(in srgb, var(--vm-accent) 55%, transparent) 50%, var(--vm-fill-2) 50%) !important; }
 #vm-panel .vm-ghost {
   position: fixed;
   inset: 0 auto auto 0;
@@ -642,7 +645,7 @@
 }
 #vm-panel .vm-favs:empty { display: none; }
 /* No favorite yet: a thin band over the space's name takes the drop (it moves nothing), then a slot opens. */
-#browser.vm-dragging #vm-panel .vm-favs:empty { display: block; height: 14px; margin-bottom: -14px; padding: 0; }
+.vm-dragging #browser #vm-panel .vm-favs:empty { display: block; height: 14px; margin-bottom: -14px; padding: 0; }
 #vm-panel .vm-favs:not(:has(> .vm-fav:not(.vm-lifted))) > .vm-gap-tile {
   grid-column: 1 / -1;
   display: grid;
@@ -1050,7 +1053,7 @@
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill):active { transform: scale(0.96); }
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill).active { background: var(--vm-lozenge-strong); }
 /* While a favorite is dragged, tiles stay put: a tile that grows under the pointer moves the drop zones. */
-#browser.vm-on.vm-dragging #vm-panel .vm-fav:is(:hover, :active) { transform: none; }
+.vm-dragging #browser.vm-on #vm-panel .vm-fav:is(:hover, :active) { transform: none; }
 #browser.vm-on.vm-glass #vm-panel .vm-update { box-shadow: var(--vm-lozenge-rim), 0 2px 8px rgba(0, 0, 0, 0.16); }
 #browser.vm-on.vm-glass #vm-panel .vm-row { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2); }
 #browser.vm-on.vm-glass #vm-panel .vm-stack-content > .vm-row.vm-tab { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2), height var(--vm-fold), min-height var(--vm-fold), opacity var(--vm-fold); }
@@ -1118,7 +1121,6 @@
 .vm-split-drop[data-side="right"] .vm-split-zone { left: calc(50% + 3px); }
 .vm-split-drop[data-side="top"] .vm-split-zone { bottom: calc(50% + 3px); }
 .vm-split-drop[data-side="bottom"] .vm-split-zone { top: calc(50% + 3px); }
-@container (width < 170px) or (height < 60px) { .vm-split-label { display: none; } }
 .vm-split-label {
   display: flex;
   align-items: center;
@@ -1131,3 +1133,4 @@
   border: 1px solid var(--vm-fill-2);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
+@container (width < 170px) or (height < 60px) { .vm-split-label { display: none; } }

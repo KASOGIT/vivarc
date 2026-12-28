@@ -477,10 +477,10 @@
   const restOnTab = (data, tab, stack) => {
     if (data.type !== "tab" || data.tabs.some((t) => t.id === tab.id)) return null;
     const plan = data.count === 1 && window.__vm.commandBar.splitDropPlan({ active: liveTab(tab), dragged: data.tab, side: "right", tabs: state.allTabs, newId: "" });
-    return { stack: !stack, split: !!plan };
+    return { stack: !stack, split: plan && plan[0].tiling.layout };
   };
   const dropOnTab = async (zone, data, tab, stack) => {
-    if (zone === "left" || zone === "right") return window.__vm.commandBar.splitDrop(liveTab(tab), data.tab, zone);
+    if (["left", "right", "top", "bottom"].includes(zone)) return window.__vm.commandBar.splitDrop(liveTab(tab), data.tab, zone);
     if (zone !== "stack") return dropInTabs(zone, data, tab.id, stack?.id);
     const { tabs } = data;
     await stackTabs([liveTab(tab), ...tabs]);

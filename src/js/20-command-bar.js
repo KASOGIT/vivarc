@@ -137,12 +137,13 @@
   };
   // The page's edges are bands, a quarter of its length but 48 to 180 px deep: in a corner the nearest edge wins, and
   // the side already shown (`held`) reaches 16 px further. The rest of the page is null. An existing split keeps its
-  // orientation so the preview matches what Vivaldi will tile.
+  // orientation so the preview matches what Vivaldi will tile; a grid takes tabs left and right.
   const splitDropSide = (x, y, box, activeLayout = null, held = null) => {
     const { left, top, width, height } = box;
     const edges = [["left", x - left, width, "row"], ["right", left + width - x, width, "row"],
       ["top", y - top, height, "column"], ["bottom", top + height - y, height, "column"]];
-    const [near] = edges.filter(([, , , layout]) => !activeLayout || layout === activeLayout)
+    const kept = activeLayout === "grid" ? "row" : activeLayout;
+    const [near] = edges.filter(([, , , layout]) => !kept || layout === kept)
       .map(([side, depth, length]) => {
         const band = Math.min(length / 2, Math.max(48, Math.min(180, length / 4)));
         return { side, reach: (depth - (side === held ? 16 : 0)) / band };
