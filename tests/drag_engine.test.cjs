@@ -75,7 +75,7 @@ function load({ accept, into = false, folder = false } = {}) {
   });
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
   return {
-    engine, log, panel, browser,
+    engine, log, panel, browser, window,
     press: (id, y) => rows.find(r => r.name === id).fire('pointerdown', at(50, y)),
     move: (y, x = 50) => window.fire('pointermove', at(x, y)),
     release: async (y, x = 50) => { window.fire('pointerup', at(x, y)); await flush(); await flush(); },
@@ -218,6 +218,21 @@ test('under the last row of a folder, the drop goes below the folder', async () 
   below.move(300);
   await below.release(300);
   assert.deepEqual(below.log, ['lifted a', 'a below b', 'ended']); // b stands for the folder's header
+});
+
+test('the click that ends a drag is swallowed, the next one is not', async () => {
+  const ui = load();
+  const click = () => { let stopped = false; ui.window.fire('click', { stopPropagation() { stopped = true; } }); return stopped; };
+  ui.press('a', 118);
+  assert.equal(click(), false); // a plain click
+  ui.press('a', 118);
+  ui.move(140);
+  ui.window.fire('keydown', { key: 'Escape' });
+  ui.window.fire('pointerup', {});
+  assert.equal(click(), true); // the button comes up over a row after Escape
+  await ui.timeUp();
+  ui.press('b', 154);
+  assert.equal(click(), false);
 });
 
 test('a row that does not accept the drop gets no gap', async () => {
