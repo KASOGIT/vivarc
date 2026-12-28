@@ -15,7 +15,7 @@ def resolve(config=None, saved=None):
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class Resolve(unittest.TestCase):
     def test_without_anything_saved_the_defaults_apply(self):
-        self.assertEqual(resolve(), {"glass": False, "glassOpacity": 55, "spaceGradient": True, "density": "default", "corners": "default", "motion": "full", "urlBar": False, "hideDelay": 150, "commandBarAddress": False, "spaceBar": True, "compactBottomBar": True, "searchSuggestions": True,
+        self.assertEqual(resolve(), {"glass": False, "glassOpacity": 55, "spaceGradient": True, "density": "default", "corners": "default", "motion": "full", "urlBar": False, "sidebarSlide": True, "hideDelay": 150, "commandBarAddress": False, "spaceBar": True, "compactBottomBar": True, "searchSuggestions": True,
                                     "archive": False, "archiveHours": 12, "backCloses": True, "closeAwayPin": False, "updateCheck": True, "releaseNotes": True,
                                     "peek": True, "peekPinned": True, "peekShortcut": "alt", "peekDim": True})
 
@@ -81,6 +81,12 @@ class MarkerClasses(unittest.TestCase):
         self.assertTrue(self.classes({"urlBar": True})["vm-url-bar"])
         self.assertFalse(self.classes({"urlBar": False})["vm-url-bar"])
         self.assertFalse(resolve()["urlBar"])
+
+    def test_the_sidebar_slides_unless_it_is_turned_off(self):
+        self.assertIs(resolve().get("sidebarSlide"), True)
+        self.assertIs(resolve(saved={"sidebarSlide": False}).get("sidebarSlide"), False)
+        row = js("settings.SCHEMA.find((s) => s.key === 'sidebarSlide') || {}")
+        self.assertEqual((row.get("section"), row.get("label")), ("Sidebar", "Slide the sidebar"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
@@ -298,6 +304,10 @@ class Hints(unittest.TestCase):
         "commandBarAddress": {
             "mac": "Cmd+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
             "win": "Ctrl+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
+        },
+        "sidebarSlide": {
+            "mac": "Cmd+S slides the page over the sidebar and back. Off, it hides and shows at once.",
+            "win": "Ctrl+S slides the page over the sidebar and back. Off, it hides and shows at once.",
         },
         "peekShortcut": {
             "mac": "Click a link with this key held. Cmd+click still opens a new tab.",
