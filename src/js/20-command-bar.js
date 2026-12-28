@@ -135,17 +135,20 @@
     if (!own) return null;
     return tabs.filter((t) => tilingOfExt(t)?.id === own.id).length > 1 ? own.layout : null;
   };
-  // When the active tab is untiled, the top and bottom quarters choose a column split, except near a side edge: a tab
-  // dragged straight across from the sidebar gets that side at any height. The rest chooses a row split by halves. An
-  // existing split keeps its orientation so the preview matches what Vivaldi will tile.
-  const splitDropSide = (x, y, box, activeLayout = null) => {
-    const relX = (x - box.left) / box.width;
-    const relY = (y - box.top) / box.height;
-    if (activeLayout === "column") return relY < 0.5 ? "top" : "bottom";
-    const toSide = Math.min(relX, 1 - relX);
-    if (!activeLayout && relY < Math.min(0.25, toSide)) return "top";
-    if (!activeLayout && 1 - relY < Math.min(0.25, toSide)) return "bottom";
-    return relX < 0.5 ? "left" : "right";
+  // The page's edges are bands, a quarter of its length but 48 to 180 px deep: in a corner the nearest edge wins, and
+  // the side already shown (`held`) reaches 16 px further. The rest of the page is null. An existing split keeps its
+  // orientation so the preview matches what Vivaldi will tile; a grid takes tabs left and right.
+  const splitDropSide = (x, y, box, activeLayout = null, held = null) => {
+    const { left, top, width, height } = box;
+    const edges = [["left", x - left, width, "row"], ["right", left + width - x, width, "row"],
+      ["top", y - top, height, "column"], ["bottom", top + height - y, height, "column"]];
+    const kept = activeLayout === "grid" ? "row" : activeLayout;
+    const [near] = edges.filter(([, , , layout]) => !kept || layout === kept)
+      .map(([side, depth, length]) => {
+        const band = Math.min(length / 2, Math.max(48, Math.min(180, length / 4)));
+        return { side, reach: (depth - (side === held ? 16 : 0)) / band };
+      }).sort((a, b) => a.reach - b.reach);
+    return near.reach <= 1 ? near.side : null;
   };
   const splitDropPlan = ({ active, dragged, side, tabs, newId }) => {
     if (active.id === dragged.id) return null;

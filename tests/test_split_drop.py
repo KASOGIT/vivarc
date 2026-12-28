@@ -147,37 +147,53 @@ class SplitDropPlan(unittest.TestCase):
 class SplitDropSide(unittest.TestCase):
     BOX = {"left": 200, "top": 40, "width": 1000, "height": 800}
 
-    def side(self, x, y, active_layout=None):
-        return run_js("20-command-bar.js", "commandBar.splitDropSide(x, y, box, activeLayout)",
-                      x=x, y=y, box=self.BOX, activeLayout=active_layout)
+    def side(self, x, y, active_layout=None, held=None, box=None):
+        return run_js("20-command-bar.js", "commandBar.splitDropSide(x, y, box, activeLayout, held)",
+                      x=x, y=y, box=box or self.BOX, activeLayout=active_layout, held=held)
 
     def layout(self, active, tabs):
         return run_js("20-command-bar.js", "commandBar.activeSplitLayout(active, tabs)",
                       active=active, tabs=tabs)
 
-    def test_an_untiled_page_uses_top_and_bottom_quarters_and_middle_left_right_halves(self):
-        self.assertEqual(self.side(700, 100), "top")
-        self.assertEqual(self.side(700, 750), "bottom")
-        self.assertEqual(self.side(400, 440), "left")
-        self.assertEqual(self.side(900, 440), "right")
+    # A quarter of 1000 is more than 180, and so is a quarter of 800: every band is 180 px deep.
+    def test_each_edge_has_a_band_of_at_most_180_pixels(self):
+        self.assertEqual([self.side(379, 440), self.side(1021, 440), self.side(700, 219), self.side(700, 661)],
+                         ["left", "right", "top", "bottom"])
+        self.assertEqual([self.side(381, 440), self.side(1019, 440), self.side(700, 221), self.side(700, 659)],
+                         [None] * 4)
 
-    def test_dragging_straight_across_from_the_sidebar_picks_the_side_edge_it_is_nearest_to(self):
+    def test_a_band_is_a_quarter_of_the_length(self):
+        box = {"left": 0, "top": 0, "width": 400, "height": 600}
+        self.assertEqual([self.side(99, 300, box=box), self.side(101, 300, box=box)], ["left", None])
+        self.assertEqual([self.side(200, 149, box=box), self.side(200, 151, box=box)], ["top", None])
+
+    def test_a_band_is_at_least_48_pixels_and_never_past_the_middle(self):
+        box = {"left": 0, "top": 0, "width": 160, "height": 80}
+        self.assertEqual([self.side(47, 40, "row", box=box), self.side(49, 40, "row", box=box)], ["left", None])
+        self.assertEqual([self.side(80, 39, "column", box=box), self.side(80, 41, "column", box=box)], ["top", "bottom"])
+
+    def test_the_side_already_shown_holds_16_pixels_further(self):
+        self.assertEqual([self.side(395, 440, held="left"), self.side(397, 440, held="left")], ["left", None])
+        self.assertIsNone(self.side(395, 440, held="right"))
+
+    def test_in_a_corner_the_nearest_edge_wins(self):
         for y in [60, 440, 820]:
             with self.subTest(y=y):
                 self.assertEqual(self.side(210, y), "left")
                 self.assertEqual(self.side(1190, y), "right")
-
-    def test_the_middle_of_the_page_never_picks_top_or_bottom(self):
-        self.assertEqual(self.side(690, 250), "left")
-        self.assertEqual(self.side(710, 630), "right")
+        self.assertEqual(self.side(300, 50), "top")
 
     def test_a_row_split_only_offers_left_and_right(self):
-        self.assertEqual(self.side(400, 100, "row"), "left")
-        self.assertEqual(self.side(900, 750, "row"), "right")
+        self.assertEqual([self.side(300, 50, "row"), self.side(1100, 830, "row"), self.side(700, 50, "row")],
+                         ["left", "right", None])
 
     def test_a_column_split_only_offers_top_and_bottom(self):
-        self.assertEqual(self.side(300, 200, "column"), "top")
-        self.assertEqual(self.side(900, 600, "column"), "bottom")
+        self.assertEqual([self.side(210, 200, "column"), self.side(1190, 700, "column"), self.side(210, 440, "column")],
+                         ["top", "bottom", None])
+
+    def test_a_grid_offers_left_and_right(self):
+        self.assertEqual([self.side(300, 50, "grid"), self.side(1100, 830, "grid"), self.side(700, 50, "grid")],
+                         ["left", "right", None])
 
     def test_active_split_layout_ignores_a_stale_one_tab_group(self):
         solo = tab(1, "g", "column", 0)
