@@ -116,5 +116,7 @@
     return "close";
   };
 
-  window.__vm.pins = { pinFor, minusAction, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  const favoriteClick = () => "";
+
+  window.__vm.pins = { pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();
