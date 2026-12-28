@@ -1708,6 +1708,11 @@
       // blank tab then opens the command bar). Two quick clicks on a folder header must only toggle the folder.
       panel.addEventListener("dblclick", (e) => e.stopPropagation());
       panel.addEventListener("pointerdown", () => { pressing = true; }, true);
+      // Vivaldi cancels the mouse press in its tab container, which leaves the focus in the address field: the field
+      // would stay open. On the click and not the press, or the rows could move under the pointer as it closes.
+      panel.addEventListener("click", () => {
+        if (document.activeElement?.matches(".UrlBar-UrlField")) document.activeElement.blur();
+      }, true);
       panel.addEventListener("dragstart", (e) => e.preventDefault()); // an icon would start the browser's own drag
       panel.addEventListener("contextmenu", (e) => showMenu(e, [
         ["New Folder", async () => { await newFolder(null); }],
