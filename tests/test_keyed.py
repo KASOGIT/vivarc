@@ -87,8 +87,8 @@ def tab_sig(tab=None, extras=None):
     return run_js("09-keyed.js", "window.__vm.keyed.tabSig(tab, extras)", tab={**BASE_TAB, **(tab or {})}, extras={**BASE_EXTRAS, **(extras or {})})
 
 
-def stack_sig(name="n", any_active=False, collapsed=False, members=("a", "b")):
-    return run_js("09-keyed.js", "window.__vm.keyed.stackSig(name, anyActive, collapsed, members)", name=name, anyActive=any_active, collapsed=collapsed, members=list(members))
+def stack_sig(name="n", members=("a", "b")):
+    return run_js("09-keyed.js", "window.__vm.keyed.stackSig(name, members)", name=name, members=list(members))
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the keyed planner's JavaScript")
@@ -133,8 +133,6 @@ class StackSig(unittest.TestCase):
     def test_each_input_changes_the_string(self):
         base = stack_sig()
         self.assertNotEqual(stack_sig(name="m"), base)
-        self.assertNotEqual(stack_sig(any_active=True), base)
-        self.assertNotEqual(stack_sig(collapsed=True), base)
         self.assertNotEqual(stack_sig(members=("a", "c")), base)
 
     def test_member_order_matters(self):
@@ -179,20 +177,6 @@ class Slides(unittest.TestCase):
 
     def test_it_does_not_slide_on_a_reset(self):
         self.assertIs(self.slides({"id": 1, "topLevel": True}, {"id": 2, "topLevel": True}, True), False)
-
-
-@unittest.skipUnless(shutil.which("node"), "node is needed to test the keyed planner's JavaScript")
-class AutoOpens(unittest.TestCase):
-    def auto_opens(self, was_collapsed, reset):
-        return run_js("09-keyed.js", "window.__vm.keyed.autoOpens(wasCollapsed, reset)", wasCollapsed=was_collapsed, reset=reset)
-
-    def test_only_a_collapsed_stack_on_a_normal_render_opens(self):
-        self.assertIs(self.auto_opens(True, False), True)
-
-    def test_every_other_case_stays_as_it_is(self):
-        for was_collapsed, reset in [(False, False), (True, True), (False, True)]:
-            with self.subTest(was_collapsed=was_collapsed, reset=reset):
-                self.assertIs(self.auto_opens(was_collapsed, reset), False)
 
 
 if __name__ == "__main__":

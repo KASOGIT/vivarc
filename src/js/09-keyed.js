@@ -54,8 +54,8 @@
   const tabSig = (tab, extras) => JSON.stringify([tab.id, tab.title, tab.url, tab.favIconUrl, !!tab.active, !!tab.discarded, !!tab.audible,
     extras.muted, extras.tiled, extras.selected, extras.hasIcon]);
 
-  // The same for a stack row: its name, whether a member is active, whether it is folded, and its members' sigs in order.
-  const stackSig = (name, anyActive, collapsed, memberSigs) => JSON.stringify([name, anyActive, collapsed, memberSigs]);
+  // The same for a stack row: its name and its members' sigs in order. Not whether it is folded: that is painted in place.
+  const stackSig = (name, memberSigs) => JSON.stringify([name, memberSigs]);
 
   // How a row leaves: a tab row the user just closed (`closed` lists the tab ids) collapses, any other row is removed.
   const exitOf = (key, closed) => {
@@ -68,8 +68,5 @@
   const slides = (prev, next, reset) => !reset && !!prev && !!next && prev.topLevel && next.topLevel
     && prev.id !== next.id;
 
-  // A stack that was folded and holds the active tab unfolds with a transition, except on a reset.
-  const autoOpens = (wasCollapsed, reset) => !!wasCollapsed && !reset;
-
-  window.__vm.keyed = { plan, tabSig, stackSig, exitOf, slides, autoOpens };
+  window.__vm.keyed = { plan, tabSig, stackSig, exitOf, slides };
 })();

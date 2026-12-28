@@ -24,6 +24,57 @@ def layout(tabs):
     return run_js("09-stacks.js", "window.__vm.stacks.layout(tabs).map((e) => e.type === 'stack' ? [e.id, e.tabs.map((t) => t.id)] : e.tab.id)", tabs=tabs)
 
 
+def members(*ids, active=None):
+    return [{**tab(i, n, "g"), "active": i == active} for n, i in enumerate(ids)]
+
+
+def folded(fn, kept, tabs=()):
+    return run_js("09-stacks.js", f"window.__vm.stacks.{fn}(kept, tabs)", kept=kept, tabs=list(tabs))
+
+
+# What a folded stack still lists: `kept` holds those tabs' ids, null means the stack is open.
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the stacks' JavaScript")
+class FoldedStack(unittest.TestCase):
+    def test_an_open_stack_has_no_kept_rows(self):
+        self.assertIsNone(folded("shownRows", None, members(1, 2, active=1)))
+
+    def test_a_folded_stack_without_the_active_tab_lists_nothing(self):
+        self.assertEqual(folded("shownRows", [], members(1, 2, 3)), [])
+
+    def test_the_active_tab_stays_listed(self):
+        self.assertEqual(folded("shownRows", [], members(1, 2, 3, active=2)), [2])
+
+    def test_a_tab_activated_later_joins_the_rows_already_listed_in_stack_order(self):
+        self.assertEqual(folded("shownRows", [3], members(1, 2, 3, active=1)), [1, 3])
+
+    def test_an_active_tab_already_listed_is_listed_once(self):
+        self.assertEqual(folded("shownRows", [2], members(1, 2, 3, active=2)), [2])
+
+    def test_the_rows_stay_when_the_active_tab_is_outside_the_stack(self):
+        self.assertEqual(folded("shownRows", [1, 3], members(1, 2, 3)), [1, 3])
+
+    def test_a_tab_that_left_the_stack_is_dropped(self):
+        self.assertEqual(folded("shownRows", [1, 9], members(1, 2)), [1])
+        self.assertEqual(folded("shownRows", [9], members(1, 2)), [])
+
+    def test_a_click_on_an_open_stack_folds_it_down_to_the_active_tab(self):
+        self.assertEqual(folded("clickHead", None, members(1, 2, 3, active=2)), [2])
+        self.assertEqual(folded("clickHead", None, members(1, 2, 3)), [])
+
+    def test_a_click_opens_a_folded_stack_that_lists_at_most_the_active_tab(self):
+        self.assertIsNone(folded("clickHead", [], members(1, 2, 3)))
+        self.assertIsNone(folded("clickHead", [2], members(1, 2, 3, active=2)))
+
+    def test_a_click_first_hides_the_other_rows_still_listed(self):
+        self.assertEqual(folded("clickHead", [1, 2], members(1, 2, 3, active=2)), [2])
+        self.assertEqual(folded("clickHead", [1], members(1, 2, 3)), [])
+
+    def test_the_header_is_open_closed_or_ajar_when_a_folded_stack_lists_a_tab(self):
+        self.assertEqual(folded("foldState", None), "open")
+        self.assertEqual(folded("foldState", []), "closed")
+        self.assertEqual(folded("foldState", [1]), "ajar")
+
+
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the stacks' JavaScript")
 class Stacks(unittest.TestCase):
     def test_a_stack_is_listed_where_its_newest_tab_would_be_with_its_tabs_oldest_first(self):

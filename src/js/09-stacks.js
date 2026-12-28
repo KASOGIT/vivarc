@@ -34,6 +34,15 @@
     const [a, b] = [order.indexOf(from), order.indexOf(to)].sort((x, y) => x - y);
     return a < 0 || b < 0 ? [to] : order.slice(a, b + 1);
   };
+  // A folded stack still lists the active tab and every tab activated since it was folded. `kept` holds their ids; null
+  // means the stack is open. Here, what is kept for the stack's tabs as they are now.
+  const shownRows = (kept, tabs) => kept && tabs.filter((t) => t.active || kept.includes(t.id)).map((t) => t.id);
+  // A click on the header: an open stack folds, a folded one first hides the tabs listed besides the active one, then opens.
+  const clickHead = (kept, tabs) => {
+    const least = shownRows([], tabs);
+    return !kept || shownRows(kept, tabs).length > least.length ? least : null;
+  };
+  const foldState = (kept) => (!kept ? "open" : kept.length ? "ajar" : "closed");
   const tiled = (tab) => {
     try { return !!JSON.parse(tab.vivExtData || "{}").tiling; } catch (_) { return false; }
   };
@@ -50,5 +59,5 @@
     }
     return [...bySite.values()].filter((ids) => ids.length > 1);
   };
-  window.__vm.stacks = { groupOf, nameOf, layout, range, tidyPlan };
+  window.__vm.stacks = { groupOf, nameOf, layout, range, shownRows, clickHead, foldState, tidyPlan };
 })();
