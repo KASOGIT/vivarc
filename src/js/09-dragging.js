@@ -66,9 +66,8 @@
       openGap(place, targets.get(node).grid);
       drag.gapTarget = drag.target;
     };
-    const track = () => {
+    const retarget = () => {
       const { x, y } = drag;
-      moveGhost();
       const box = panel().getBoundingClientRect();
       drag.onPage = !!page.over(x, y);
       if (drag.onPage || !inReach(x, y, box)) { aimAt(null); return; }
@@ -95,6 +94,7 @@
       if (found?.zone === "below") aimAt(rows[found.row].options.outer(), "below");
       else aimAt(found && rows[found.row].node, found?.zone);
     };
+    const track = () => { retarget(); moveGhost(); };
     // Near the top or bottom edge the list scrolls under a pointer that holds still.
     const autoscroll = (last) => {
       if (!drag) return;
