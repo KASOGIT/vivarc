@@ -16,13 +16,16 @@
     return t < 1 / 3 ? "before" : t > 2 / 3 ? "after" : "into";
   };
   // What the pointer aims at: into a header, after the row it is on, or before the next one. "keep" while it is in the
-  // gap that is open, which would otherwise move from under it; null when there is no row.
+  // gap that is open, which would otherwise move from under it; null when there is no row. On the last row of a folder
+  // or stack, the lower quarter and all that follows is "below": out of the folder.
   const aim = (y, rows, gap) => {
     if (gap && y >= gap.top && y <= gap.bottom) return "keep";
     const header = rows.findIndex((r) => r.into && y >= r.top && y <= r.bottom && zone(y, r) === "into");
     if (header >= 0) return { row: header, zone: "into" };
     const at = slot(y, rows), above = rows[at - 1];
-    if (above && (y <= above.bottom || at === rows.length)) return { row: at - 1, zone: "after" };
+    if (above && (y <= above.bottom || at === rows.length)) {
+      return { row: at - 1, zone: above.last && y > above.bottom - (above.bottom - above.top) / 4 ? "below" : "after" };
+    }
     return rows.length ? { row: at, zone: "before" } : null;
   };
   // How far the list scrolls in a 60 Hz frame: up to 7 px, faster the deeper the pointer is in the edge.

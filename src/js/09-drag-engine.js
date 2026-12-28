@@ -47,6 +47,13 @@
     const isHome = ([parent, before]) => parent === drag.box.parentNode && (before === drag.box || before === drag.box.nextSibling || (before === drag.gap && before?.nextSibling === drag.box));
 
     // ---- aiming ----
+    // The last row shown in its folder or stack.
+    const isLast = (node, { outer, box }) => {
+      if (!outer) return false;
+      let next = (box ?? node).nextSibling;
+      while (next && (next === drag.box || !next.classList.contains("vm-target") && !next.querySelector(".vm-target"))) next = next.nextSibling;
+      return !next;
+    };
     const aimAt = (node, zone) => {
       for (const n of panel().querySelectorAll(".vm-drop-into")) n.classList.remove("vm-drop-into");
       if (!node) { closeGap(); drag.target = null; return; }
@@ -79,12 +86,13 @@
         return;
       }
       const rows = rects.filter(({ options }) => !options.grid);
-      const found = aim(y, rows.map(({ rect, options }) => ({ top: rect.top, bottom: rect.bottom, into: options.into })), gap);
+      const found = aim(y, rows.map(({ node, rect, options }) => ({ top: rect.top, bottom: rect.bottom, into: options.into, last: isLast(node, options) })), gap);
       if (found === "keep") {
         if (drag.target?.zone === "into") { drag.target.node.classList.remove("vm-drop-into"); drag.target = drag.gapTarget; }
         return;
       }
-      aimAt(found && rows[found.row].node, found?.zone);
+      if (found?.zone === "below") aimAt(rows[found.row].options.outer(), "below");
+      else aimAt(found && rows[found.row].node, found?.zone);
     };
     // Near the top or bottom edge the list scrolls under a pointer that holds still.
     const autoscroll = (last) => {
@@ -203,7 +211,8 @@
         press = { node, payload, id: e.pointerId, startX: e.clientX, startY: e.clientY };
       }),
       // options: onDrop(zone, payload); accept(payload); into: a header that is dropped into; grid: a tile, tiles: the
-      // grid around them; box: what moves with the row (a folder); place(zone): where the gap opens, [parent, before].
+      // grid around them; box: what moves with the row (a folder); place(zone): where the gap opens, [parent, before];
+      // outer(): the header of the folder or stack the row is in, which gets the zone "below".
       target: (node, options) => { node.classList.add("vm-target"); targets.set(node, options); },
       active: () => !!drag,
       rendered: settle,
