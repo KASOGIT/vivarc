@@ -84,23 +84,38 @@
   opacity: 0;
   pointer-events: none;
 }
-#browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container .UrlBar-AddressField:is(:focus-within, :has(.addressfield-popup-container)) {
+#browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container .UrlBar-AddressField {
+  --vm-url-rest: calc(100% - 16px);
   position: absolute;
   z-index: 100;
   top: 8px;
   left: 8px;
-  right: 8px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
 }
 
 #browser.vm-on.vm-url-bar #tabs-tabbar-container .UrlBar-AddressField { margin-bottom: 8px; }
-/* Under 360px wide, Vivaldi stretches the focused field to 360px, past the sidebar edge: keep it at the sidebar width
-   (docked with the URL bar setting, floating without it), and drop the buttons on its right (feed, translate, install,
-   bookmark) except a pending site permission request. */
-#browser.vm-on.vm-url-bar #tabs-tabbar-container .UrlBar-AddressField:focus-within { min-width: 100% !important; }
-#browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container .UrlBar-AddressField:focus-within {
-  min-width: 0 !important; max-width: none !important; width: auto !important; /* Vivaldi also sets max-width: 0 */
+/* The focused field grows over the page, away from the side the sidebar is on, and Vivaldi's suggestions follow its
+   width. Vivaldi sizes it itself (min-width: 360px, max-width: 0), hence the !important. z-index waits for the end of
+   the closing, or the field would slip under the page while it shrinks. */
+#browser.vm-on #tabs-tabbar-container .UrlBar-AddressField {
+  --vm-url-rest: 100%;
+  --vm-url-open: min(max(350px, var(--vm-url-rest) + 137px), 100vw - 16px);
+  width: var(--vm-url-rest) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  transition: width 100ms var(--vm-ease-out), margin-left 100ms var(--vm-ease-out), opacity 100ms var(--vm-ease-out),
+    z-index 0s 100ms, height 0s 100ms, padding 0s 100ms, border-width 0s 100ms;
 }
+#browser.vm-on #tabs-tabbar-container .UrlBar-AddressField:focus-within {
+  width: var(--vm-url-open) !important;
+  transition: width 140ms var(--vm-ease-out), margin-left 140ms var(--vm-ease-out);
+}
+/* On the right, Vivaldi moves the focused field with a transform that ends at once on blur: the margin moves it instead */
+#browser.vm-on #tabs-tabbar-container.right .UrlBar-AddressField { margin-left: 0; }
+#browser.vm-on #tabs-tabbar-container.right .UrlBar-AddressField:focus-within { right: 0 !important; transform: none !important; }
+#browser.vm-on.vm-url-bar #tabs-tabbar-container.right .UrlBar-AddressField:focus-within { margin-left: calc(100% - var(--vm-url-open)); }
+#browser.vm-on:not(.vm-url-bar) #tabs-tabbar-container.right .UrlBar-AddressField { left: auto; right: 8px !important; }
+/* The buttons on its right (feed, translate, install, bookmark) stay out, except a pending site permission request */
 #browser.vm-on #tabs-tabbar-container .UrlBar-UrlFieldWrapper + .toolbar
   > :not(.pageload, .permission-popup.is-undecided, .permission-popup.is-allowing) { display: none; }
 /* Vivaldi fades the last 16px of the address out, which reads as an empty gap at the end of the field */
@@ -600,9 +615,13 @@
   position: relative;
   isolation: isolate;
 }
-/* isolation makes the bar its own stacking context, painted under the page: lift it while the address bar or
-   one of its popups (site permission requests) is open, or they are cut off at the sidebar's edge */
-#browser.vm-themed #tabs-tabbar-container:is(:focus-within, :has(.addressfield-popup-container)) { z-index: 1; }
+/* isolation (and glass's backdrop-filter) makes the bar its own stacking context, painted under the page: lift it while
+   the address bar or one of its popups (site permission requests) is open, or they are cut off at the sidebar's edge.
+   The delay keeps it lifted until the field has shrunk back; a hover-expanding bar has Vivaldi's own transition. */
+#browser:is(.vm-themed, .vm-on.vm-glass) #tabs-tabbar-container:is(:focus-within, :has(.addressfield-popup-container)) { z-index: 1; }
+#browser:is(.vm-themed, .vm-on.vm-glass) #tabs-tabbar-container:not(:focus-within, :has(.addressfield-popup-container), .tabs-hover-expand, .tabs-hover-expanded) {
+  transition: z-index 0s 100ms allow-discrete;
+}
 #browser.vm-themed.vm-gradient #tabs-tabbar-container {
   background-image: var(--vm-grad, linear-gradient(160deg, var(--vm-tint), oklch(from var(--vm-tint) calc(l * 0.86) c calc(h + 30))));
 }
@@ -1018,6 +1037,7 @@
 #browser.vm-on.vm-reduce-motion :is(#vm-panel, #vm-cmd, .vm-menu, .vm-theme-pop, .vm-set-card, #vm-copied) * { transition-property: opacity, background-color, color, box-shadow, border-color !important; transition-duration: var(--vm-dur-1) !important; transition-timing-function: ease !important; }
 #browser.vm-on.vm-reduce-motion :is(.vm-fav, .vm-space-pill, .vm-space-chip):is(:hover, :active) { transform: none !important; }
 #browser.vm-on.vm-reduce-motion #vm-copied { transform: none; }
+#browser.vm-on.vm-reduce-motion #tabs-tabbar-container .UrlBar-AddressField { transition: none; }
 #browser.vm-on.vm-reduce-motion :is(.vm-leaving.vm-menu, .vm-leaving.vm-theme-pop, .vm-leaving .vm-cmd-box, .vm-leaving .vm-set-card) { transform: none !important; }
 #browser.vm-on.vm-reduce-motion .vm-set-switch::after { transition: none; }
 #browser.vm-on.vm-reduce-motion.vm-tint-fade { transition: none; }
