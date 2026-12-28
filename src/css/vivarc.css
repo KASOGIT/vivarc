@@ -10,9 +10,9 @@
   --vm-r-4: 14px;
   --vm-r-5: 18px;
   --vm-row-h: 34px;
-  --vm-fav-h: 44px;
-  --vm-fav-ico: 24px;
-  --vm-fav-gap: 8px;
+  --vm-fav-h: 41px;
+  --vm-fav-ico: 18px;
+  --vm-fav-gap: 6px;
   --vm-r-full: 999px;
   --vm-dur-1: 120ms;
   --vm-dur-2: 180ms;
@@ -92,7 +92,8 @@
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
 }
 
-#browser.vm-on.vm-url-bar #tabs-tabbar-container .UrlBar-AddressField { margin-bottom: 8px; }
+/* The favorites sit as far below the field as from each other: Vivaldi's toolbar already adds 6px, and the grid 3px */
+#browser.vm-on.vm-url-bar #tabs-tabbar-container .UrlBar-AddressField { margin-bottom: calc(var(--vm-fav-gap) - 9px); }
 /* While its text is edited, the field grows over the page, away from the side the sidebar is on, and Vivaldi's suggestions
    follow its width. Only then: focus on its buttons (site info) or a permission request must not move them under the
    pointer. Vivaldi sizes it itself (min-width: 360px, max-width: 0), hence the !important. z-index waits for the end of
@@ -192,8 +193,8 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #vm-panel .vm-favs {
   flex: none;
   display: grid;
-  /* Tiles shrink down to 72px before the grid drops a column */
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  /* Tiles shrink down to 52px before the grid drops a column */
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
   gap: var(--vm-fav-gap);
   margin: 0;
   padding: 3px 0 var(--vm-fav-gap);
@@ -299,6 +300,7 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 /* Tab stacks (#122) and pinned folders, which are the same group, pinned or not: the group's row is its title (it folds and unfolds; it is not a tab), with a stack glyph and the
    number of tabs. Its tabs are listed under it, indented. Pointing anywhere at the stack draws one box around all of it. */
 #vm-panel .vm-tab-stack {
+  margin: 3px 0;
   border-radius: var(--vm-r-3);
   box-shadow: inset 0 0 0 0.5px transparent;
   transition: background-color 100ms cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 100ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -1260,8 +1262,8 @@ label.vm-set-row { cursor: pointer; }
 #browser.vm-on.vm-motion-off { --vm-dur-1: 0ms; }
 
 /* Density and corners: after the token block, same specificity. */
-#browser.vm-on.vm-density-compact { --vm-row-h: 30px; --vm-fav-h: 36px; --vm-fav-ico: 20px; --vm-fav-gap: 6px; }
-#browser.vm-on.vm-density-comfortable { --vm-row-h: 38px; --vm-fav-h: 50px; --vm-fav-ico: 26px; --vm-fav-gap: 10px; }
+#browser.vm-on.vm-density-compact { --vm-row-h: 30px; --vm-fav-h: 36px; --vm-fav-ico: 16px; }
+#browser.vm-on.vm-density-comfortable { --vm-row-h: 38px; --vm-fav-h: 46px; --vm-fav-ico: 20px; --vm-fav-gap: 8px; }
 #browser.vm-on.vm-corners-sharp { --vm-r-1: 3px; --vm-r-2: 4px; --vm-r-3: 6px; --vm-r-4: 7px; --vm-r-5: 9px; }
 #browser.vm-on.vm-corners-round { --vm-r-1: 8px; --vm-r-2: 11px; --vm-r-3: 17px; --vm-r-4: 20px; --vm-r-5: 25px; }
 
