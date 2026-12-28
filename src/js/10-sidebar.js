@@ -686,8 +686,15 @@
     return wrap;
   };
 
+  // The favorite the current series of quick clicks began on: not its speaker, nor a menu's shield over it.
+  let clicksBeganOn = null;
+  document.addEventListener("mousedown", (e) => {
+    if (e.detail === 1) clicksBeganOn = e.target.closest(".vm-sound") ? null : e.target.closest(".vm-fav")?.dataset.favId ?? null;
+  }, true);
+
   const favTile = (node) => {
     const tile = el("div", "vm-fav");
+    tile.dataset.favId = node.id;
     tile.title = node.title || node.url;
     const tab = boundTab(node);
     const away = isAway(tab, node);
@@ -698,7 +705,7 @@
     // another space may not be bound here yet.
     tile.addEventListener("click", (e) => {
       const known = boundTab(node) ?? favoriteTabElsewhere(node);
-      const action = pinLinks.favoriteClick(e.detail, isAway(known, node));
+      const action = pinLinks.favoriteClick(e.detail, clicksBeganOn === node.id, isAway(known, node));
       if (action === "go") focusOrOpen(node);
       else if (action === "reset") backToPin(known, node);
     });

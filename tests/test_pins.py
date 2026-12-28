@@ -278,8 +278,8 @@ class PinFor(unittest.TestCase):
 class FavoriteClick(unittest.TestCase):
     """count is the click's place in a quick series (event.detail): 1, then 2 for a double-click. 0 comes from a script."""
 
-    def click(self, count, is_away):
-        return js("pins.favoriteClick(count, isAway)", count=count, isAway=is_away)
+    def click(self, count, is_away, began_here=True):
+        return js("pins.favoriteClick(count, beganHere, isAway)", count=count, beganHere=began_here, isAway=is_away)
 
     def test_the_first_click_goes_to_the_favorite_at_once(self):
         for count in (0, 1):
@@ -296,6 +296,11 @@ class FavoriteClick(unittest.TestCase):
         for count in (3, 4):
             self.assertIsNone(self.click(count, True))
             self.assertIsNone(self.click(count, False))
+
+    def test_a_second_click_that_began_elsewhere_is_a_first_one_here(self):
+        """The first may have been on the tile's speaker, or have closed a menu over the tile."""
+        self.assertEqual(self.click(2, True, began_here=False), "go")
+        self.assertEqual(self.click(2, False, began_here=False), "go")
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
