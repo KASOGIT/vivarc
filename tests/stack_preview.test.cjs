@@ -9,7 +9,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const NOW = 1_000 * DAY;
 
-// Stack "s" holds these tabs, in this order, and is collapsed.
+// The stacks "s" and "other" hold these tabs, in this order, and are collapsed.
 const TABS = [
   { id: 1, title: 'Alpha report', url: 'https://a.example/', lastAccessed: NOW - 3 * HOUR },
   { id: 2, title: 'Beta', url: 'https://docs.example/report', lastAccessed: NOW - 5 * MINUTE },
@@ -18,10 +18,11 @@ const TABS = [
 
 function load({ tabs = TABS, collapsed = true } = {}) {
   const timers = new Map();
-  let ids = 0, clock = 0, focused = null;
+  const onDocument = {};
+  let ids = 0, clock = 0, focused = null, height = 200;
   const element = (tag) => {
     const node = {
-      tag, className: '', textContent: '', value: '', children: [], listeners: {}, attributes: {}, style: {}, parent: null, hovered: false,
+      tag, tagName: tag.toUpperCase(), className: '', textContent: '', value: '', children: [], listeners: {}, attributes: {}, style: {}, parent: null, hovered: false,
       append: (...nodes) => nodes.forEach((n) => { n.parent = node; node.children.push(n); }),
       replaceChildren: (...nodes) => { node.children = []; node.append(...nodes); },
       setAttribute: (name, value) => { node.attributes[name] = String(value); },
@@ -31,8 +32,8 @@ function load({ tabs = TABS, collapsed = true } = {}) {
       focus: () => { focused = node; },
       scrollIntoView() {},
       remove: () => { if (node.parent) node.parent.children = node.parent.children.filter((n) => n !== node); node.parent = null; },
-      getBoundingClientRect: () => (node === head ? { left: 8, right: 292, top: 200, bottom: 236, width: 284, height: 36 } : { left: 0, right: 300, top: 0, bottom: 800, width: 300, height: 800 }),
-      offsetWidth: 264, offsetHeight: 200,
+      getBoundingClientRect: () => (Object.values(heads).includes(node) ? { left: 8, right: 292, top: 200, bottom: 236, width: 284, height: 36 } : { left: 0, right: 300, top: 0, bottom: 800, width: 300, height: 800 }),
+      offsetWidth: 264, get offsetHeight() { return height; },
       fire: (type, event = {}) => {
         const sent = { target: node, prevented: false, preventDefault() { sent.prevented = true; }, stopPropagation() {}, ...event };
         for (let n = node; n; n = n.parent) (n.listeners[type] || []).forEach((fn) => fn(sent));
@@ -41,10 +42,13 @@ function load({ tabs = TABS, collapsed = true } = {}) {
     };
     return node;
   };
-  const head = element('div'), browser = element('div'), page = element('webview'), panel = element('div');
+  const heads = {};
+  heads.s = element('div');
+  heads.other = element('div');
+  const browser = element('div'), page = element('webview'), panel = element('div');
   focused = page;
   const window = { __vm: { leave: (node) => node?.remove() }, innerWidth: 1200, innerHeight: 800 };
-  const document = { createElement: element, querySelector: () => browser, body: browser, get activeElement() { return focused; } };
+  const document = { createElement: element, querySelector: () => browser, body: browser, addEventListener: (type, fn) => { (onDocument[type] ||= []).push(fn); }, get activeElement() { return focused; } };
   const context = vm.createContext({
     window, document, URL, Date: { now: () => NOW },
     setTimeout: (fn, delay = 0) => { timers.set(++ids, { fn, at: clock + delay }); return ids; }, clearTimeout: (id) => timers.delete(id),
@@ -54,10 +58,10 @@ function load({ tabs = TABS, collapsed = true } = {}) {
   const state = { tabs, collapsed, busy: false };
   const picked = [];
   const preview = window.__vm.stackPreview.create({
-    panel: () => panel, headOf: () => head, tabsOf: () => (state.collapsed ? state.tabs : null),
+    panel: () => panel, headOf: (id) => heads[id], tabsOf: () => (state.collapsed ? state.tabs : null),
     icon: () => element('i'), pick: (id) => picked.push(id), busy: () => state.busy,
   });
-  preview.watch(head, 's');
+  for (const id of Object.keys(heads)) preview.watch(heads[id], id);
   const wait = (ms) => {
     clock += ms;
     for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= clock) { timers.delete(id); t.fn(); }
@@ -71,14 +75,22 @@ function load({ tabs = TABS, collapsed = true } = {}) {
   const exit = (node) => { node.hovered = false; node.fire('mouseleave'); };
   const field = () => walk(shown()).find((n) => n.tag === 'input');
   return {
-    api: window.__vm.stackPreview, preview, state, picked, head, page, wait, shown, rows, enter, exit, field,
+    api: window.__vm.stackPreview, preview, state, picked, head: heads.s, other: heads.other, page, wait, shown, rows, enter, exit, field,
     titles: () => rows().map(titleOf),
+    agos: () => find('vm-preview-ago').map((n) => n.textContent),
     current: () => rows().filter((r) => r.className.split(' ').includes('sel')).map(titleOf),
     type: (text) => { field().value = text; field().fire('input'); },
     press: (key) => field().fire('keydown', { key }),
     focused: () => focused,
-    hover: () => { enter(head); wait(800); },
-    open: () => { enter(head); wait(800); assert.notEqual(shown(), null, 'the preview is open'); },
+    focus: (node) => { focused = node; },
+    // The pointer moves somewhere in this document.
+    move: () => (onDocument.mousemove || []).forEach((fn) => fn({})),
+    // A render replaces the header: the old node goes without a mouseleave.
+    rebuild: () => { heads.s = element('div'); preview.watch(heads.s, 's'); return heads.s; },
+    grow: (px) => { height = px; },
+    top: () => shown().style.top,
+    hover: () => { enter(heads.s); wait(800); },
+    open: () => { enter(heads.s); wait(800); assert.notEqual(shown(), null, 'the preview is open'); },
   };
 }
 
@@ -229,14 +241,15 @@ test('Escape closes it and gives the focus back', () => {
 
 // A header is rebuilt when its stack changes, and the new one says again that the pointer entered.
 test('once closed it waits for the pointer to come back, even when the header is rebuilt', () => {
-  for (const close of [(ui) => ui.press('Enter'), (ui) => ui.press('Escape'), (ui) => ui.head.fire('pointerdown')]) {
+  for (const close of [(ui) => ui.press('Enter'), (ui) => ui.press('Escape'), (ui) => ui.head.fire('pointerdown'), (ui) => ui.preview.close()]) {
     const ui = load();
     ui.open();
     close(ui);
-    ui.enter(ui.head);
+    const head = ui.rebuild();
+    ui.enter(head);
     ui.wait(5000);
     assert.equal(ui.shown(), null);
-    ui.exit(ui.head);
+    ui.exit(head);
     ui.open();
   }
   // Closed from the preview itself: the pointer is no longer on the header.
@@ -257,11 +270,113 @@ test('the pointer can cross from the header to the preview, and leaving both clo
   ui.wait(5000);
   assert.notEqual(ui.shown(), null);
   ui.exit(ui.shown());
-  ui.wait(100);
+  ui.wait(249);
   assert.notEqual(ui.shown(), null);
-  ui.wait(400);
+  ui.wait(1);
   assert.equal(ui.shown(), null);
   assert.equal(ui.focused(), ui.page);
+});
+
+test('going straight to another collapsed stack opens its preview', () => {
+  const ui = load();
+  ui.open();
+  ui.exit(ui.head);
+  ui.enter(ui.other);
+  ui.wait(250);
+  assert.equal(ui.shown(), null);
+  ui.wait(549);
+  assert.equal(ui.shown(), null);
+  ui.wait(1);
+  assert.notEqual(ui.shown(), null);
+});
+
+test('never opens for a header that was rebuilt away from the pointer', () => {
+  const ui = load();
+  ui.enter(ui.head);
+  ui.rebuild();
+  ui.wait(5000);
+  assert.equal(ui.shown(), null);
+});
+
+test('closes when the header is rebuilt away from the pointer, and stays when it is rebuilt under it', () => {
+  const moved = load();
+  moved.open();
+  moved.rebuild();
+  moved.preview.update();
+  moved.wait(250);
+  assert.equal(moved.shown(), null);
+
+  const under = load();
+  under.open();
+  const head = under.rebuild();
+  under.preview.update();
+  under.enter(head);
+  under.wait(5000);
+  assert.notEqual(under.shown(), null);
+
+  const inside = load();
+  inside.open();
+  inside.exit(inside.head);
+  inside.enter(inside.shown());
+  inside.rebuild();
+  inside.preview.update();
+  inside.wait(5000);
+  assert.notEqual(inside.shown(), null);
+});
+
+// The menu's shield covers the window: the header says that the pointer left, then that it is back.
+test('a menu closed over the header does not open it, until the pointer moves away', () => {
+  const ui = load();
+  ui.enter(ui.head);
+  ui.head.fire('pointerdown');
+  ui.state.busy = true;
+  ui.exit(ui.head);
+  ui.move();
+  ui.state.busy = false;
+  ui.enter(ui.head);
+  ui.move();
+  ui.wait(5000);
+  assert.equal(ui.shown(), null);
+
+  // Closed from elsewhere: the header has nothing more to say.
+  ui.state.busy = true;
+  ui.exit(ui.head);
+  ui.state.busy = false;
+  ui.move();
+  ui.open();
+});
+
+test('never takes the keyboard from someone typing', () => {
+  for (const field of [{ tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'SELECT' }, { tagName: 'DIV', isContentEditable: true }]) {
+    const ui = load();
+    ui.focus(field);
+    ui.hover();
+    assert.equal(ui.shown(), null, field.tagName);
+    assert.equal(ui.focused(), field);
+  }
+});
+
+test('stays inside the window when the stack grows', () => {
+  const ui = load();
+  ui.grow(590);
+  ui.open();
+  assert.equal(ui.top(), '200px');
+  ui.grow(634);
+  ui.preview.update();
+  assert.equal(ui.top(), '158px');
+  // A search that shortens the list does not make it jump down.
+  ui.grow(96);
+  ui.preview.update();
+  assert.equal(ui.top(), '158px');
+});
+
+test('the tab you are on was used just now, however long ago you went to it', () => {
+  const ui = load({ tabs: [{ ...TABS[0], active: true }, TABS[1]] });
+  ui.open();
+  assert.deepEqual(ui.agos(), ['Just now', '5 min ago']);
+  ui.state.tabs = [TABS[0], { ...TABS[1], active: true }];
+  ui.preview.update();
+  assert.deepEqual(ui.agos(), ['Just now', '3 h ago']);
 });
 
 test('follows the stack while open', () => {

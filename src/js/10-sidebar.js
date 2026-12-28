@@ -786,8 +786,7 @@
     },
     icon: (tab) => iconEl(tab.url, tab.favIconUrl),
     pick: (id) => { clearSelection(); chrome.tabs.update(id, { active: true }); },
-    // A field in use (a rename, the command bar) keeps the keyboard.
-    busy: () => dragging.active() || !!menu || document.activeElement?.tagName === "INPUT",
+    busy: () => dragging.active() || !!menu,
   });
 
   // The card shows how much of the stack is listed: two lines when open, one when folded with a tab in sight, none when closed.
