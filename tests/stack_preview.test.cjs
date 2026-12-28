@@ -227,6 +227,27 @@ test('Escape closes it and gives the focus back', () => {
   assert.equal(ui.focused(), ui.page);
 });
 
+// A header is rebuilt when its stack changes, and the new one says again that the pointer entered.
+test('once closed it waits for the pointer to come back, even when the header is rebuilt', () => {
+  for (const close of [(ui) => ui.press('Enter'), (ui) => ui.press('Escape'), (ui) => ui.head.fire('pointerdown')]) {
+    const ui = load();
+    ui.open();
+    close(ui);
+    ui.enter(ui.head);
+    ui.wait(5000);
+    assert.equal(ui.shown(), null);
+    ui.exit(ui.head);
+    ui.open();
+  }
+  // Closed from the preview itself: the pointer is no longer on the header.
+  const clicked = load();
+  clicked.open();
+  clicked.exit(clicked.head);
+  clicked.enter(clicked.shown());
+  clicked.rows()[0].fire('click');
+  clicked.open();
+});
+
 test('the pointer can cross from the header to the preview, and leaving both closes it', () => {
   const ui = load();
   ui.open();

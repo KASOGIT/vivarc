@@ -341,7 +341,7 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   background-color: color-mix(in srgb, var(--vm-accent) 14%, transparent);
 }
 
-#vm-panel .vm-ico {
+:is(#vm-panel, .vm-stack-preview) .vm-ico {
   display: flex;
   flex: none;
   align-items: center;
@@ -351,8 +351,8 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   border-radius: var(--vm-r-1);
   overflow: hidden;
 }
-#vm-panel .vm-ico img { width: 100%; height: 100%; object-fit: contain; }
-#vm-panel .vm-letter {
+:is(#vm-panel, .vm-stack-preview) .vm-ico img { width: 100%; height: 100%; object-fit: contain; }
+:is(#vm-panel, .vm-stack-preview) .vm-letter {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -428,6 +428,29 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 .vm-menu-item:hover { background-color: var(--vm-fill-2); }
 .vm-menu-item.danger { color: #ff6b6b; }
 .vm-menu-sep { height: 1px; margin: 5px 8px; background-color: var(--vm-fill-2); }
+
+/* The tabs of a collapsed stack, beside the sidebar (js/09-stack-preview.js). */
+.vm-stack-preview { box-sizing: border-box; width: 264px; }
+.vm-preview-field {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--vm-r-2);
+  outline: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--vm-fill-1);
+}
+.vm-preview-field::placeholder { color: color-mix(in srgb, var(--vm-text) 40%, transparent); }
+.vm-preview-list { max-height: calc(7 * 44px); overflow-y: auto; scrollbar-width: none; }
+.vm-preview-row { display: flex; box-sizing: border-box; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: var(--vm-r-2); cursor: pointer; }
+.vm-preview-row.sel { background: var(--vm-fill-2); }
+.vm-preview-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.vm-preview-text .vm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-preview-ago { font-size: 11px; opacity: 0.7; }
+.vm-preview-none { padding: 14px 12px; opacity: 0.6; text-align: center; }
 
 /* Command bar (js/30-command-bar.js). Its sizes grow with the window past 1920 x 1080, by half as much as the
    window, up to 1.2x: clamp(base, base / 2 + base / 2 scaled by the window, base x 1.2) (#70). */
@@ -1180,7 +1203,7 @@ label.vm-set-row { cursor: pointer; }
 #browser.vm-on.vm-glass .vm-space-chip { box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass .vm-space-chip.active { box-shadow: var(--vm-lozenge-rim), 0 0 0 2px var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-cmd .vm-cmd-row.sel { background: var(--vm-lozenge-strong), var(--vm-sel); box-shadow: var(--vm-lozenge-rim); }
-#browser.vm-on.vm-glass :is(.vm-menu-item:hover, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
+#browser.vm-on.vm-glass :is(.vm-menu-item:hover, .vm-preview-row.sel, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   #browser.vm-on.vm-glass #tabs-tabbar-container { background-image: none; }

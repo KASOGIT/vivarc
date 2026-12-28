@@ -343,12 +343,13 @@
   document.addEventListener("mousedown", outside, true);
   document.addEventListener("focusin", outside, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-  window.addEventListener("blur", closeMenu);
+  window.addEventListener("blur", () => { closeMenu(); preview.close(); });
   // With the focus in the page, Escape comes only this way: the engine's own keydown listener does not see it.
   window.__vm?.onShortcut((key) => {
     if (key !== "esc") return;
     if (dragging.active()) { dragging.cancel(); return; }
     closeMenu();
+    preview.close();
     clearSelection();
   });
 
@@ -767,13 +768,27 @@
   // Vivaldi drops a stack title written through vivExtData: setGroupProperties is its own call for it. "" clears the name.
   const renameStack = (id, tabs) => {
     const name = stacksOf.nameOf(tabs);
-    const box = tabNodes.get(`s${id}`).firstElementChild.getBoundingClientRect();
+    const box = stackHead(id).getBoundingClientRect();
     floatField(box.left, box.top, box.width, name, async (title) => {
       if (title === null || title === name) return;
       await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: id, groupTitle: title });
       refresh(false);
     });
   };
+
+  const stackHead = (id) => tabNodes.get(`s${id}`)?.firstElementChild;
+  const preview = window.__vm.stackPreview.create({
+    panel: () => panel,
+    headOf: stackHead,
+    tabsOf: (id) => {
+      const tabs = foldedStacks.has(id) ? state.tabs.filter((t) => isLoose(t) && stacksOf.groupOf(t) === id) : [];
+      return tabs.length > 1 ? tabs : null;
+    },
+    icon: (tab) => iconEl(tab.url, tab.favIconUrl),
+    pick: (id) => { clearSelection(); chrome.tabs.update(id, { active: true }); },
+    // A field in use (a rename, the command bar) keeps the keyboard.
+    busy: () => dragging.active() || !!menu || document.activeElement?.tagName === "INPUT",
+  });
 
   // The card shows how much of the stack is listed: two lines when open, one when folded with a tab in sight, none when closed.
   const STACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="12" height="12" rx="2.5"/><path d="M4.5 15.5v-8a3 3 0 0 1 3-3h8"/><path class="vm-stack-line" d="M10.75 11.75h5.5"/><path class="vm-stack-line" d="M10.75 15.25h5.5"/></svg>';
@@ -830,6 +845,7 @@
       ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
       ["Close Stack", close],
     ]));
+    preview.watch(head, id);
     wrap.append(head, content);
     paintFold(wrap, foldedStacks.get(id) ?? null);
     return wrap;
@@ -1459,6 +1475,7 @@
     else if (reset) stopSliding();
     lastActiveTop = activeTop;
     view.active.follow();
+    preview.update();
     settle();
     dragging.rendered();
     fitHeight();
