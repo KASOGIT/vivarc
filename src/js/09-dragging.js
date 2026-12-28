@@ -64,24 +64,34 @@
     // The last row shown in its folder or stack.
     const isLast = (node, { outer, box }) => !!outer && !rowAfter(box ?? node);
     const unmark = () => { for (const n of panel()?.querySelectorAll(".vm-drop-into") ?? []) n.classList.remove("vm-drop-into", ...HALVES.map((side) => `vm-drop-${side}`)); };
+    // The panel holds the pointer, so nothing under it is :hover: the stacks and folders the drop goes into keep their box
+    // this way. The render that ends the drag takes it off, once they are :hover again (settle in 10-sidebar.js).
+    const boxAround = (node) => {
+      const groups = new Set();
+      for (let group = node?.closest(".vm-tab-stack"); group; group = group.parentNode.closest(".vm-tab-stack")) groups.add(group);
+      for (const n of panel()?.querySelectorAll(".vm-hovered") ?? []) if (!groups.has(n)) n.classList.remove("vm-hovered");
+      for (const group of groups) group.classList.add("vm-hovered");
+    };
     const aimAt = (node, zone) => {
       unmark();
-      if (!node) { closeGap(); drag.target = null; return; }
+      if (!node) { closeGap(); boxAround(null); drag.target = null; return; }
       if (onRow(zone)) {
         node.classList.add("vm-drop-into");
         if (HALVES.includes(zone)) node.classList.add(`vm-drop-${zone}`);
         drag.target = { node, zone };
+        boxAround(node);
         return;
       }
       const place = placeOf(node, zone);
       drag.target = { node, zone, home: isHome(place) };
+      boxAround(place[0]);
       if (drag.gap && place[0] === drag.gap.parentNode && (place[1] === drag.gap || place[1] === drag.gap.nextSibling)) return;
       closeGap();
       openGap(place, targets.get(node).grid);
       drag.gapTarget = drag.target;
     };
     // Back to the gap that is open.
-    const keepGap = () => { if (drag.target !== drag.gapTarget) { unmark(); drag.target = drag.gapTarget; } };
+    const keepGap = () => { if (drag.target !== drag.gapTarget) { unmark(); boxAround(drag.gap.parentNode); drag.target = drag.gapTarget; } };
     const stopResting = () => { clearTimeout(drag.rest?.timer); drag.rest = null; };
     // The pointer resting on a tab's row, which would stack with it, then split it. True when that settles the aim. Until
     // it is armed the gap stays beside the row, or opens on the side that leaves the row under the pointer.
@@ -206,6 +216,7 @@
       document.documentElement.classList.add("vm-dragging");
       openGap([box.parentNode, box], grid, true);
       box.classList.add("vm-lifted");
+      boxAround(box.parentNode);
       drag.target = drag.gapTarget = { node, zone: "before", home: true };
       lifted(payload);
       autoscroll(performance.now());
@@ -240,6 +251,7 @@
         closeGap();
         openGap([done.box.parentNode, done.box], !!targets.get(done.node)?.grid, true);
         done.over = done.target = null;
+        boxAround(write ? done.box.parentNode : null);
         shapeGhost();
       }
       const goal = drop && onRow(target.zone) ? target.node : done.gap;

@@ -54,8 +54,8 @@
   const tabSig = (tab, extras) => JSON.stringify([tab.id, tab.title, tab.url, tab.favIconUrl, !!tab.active, !!tab.discarded, !!tab.audible,
     extras.muted, extras.tiled, extras.selected, extras.hasIcon]);
 
-  // The same for a stack row: its name and its members' sigs in order. Not whether it is folded: that is painted in place.
-  const stackSig = (name, memberSigs) => JSON.stringify([name, memberSigs]);
+  // The same for a stack row: what its header reads (its name, color and icon) and its members' sigs in order. Not whether it is folded: that is painted in place.
+  const stackSig = (header, memberSigs) => JSON.stringify([header, memberSigs]);
 
   // How a row leaves: a tab row the user just closed (`closed` lists the tab ids) collapses, any other row is removed.
   const exitOf = (key, closed) => {

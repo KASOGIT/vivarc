@@ -9,6 +9,11 @@
     for (const t of tabs) { try { const n = JSON.parse(t.vivExtData || "{}").fixedGroupTitle; if (n) return n; } catch (_) {} }
     return "";
   };
+  // Its color, one of Vivaldi's ("groupColor" on its tabs), or "".
+  const colorOf = (tabs) => {
+    for (const t of tabs) { try { const c = JSON.parse(t.vivExtData || "{}").groupColor; if (c) return c; } catch (_) {} }
+    return "";
+  };
   // What the sidebar lists, newest first as for loose tabs: a tab, or a stack where its newest tab would be. A
   // stack's tabs keep their order (oldest first). A "stack" of one tab is shown as a plain tab.
   const layout = (tabs) => {
@@ -71,6 +76,5 @@
   };
   // Tabs from top to bottom, as the sidebar lists them.
   const asShown = (tabs) => layout(tabs).flatMap((e) => e.tabs ?? [e.tab]);
-  const colorOf = () => null;
   window.__vm.stacks = { groupOf, nameOf, colorOf, layout, asShown, range, shownRows, clickHead, foldState, foldTree, tidyPlan };
 })();

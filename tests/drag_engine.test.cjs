@@ -552,9 +552,9 @@ test('a stack shows its box when a tab from outside would land in it', () => {
   ui.move(130);
   assert.equal(ui.boxed(), false);
   ui.move(180);
-  ui.move(220);
+  ui.move(240); // past the middle of d
   assert.deepEqual([ui.shown(), ui.boxed()], ['bcd_', true]);
-  ui.move(220, 500); // over the page
+  ui.move(240, 500); // over the page
   assert.equal(ui.boxed(), false);
 });
 

@@ -308,8 +308,29 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   background-color: oklch(from var(--colorFg, #fff) l c h / clamp(0.05, (l - 0.5) * 1000, 0.1));
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--colorFg, #fff) 10%, transparent);
 }
+/* A group's color (Customize in its menu), Vivaldi's nine: its box is always drawn. Light on a dark sidebar, deep on a light one. */
+[data-color] { --vm-group: oklch(from var(--colorFg, #fff) clamp(0.55, (l - 0.5) * 1000, 0.8) var(--vm-hue)); }
+[data-color="color1"] { --vm-hue: 0.007 256; }
+[data-color="color2"] { --vm-hue: 0.13 256; }
+[data-color="color3"] { --vm-hue: 0.16 25; }
+[data-color="color4"] { --vm-hue: 0.15 88; }
+[data-color="color5"] { --vm-hue: 0.13 154; }
+[data-color="color6"] { --vm-hue: 0.17 348; }
+[data-color="color7"] { --vm-hue: 0.17 308; }
+[data-color="color8"] { --vm-hue: 0.11 206; }
+[data-color="color9"] { --vm-hue: 0.14 57; }
+#vm-panel .vm-tab-stack[data-color] {
+  background-color: color-mix(in srgb, var(--vm-group) 14%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vm-group) 45%, transparent);
+}
+#vm-panel .vm-tab-stack[data-color]:is(:hover, .vm-hovered) {
+  background-color: color-mix(in srgb, var(--vm-group) 21%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--vm-group) 65%, transparent);
+}
+#vm-panel .vm-stack-glyph[data-color] { color: var(--vm-group); opacity: 1; }
 #browser.vm-on #vm-panel .vm-tab-stack > .vm-row.vm-stack-head:hover { background: none; box-shadow: none; }
 #vm-panel .vm-stack-head { padding-left: 8px; }
+#vm-panel .vm-stack-glyph { justify-content: center; width: 18px; font-size: 14px; line-height: 18px; }
 #vm-panel .vm-stack-glyph svg { width: 18px; height: 18px; }
 #vm-panel .vm-stack-line { transition: opacity 150ms; }
 #vm-panel .vm-tab-stack[data-fold="closed"] .vm-stack-line, #vm-panel .vm-tab-stack[data-fold="ajar"] .vm-stack-line + .vm-stack-line { opacity: 0; }
@@ -414,8 +435,20 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   border: 1px solid var(--vm-fill-2);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
-.vm-menu-item { padding: 7px 12px; border-radius: var(--vm-r-2); cursor: pointer; }
-.vm-menu-item:hover { background-color: var(--vm-fill-2); }
+.vm-menu-item { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--vm-r-2); cursor: pointer; }
+.vm-menu-item:is(:hover, .vm-open) { background-color: var(--vm-fill-2); }
+.vm-menu-item:is(.vm-more, .vm-checked)::after { margin-left: auto; }
+.vm-menu-item.vm-more::after { content: "›"; opacity: 0.6; }
+.vm-menu-item.vm-checked::after { content: "✓"; }
+.vm-menu ~ .vm-menu { min-width: 180px; }
+.vm-menu-dot { flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; background-color: var(--vm-group); }
+.vm-menu-dot[data-color=""] { background: none; border: 1.5px solid color-mix(in srgb, var(--vm-text) 45%, transparent); }
+/* The icons of a group. */
+.vm-icon-pick { width: 264px; box-sizing: border-box; }
+.vm-icon-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.vm-icon-tile { display: flex; align-items: center; justify-content: center; height: 34px; padding: 0; border: 0; border-radius: var(--vm-r-2); color: inherit; background: none; cursor: pointer; }
+.vm-icon-tile:is(:hover, .vm-checked) { background-color: var(--vm-fill-2); }
+.vm-icon-tile svg { width: 20px; height: 20px; }
 .vm-menu-item.danger { color: #ff6b6b; }
 .vm-menu-sep { height: 1px; margin: 5px 8px; background-color: var(--vm-fill-2); }
 
@@ -1195,7 +1228,7 @@ label.vm-set-row { cursor: pointer; }
 #browser.vm-on.vm-glass .vm-space-chip { box-shadow: var(--vm-lozenge-rim); }
 #browser.vm-on.vm-glass .vm-space-chip.active { box-shadow: var(--vm-lozenge-rim), 0 0 0 2px var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-cmd .vm-cmd-row.sel { background: var(--vm-lozenge-strong), var(--vm-sel); box-shadow: var(--vm-lozenge-rim); }
-#browser.vm-on.vm-glass :is(.vm-menu-item:hover, .vm-preview-row.sel, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
+#browser.vm-on.vm-glass :is(.vm-menu-item:is(:hover, .vm-open), .vm-icon-tile:is(:hover, .vm-checked), .vm-preview-row.sel, .vm-theme-mode) { background: var(--vm-lozenge); box-shadow: var(--vm-lozenge-rim); }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   #browser.vm-on.vm-glass #tabs-tabbar-container { background-image: none; }

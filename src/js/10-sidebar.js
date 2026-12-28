@@ -305,10 +305,24 @@
     return node.children ? chrome.bookmarks.removeTree(node.id) : chrome.bookmarks.remove(node.id);
   };
 
+  // The color and icon of the groups, by folder or stack id (09-looks.js). A stack's color is not here: it is Vivaldi's own.
+  const { COLORS, ICONS, put, fromField } = window.__vm.looks;
+  let looks = new Map();
+  const looksChannel = new BroadcastChannel("vivarc-looks");
+  const loadLooks = async () => { looks = await store.get("looks", new Map()); };
+  looksChannel.onmessage = () => loadLooks().then(() => refresh(false)); // the pinned folders are in every window
+  const setLook = async (id, change) => {
+    looks = put(looks, id, change);
+    refresh(false);
+    await store.update("looks", (saved) => put(saved, id, change), new Map());
+    looksChannel.postMessage(null);
+  };
+
   const cloneTree = async (node, parentId, suffix = "") => {
     const made = await chrome.bookmarks.create({
       parentId, title: `${node.title}${suffix}`, ...(node.children ? {} : { url: node.url }),
     });
+    if (looks.has(node.id)) await setLook(made.id, looks.get(node.id));
     for (const child of node.children ?? []) await cloneTree(child, made.id);
   };
 
@@ -324,28 +338,100 @@
   // A click on the page goes to the page, never to this document: a clear shield under the menu catches it, so a
   // click anywhere closes the menu.
   let menu = null;
+  let submenus = []; // the ones open beside it, outermost first
   let shield = null;
-  const closeMenu = () => { window.__vm.leave(menu); menu = null; shield?.remove(); shield = null; };
-  const showMenu = (event, items) => {
-    event.preventDefault();
-    event.stopPropagation();
+  let hovering = 0;
+  const closeSubmenus = (depth) => submenus.splice(depth).forEach(({ node, item }) => { item.classList.remove("vm-open"); window.__vm.leave(node); });
+  const closeMenu = () => { clearTimeout(hovering); closeSubmenus(0); window.__vm.leave(menu); menu = null; shield?.remove(); shield = null; };
+  const inMenu = (node) => [menu, ...submenus.map((sub) => sub.node)].some((n) => n.contains(node));
+  const addMenu = (node, left, top) => {
+    (document.querySelector("#browser") || document.body).append(node);
+    node.style.left = `${Math.max(8, Math.min(left, window.innerWidth - node.offsetWidth - 8))}px`;
+    node.style.top = `${Math.max(8, Math.min(top, window.innerHeight - node.offsetHeight - 8))}px`;
+  };
+  const openMenu = (node, left, top) => {
     closeMenu();
-    menu = el("div", "vm-menu");
-    for (const [label, action, danger] of items) {
-      if (!label) { menu.append(el("div", "vm-menu-sep")); continue; }
-      const item = el("div", `vm-menu-item${danger ? " danger" : ""}`, label);
-      item.addEventListener("click", () => { closeMenu(); action(); });
-      menu.append(item);
-    }
+    menu = node;
     shield = el("div", "vm-menu-shield");
     shield.addEventListener("mousedown", (e) => { e.preventDefault(); closeMenu(); });
     shield.addEventListener("contextmenu", (e) => { e.preventDefault(); closeMenu(); });
-    (document.querySelector("#browser") || document.body).append(shield, menu);
-    const width = menu.offsetWidth, height = menu.offsetHeight;
-    menu.style.left = `${Math.min(event.clientX, window.innerWidth - width - 8)}px`;
-    menu.style.top = `${Math.min(event.clientY, window.innerHeight - height - 8)}px`;
+    (document.querySelector("#browser") || document.body).append(shield);
+    addMenu(node, left, top);
   };
-  const outside = (e) => { if (menu && !menu.contains(e.target)) closeMenu(); };
+  // items: [label, action, danger, {color, checked}], or [] for a line. An action that is a list opens beside the item.
+  const menuNode = (items, depth = 0) => {
+    const node = el("div", "vm-menu");
+    for (const [label, action, danger, { color, checked } = {}] of items) {
+      if (!label) { node.append(el("div", "vm-menu-sep")); continue; }
+      const nested = Array.isArray(action);
+      const item = el("div", `vm-menu-item${danger ? " danger" : ""}${nested ? " vm-more" : ""}${checked ? " vm-checked" : ""}`, label);
+      if (color != null) {
+        const dot = el("span", "vm-menu-dot");
+        dot.dataset.color = color;
+        item.prepend(dot);
+      }
+      const show = () => {
+        if (submenus[depth]?.item === item) { closeSubmenus(depth + 1); return; }
+        closeSubmenus(depth);
+        if (!nested) return;
+        const sub = menuNode(action, depth + 1), box = item.getBoundingClientRect();
+        item.classList.add("vm-open");
+        submenus.push({ node: sub, item });
+        addMenu(sub, box.right + 4, box.top - 7);
+        if (sub.getBoundingClientRect().left < box.right) sub.style.left = `${Math.max(8, box.left - sub.offsetWidth - 4)}px`;
+      };
+      // A moment's rest, so the way to an open submenu can cross the items beside it.
+      item.addEventListener("mouseenter", () => { clearTimeout(hovering); hovering = setTimeout(show, 120); });
+      item.addEventListener("click", () => { if (nested) show(); else { closeMenu(); action(); } });
+      node.append(item);
+    }
+    return node;
+  };
+  const showMenu = (event, items) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openMenu(menuNode(items), event.clientX, event.clientY);
+  };
+  // The icons, and a field that finds one by name or takes an emoji.
+  const pickIcon = (head, current, pick) => {
+    const node = el("div", "vm-menu vm-icon-pick");
+    const field = el("input", "vm-preview-field");
+    field.placeholder = "Search or paste an emoji";
+    field.title = `${window.__vm.platform === "win" ? "Win+." : "Ctrl+Cmd+Space"} opens the emoji picker`;
+    field.spellcheck = false;
+    const grid = el("div", "vm-icon-grid");
+    const done = (icon) => { closeMenu(); pick(icon); };
+    const tiles = Object.entries(ICONS).map(([name, svg]) => {
+      const tile = el("button", `vm-icon-tile${name === current ? " vm-checked" : ""}`);
+      tile.title = name;
+      tile.innerHTML = svg;
+      tile.addEventListener("click", () => done(name));
+      return tile;
+    });
+    const list = () => grid.replaceChildren(...tiles.filter((tile) => tile.title.includes(field.value.trim().toLowerCase())));
+    field.addEventListener("input", () => { const emoji = fromField(field.value); emoji ? done(emoji) : list(); });
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") return;
+      e.stopPropagation();
+      if (e.key === "Enter" && !e.isComposing) grid.firstElementChild?.click();
+    });
+    list();
+    node.append(field, grid);
+    const box = head.getBoundingClientRect();
+    openMenu(node, box.left, box.bottom + 4);
+    field.focus();
+  };
+  // The menu line for the look of a group. paint(color): saves its color.
+  const customizeItem = (id, { color, icon }, paint) => ["Customize", [
+    [icon ? "Change Icon…" : "Add Icon…", () => pickIcon(headOf(id), icon, (name) => setLook(id, { icon: name }))],
+    ...(icon ? [["Remove Icon", () => setLook(id, { icon: "" })]] : []),
+    ["Color", [
+      ["None", () => paint(""), false, { color: "", checked: !color }],
+      [],
+      ...COLORS.map(([key, label]) => [label, () => paint(key), false, { color: key, checked: key === color }]),
+    ]],
+  ]];
+  const outside = (e) => { if (menu && !inMenu(e.target)) closeMenu(); };
   document.addEventListener("mousedown", outside, true);
   document.addEventListener("focusin", outside, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
@@ -488,6 +574,7 @@
       throw e;
     }
     const kept = foldedStacks.get(stack);
+    await setLook(folder.id, { color: stacksOf.colorOf(tabs), icon: looks.get(stack)?.icon });
     if (kept) keptPins.set(folder.id, links.filter((_, i) => kept.includes(tabs[i].id)).map((link) => link.id));
     else { openFolders.add(folder.id); saveOpen(); }
     for (const [i, { id, url }] of links.entries()) await writeExt(tabs[i].id, { [pinLinks.PIN]: id, [pinLinks.HOME]: pinLinks.norm(url) });
@@ -521,7 +608,9 @@
         const grouped = tabs.filter((t) => stacksOf.groupOf(t)).map((t) => t.id);
         if (grouped.length) await ungroupTabs(grouped);
         const { group } = await makeStack(tabs);
-        if (node.title) await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, groupTitle: node.title });
+        const { color, icon } = looks.get(node.id) ?? {};
+        if (node.title || color) await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, ...(node.title && { groupTitle: node.title }), ...(color && { groupColor: color }) });
+        await setLook(group, { icon });
         if (!openFolders.has(node.id)) foldedStacks.set(group, ids.filter((_, i) => keptPins.get(node.id)?.includes(links[i].id)));
       }
       await place(ids);
@@ -727,16 +816,18 @@
   };
 
   // The row of a group, a stack of open tabs or a pinned folder: its title, which folds and unfolds it, and its rows
-  // under it. rows(head): the rows. close: [label, action], if there is something to close. outer: the header of the
+  // under it. look: its {color, icon}. rows(head): the rows. close: [label, action], if there is something to close. outer: the header of the
   // group it is in, if any.
-  const groupRow = ({ id, title, count, close, rows, isOpen, toggle, menu, payload, accept, outer, onDrop }) => {
+  const groupRow = ({ id, title, look, count, close, rows, isOpen, toggle, menu, payload, accept, outer, onDrop }) => {
     const wrap = el("div", "vm-tab-stack");
     const head = el("div", "vm-row vm-stack-head");
     head.setAttribute("role", "button");
     head.tabIndex = 0;
     head.title = title;
     const glyph = el("span", "vm-glyph vm-stack-glyph");
-    glyph.innerHTML = STACK_ICON;
+    if (look.icon && !ICONS[look.icon]) glyph.textContent = look.icon; // an emoji
+    else glyph.innerHTML = ICONS[look.icon] ?? STACK_ICON;
+    if (COLORS.some(([key]) => key === look.color)) wrap.dataset.color = glyph.dataset.color = look.color; // the glyph too: a drag shows the header alone
     head.append(glyph, el("span", "vm-title", title), el("span", "vm-stack-count", count ? String(count) : ""), ...(close ? [actionButton("×", ...close)] : []));
     const content = el("div", "vm-stack-content");
     content.append(...rows(() => head));
@@ -789,9 +880,11 @@
     const tabs = links.map(boundTab).filter(Boolean);
     const close = () => closeTabs(tabs.map((t) => t.id));
     const isOpen = () => openFolders.has(node.id);
+    const look = looks.get(node.id) ?? {};
     const wrap = groupRow({
       id: node.id,
       title: node.title || "Untitled",
+      look,
       count: links.length,
       close: tabs.length ? ["Close tabs", close] : null,
       rows: (head) => node.children.map((child) => pinnedNode(child, head)),
@@ -811,6 +904,7 @@
         ...sleepItem(() => "Sleep Tabs", tabs),
         [],
         ...(links.length ? [["Unpin Folder", () => dropOnTop(null, { type: "bm", node })]] : []),
+        customizeItem(node.id, look, (color) => setLook(node.id, { color })),
         ["Ungroup Folder", () => ungroupFolder(node)],
         ...(tabs.length ? [["Close Tabs", close]] : []),
         ["Delete", () => discard(node), true],
@@ -947,6 +1041,7 @@
   };
 
   const stackHead = (id) => tabNodes.get(`s${id}`)?.firstElementChild;
+  const headOf = (id) => stackHead(id) ?? view.pinned.querySelector(`.vm-stack-head[data-node-id="${id}"]`);
   // Bookmark ids are strings and tab ids numbers, so the preview's ids tell a folder's links from a stack's tabs.
   const pinnedById = (id, node = state.pinned) => (node?.id === id ? node : node?.children?.map((c) => pinnedById(id, c)).find(Boolean));
   const previewLink = (link) => {
@@ -955,7 +1050,7 @@
   };
   const preview = window.__vm.stackPreview.create({
     panel: () => panel,
-    headOf: (id) => stackHead(id) ?? view.pinned.querySelector(`.vm-stack-head[data-node-id="${id}"]`),
+    headOf,
     tabsOf: (id) => {
       const folder = pinnedById(id);
       if (folder) return openFolders.has(id) || !leaves(folder).length ? null : leaves(folder).map(previewLink);
@@ -980,12 +1075,15 @@
   };
   // A stack's title is its name (Vivaldi's own) or else its first tab's.
   const stackTitle = (tabs) => stacksOf.nameOf(tabs) || tabs[0].title || tabs[0].url || "Tab stack";
+  const stackLook = (id, tabs) => ({ color: stacksOf.colorOf(tabs), icon: looks.get(id)?.icon });
   const tabStack = (id, tabs) => {
+    const look = stackLook(id, tabs);
     const close = () => closeTabs(tabs.map((t) => t.id));
     const isOpen = () => !foldedStacks.has(id);
     const wrap = groupRow({
       id,
       title: stackTitle(tabs),
+      look,
       count: tabs.length,
       close: ["Close stack", close],
       rows: (head) => tabs.map((tab) => tabRow(tab, { id, head })),
@@ -1002,6 +1100,10 @@
         ...sleepItem(() => "Sleep Tabs", tabs.map(liveTab)),
         [],
         ...(state.space ? [["Pin Stack", async () => pinStack(id, tabs.map(liveTab), (state.pinned || await ensureFolder("Pinned")).id)]] : []),
+        customizeItem(id, look, async (color) => {
+          await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: id, groupColor: color });
+          refresh(false);
+        }),
         ["Ungroup Stack", () => unstack(tabs.map((t) => t.id))],
         ["Close Stack", close],
       ],
@@ -1525,7 +1627,7 @@
   const tabNodes = new Map();
   const tabSig = (tab) => window.__vm.keyed.tabSig(tab, { muted: isMuted(tab), tiled: !!window.__vm.tilingOf(tab),
     selected: selected.has(tab.id), hasIcon: !!icons[originOf(tab.url)] });
-  const stackSig = (tabs) => window.__vm.keyed.stackSig(stacksOf.nameOf(tabs), tabs.map(tabSig));
+  const stackSig = (id, tabs) => window.__vm.keyed.stackSig([stacksOf.nameOf(tabs), stackLook(id, tabs)], tabs.map(tabSig));
   // Ids of tabs the user closed (chrome.tabs.onRemoved): their top-level row collapses before it goes.
   const closedIds = new Set();
   const collapseRows = (nodes) => {
@@ -1548,7 +1650,7 @@
       }
       if (op === "replace") {
         const old = tabNodes.get(key), node = built.get(key);
-        node.classList.toggle("vm-hovered", old.matches(":hover")); // until settle: a new node is not :hover yet, and a stack's box would blink
+        node.classList.toggle("vm-hovered", old.matches(":is(:hover, .vm-hovered)")); // until settle: a new node is not :hover yet, and a stack's box would blink
         old.replaceWith(node);
         tabNodes.set(key, node);
         continue;
@@ -1581,6 +1683,7 @@
     view.body.classList.add("vm-settling");
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
+      if (dragging.active()) return; // its boxes are the drag's now; the render after it settles again
       view.body.classList.remove("vm-settling");
       view.body.querySelectorAll(".vm-hovered").forEach((node) => node.classList.remove("vm-hovered"));
     }, 120);
@@ -1617,7 +1720,7 @@
     const reset = fresh || (renderedSpace !== null && renderedSpace !== state.active);
     const entries = stacksOf.layout(open);
     const next = entries.map((entry) => (entry.type === "stack"
-      ? { key: `s${entry.id}`, sig: stackSig(entry.tabs), build: () => tabStack(entry.id, entry.tabs) }
+      ? { key: `s${entry.id}`, sig: stackSig(entry.id, entry.tabs), build: () => tabStack(entry.id, entry.tabs) }
       : { key: `t${entry.tab.id}`, sig: tabSig(entry.tab), build: () => tabRow(entry.tab) }));
     const ops = window.__vm.keyed.plan(reset ? [] : tabRows, next);
     const built = new Map(ops.filter((o) => o.op === "replace" || o.op === "insert")
@@ -2028,6 +2131,7 @@
   const init = async () => {
     if (!(await window.__vm.ready)) return;
     (await store.get("open", [])).forEach((id) => openFolders.add(id));
+    await loadLooks();
     icons = await store.get("icons", {});
     start();
   };
