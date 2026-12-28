@@ -1,0 +1,214 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const read = name => fs.readFileSync(path.join(__dirname, '../src/js', name), 'utf8');
+
+const TOP = 100, ROW = 36, WIDTH = 300;
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+// A sidebar with one column of 36 px rows from y = 100. The gap takes its height; a lifted row takes none.
+class Node {
+  constructor(name = '') {
+    this.name = name; this.names = new Set(); this.children = []; this.parentNode = null; this.style = {}; this.dataset = {}; this.listeners = {}; this.attributes = {};
+    this.classList = { add: (...n) => n.forEach(x => this.names.add(x)), remove: (...n) => n.forEach(x => this.names.delete(x)), contains: n => this.names.has(n),
+      toggle: (n, on = !this.names.has(n)) => { this.names[on ? 'add' : 'delete'](n); return on; } };
+  }
+  set className(value) { this.names.clear(); value.split(' ').filter(Boolean).forEach(n => this.names.add(n)); }
+  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] ?? []).filter(f => f !== fn); }
+  fire(type, event = {}) { [...(this.listeners[type] ?? [])].forEach(fn => fn({ preventDefault() {}, stopPropagation() {}, target: this, ...event })); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  removeAttribute(name) { delete this.attributes[name]; }
+  get nextSibling() { const all = this.parentNode?.children ?? []; return all[all.indexOf(this) + 1] ?? null; }
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); this.parentNode = null; }
+  insertBefore(node, before) { node.remove(); const at = before ? this.children.indexOf(before) : this.children.length; this.children.splice(at, 0, node); node.parentNode = this; return node; }
+  append(...nodes) { nodes.forEach(n => this.insertBefore(n, null)); }
+  contains(node) { for (let n = node; n; n = n.parentNode) if (n === this) return true; return false; }
+  closest(selector) { for (let n = this; n; n = n.parentNode) if (selector.split(',').some(s => (s.trim() === '[inert]' ? n.inert : n.names.has(s.trim().slice(1))))) return n; return null; }
+  querySelectorAll(selector) { return this.children.flatMap(n => [...(n.names.has(selector.slice(1)) ? [n] : []), ...n.querySelectorAll(selector)]); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  cloneNode() { const copy = new Node(`${this.name} ghost`); copy.names = new Set(this.names); return copy; }
+  animate() { return { finished: Promise.resolve(), cancel() {} }; }
+  setPointerCapture(id) { this.captured = id; }
+  releasePointerCapture() { this.captured = null; }
+  hasPointerCapture() { return this.captured != null; }
+  showPopover() {}
+  getBoundingClientRect() { return this.rect(); }
+  get offsetHeight() { return this.rect().height; }
+  get offsetWidth() { return this.rect().width; }
+}
+
+function load({ accept, into = false } = {}) {
+  const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
+  const heightOf = n => (n.names.has('vm-lifted') ? 0 : ROW);
+  const box = (top, height) => ({ left: 0, right: WIDTH, width: WIDTH, top, bottom: top + height, height });
+  const layout = n => { let y = TOP; for (const c of list.children) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
+  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.parentNode === list ? layout(this) : box(0, ROW); };
+  panel.append(list);
+  const timers = new Map();
+  let ids = 0;
+  const context = vm.createContext({
+    console, window, Map, Promise,
+    document: { createElement: () => new Node('gap'), querySelector: s => (s === '#browser' ? browser : null) },
+    requestAnimationFrame: () => 0, cancelAnimationFrame() {}, performance: { now: () => 0 },
+    setTimeout: fn => { timers.set(++ids, fn); return ids; }, clearTimeout: id => timers.delete(id),
+  });
+  window.__vm = {};
+  vm.runInContext(read('09-drag.js'), context);
+  vm.runInContext(read('09-drag-engine.js'), context);
+
+  const log = [], sides = { side: null };
+  const engine = window.__vm.dragEngine({
+    panel: () => panel, scroller: () => list, lifted: payload => log.push(`lifted ${payload.id}`), ended: () => log.push('ended'),
+    page: { over: x => (sides.side = x > 400 ? 'right' : null), drop: async payload => { log.push(`split ${payload.id} ${sides.side}`); } },
+  });
+  const rows = ['a', 'b', 'c', 'd'].map(id => {
+    const row = new Node(id);
+    list.append(row);
+    engine.source(row, { id });
+    engine.target(row, { into: into && id === 'c', accept, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); } });
+    return row;
+  });
+  const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
+  return {
+    engine, log, panel, browser,
+    press: (id, y) => rows.find(r => r.name === id).fire('pointerdown', at(50, y)),
+    move: (y, x = 50) => window.fire('pointermove', at(x, y)),
+    release: async (y, x = 50) => { window.fire('pointerup', at(x, y)); await flush(); await flush(); },
+    fire: async (type, event) => { window.fire(type, event); await flush(); await flush(); },
+    timeUp: async () => { const due = [...timers.values()]; timers.clear(); due.forEach(fn => fn()); await flush(); },
+    // What the list shows: rows in order, "_" for the gap, without the lifted row.
+    shown: () => list.children.filter(n => !n.names.has('vm-lifted')).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
+  };
+}
+
+test('a press that wanders ten pixels is still a click', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(128);
+  assert.deepEqual([ui.engine.active(), ui.shown()], [false, 'abcd']);
+  await ui.release(128);
+  assert.deepEqual(ui.log, []);
+  ui.press('a', 118);
+  ui.move(129);
+  assert.equal(ui.engine.active(), true);
+});
+
+test('a lifted row leaves a gap that follows the pointer', () => {
+  const ui = load();
+  ui.press('b', 154);
+  ui.move(166);
+  assert.deepEqual([ui.engine.active(), ui.shown(), ui.panel.captured], [true, 'a_cd', 1]);
+  ui.move(195); // past the middle of c
+  ui.move(230);
+  assert.equal(ui.shown(), 'acd_');
+  ui.move(101);
+  assert.equal(ui.shown(), '_acd');
+});
+
+test('dropping in the gap calls the row beside it once, and the render ends the drag', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(140);
+  ui.move(200);
+  assert.equal(ui.shown(), 'bc_d');
+  await ui.release(200);
+  assert.deepEqual(ui.log, ['lifted a', 'a after c', 'ended']);
+  ui.engine.rendered();
+  assert.equal(ui.shown(), 'abcd'); // the fake list is not re-rendered: the gap is gone and the row is back
+});
+
+test('renders are held back until the row has landed', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(200);
+  assert.equal(ui.engine.active(), true);
+  await ui.release(200);
+  assert.equal(ui.engine.active(), false);
+});
+
+test('a render that never comes does not leave the gap behind', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(200);
+  await ui.release(200);
+  assert.equal(ui.shown(), 'bc_d'); // held until the list is rendered
+  await ui.timeUp();
+  assert.equal(ui.shown(), 'abcd');
+});
+
+test('Escape, a lost capture and a window blur put everything back and drop nothing', async () => {
+  for (const [type, event] of [['keydown', { key: 'Escape' }], ['pointercancel', {}], ['blur', {}]]) {
+    const ui = load();
+    ui.press('a', 118);
+    ui.move(200);
+    await ui.fire(type, event);
+    await ui.timeUp();
+    await ui.release(200);
+    assert.deepEqual([ui.shown(), ui.engine.active(), ui.log], ['abcd', false, ['lifted a', 'ended']], type);
+  }
+});
+
+test('dropping where it was lifted changes nothing', async () => {
+  const ui = load();
+  ui.press('b', 154);
+  ui.move(166);
+  await ui.release(166);
+  assert.deepEqual(ui.log, ['lifted b', 'ended']);
+});
+
+test('far outside the sidebar there is no gap, and a release there drops nothing', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(200);
+  ui.move(200, 341);
+  assert.equal(ui.shown(), 'bcd');
+  await ui.release(200, 341);
+  await ui.timeUp();
+  assert.deepEqual([ui.shown(), ui.log], ['abcd', ['lifted a', 'ended']]);
+});
+
+test('released over the page it goes to the page, not to a row', async () => {
+  const ui = load();
+  ui.press('a', 118);
+  ui.move(200, 600);
+  await ui.release(200, 600);
+  assert.deepEqual(ui.log, ['lifted a', 'split a right', 'ended']);
+});
+
+test('the middle of a header drops into it and the gap stays where it was', async () => {
+  const ui = load({ into: true });
+  ui.press('a', 118);
+  ui.move(140);
+  const before = ui.shown();
+  ui.move(190); // the middle of c
+  assert.equal(ui.shown(), before);
+  await ui.release(190);
+  assert.deepEqual(ui.log, ['lifted a', 'a into c', 'ended']);
+});
+
+test('a row that does not accept the drop gets no gap', async () => {
+  const ui = load({ accept: () => false });
+  ui.press('a', 118);
+  ui.move(200);
+  await ui.release(200);
+  assert.deepEqual(ui.log, ['lifted a', 'ended']);
+});
+
+test('only the main button lifts, and not from a row\'s own buttons', () => {
+  const ui = load();
+  const row = new Node('e'), button = new Node('x');
+  button.names.add('vm-act');
+  row.append(button);
+  ui.engine.source(row, { id: 'e' });
+  for (const event of [{ button: 2 }, { target: button }]) {
+    row.fire('pointerdown', { clientX: 50, clientY: 118, pointerId: 1, button: 0, isPrimary: true, ...event });
+    ui.move(200);
+    assert.equal(ui.engine.active(), false);
+  }
+  row.fire('pointerdown', { clientX: 50, clientY: 118, pointerId: 1, button: 0, isPrimary: true });
+  ui.move(200);
+  assert.equal(ui.engine.active(), true);
+});

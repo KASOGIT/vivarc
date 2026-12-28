@@ -42,6 +42,25 @@ class Drag(unittest.TestCase):
         self.assertEqual(each("scrollStep(v, bar)", [128, 127, 124, 123, 112, 100, 60], bar=BAR), [0, -1, -1, -2, -4, -7, -7])
         self.assertEqual(each("scrollStep(v, bar)", [672, 673, 677, 688, 700, 740, 400], bar=BAR), [0, 1, 2, 4, 7, 7, 0])
 
+    def test_the_pointer_aims_after_the_row_it_is_on_or_before_the_next_one(self):
+        # Two rows with a 20 px space between them, as between the pinned links and the open tabs.
+        rows = [{"top": 100, "bottom": 136}, {"top": 156, "bottom": 192}]
+        self.assertEqual(each("aim(v, rows, null)", [90, 117, 119, 136, 146, 173, 175, 400], rows=rows),
+                         [{"row": 0, "zone": "before"}, {"row": 0, "zone": "before"}, {"row": 0, "zone": "after"}, {"row": 0, "zone": "after"},
+                          {"row": 1, "zone": "before"}, {"row": 1, "zone": "before"}, {"row": 1, "zone": "after"}, {"row": 1, "zone": "after"}])
+
+    def test_only_a_header_is_dropped_into(self):
+        rows = [{"top": 100, "bottom": 136, "into": True}, {"top": 136, "bottom": 172}]
+        self.assertEqual(each("aim(v, rows, null)", [105, 118, 130, 154], rows=rows),
+                         [{"row": 0, "zone": "before"}, {"row": 0, "zone": "into"}, {"row": 0, "zone": "after"}, {"row": 1, "zone": "before"}])
+
+    def test_a_pointer_in_the_gap_keeps_its_aim(self):
+        rows = [{"top": 100, "bottom": 136}, {"top": 172, "bottom": 208}]
+        self.assertEqual(each("aim(v, rows, gap)", [137, 154, 171], rows=rows, gap={"top": 136, "bottom": 172}), ["keep"] * 3)
+
+    def test_nothing_to_aim_at(self):
+        self.assertIsNone(plan("aim(100, [], null)"))
+
     # The list shows the newest tab, the highest index, first. A row holds its tabs' indexes: [7, 6] is a stack.
     # chrome.tabs.move takes the index the tab has once it has moved.
     LIST = [[9], [7, 6], [5], [4], [3]]
