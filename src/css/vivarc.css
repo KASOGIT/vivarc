@@ -293,7 +293,6 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #vm-panel .vm-tab-indicator.vm-sliding { transition: top var(--vm-dur-3) var(--vm-ease-spring), height var(--vm-dur-3) var(--vm-ease-spring); }
 #vm-panel .vm-row.discarded { opacity: 0.6; }
 #vm-panel .vm-glyph { display: flex; flex: none; opacity: 0.8; }
-#vm-panel .vm-glyph svg { width: 20px; height: 20px; }
 #vm-panel .vm-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 /* The sidebar shows stacks itself: Vivaldi's own second strip for the stack you are in would cover it. */
 #browser.vm-on #tabs-subcontainer { display: none !important; }

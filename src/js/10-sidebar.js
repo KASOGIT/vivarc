@@ -466,21 +466,31 @@
   // A stack and a pinned folder are the same group, pinned or not. While one becomes the other the sidebar waits: a
   // render halfway would bind the tabs to the new links by their address, or list them twice.
   let regrouping = false;
-  const regroup = async (change) => {
+  const regroup = async (failed, change) => {
+    if (regrouping) return; // the group still shows until it is done: a second click would open its tabs twice
     regrouping = true;
-    try { return await change(); } finally { regrouping = false; refresh(true); }
+    try { await change(); } catch (e) {
+      console.warn("[vivarc] group:", e);
+      toast(failed);
+    } finally { regrouping = false; refresh(true); }
   };
-  const pinStack = (stack, tabs, parentId, index) => regroup(async () => {
+  const pinStack = (stack, tabs, parentId, index) => regroup("Could not pin the stack.", async () => {
     const folder = await chrome.bookmarks.create({ parentId, ...(index == null ? {} : { index }), title: stackTitle(tabs) });
-    await ungroupTabs(tabs.map((t) => t.id));
-    const kept = foldedStacks.get(stack), links = [];
-    for (const tab of tabs) {
-      const node = await chrome.bookmarks.create({ parentId: folder.id, title: tab.title || tab.url, url: tab.url });
-      await writeExt(tab.id, { [pinLinks.PIN]: node.id, [pinLinks.HOME]: pinLinks.norm(tab.url) });
-      if (kept?.includes(tab.id)) links.push(node.id);
+    const links = [];
+    try {
+      for (const tab of tabs) {
+        const url = tab.url || tab.pendingUrl; // a link with no address would be a folder
+        links.push(await chrome.bookmarks.create({ parentId: folder.id, title: tab.title || url, url }));
+      }
+      await ungroupTabs(tabs.map((t) => t.id));
+    } catch (e) {
+      await chrome.bookmarks.removeTree(folder.id);
+      throw e;
     }
-    if (kept) keptPins.set(folder.id, links);
+    const kept = foldedStacks.get(stack);
+    if (kept) keptPins.set(folder.id, links.filter((_, i) => kept.includes(tabs[i].id)).map((link) => link.id));
     else { openFolders.add(folder.id); saveOpen(); }
+    for (const [i, { id, url }] of links.entries()) await writeExt(tabs[i].id, { [pinLinks.PIN]: id, [pinLinks.HOME]: pinLinks.norm(url) });
   });
   // A sleeping tab comes back only if its address was committed, and shows no name if its title was not known yet.
   const sleepOnceKnown = async (id) => {
@@ -496,37 +506,49 @@
     check();
   };
   // place(ids) puts the tabs where they were dropped. A link with no tab gets one that is put to sleep, last: a tab
-  // changes id when it falls asleep. The folder goes to the trash once its tabs are in place.
-  const unpinFolder = (node, place, stacked = true) => regroup(async () => {
+  // changes id when it falls asleep. The folder goes to the trash once its tabs are in place. If one of its links
+  // cannot be a tab (a bookmarklet), it stays as it was.
+  const unpinFolder = (node, place, stacked = true) => regroup("Could not unpin the folder.", async () => {
     const links = leaves(node), tabs = [], fresh = [];
-    for (const link of links) {
-      const tab = boundTab(link);
-      tabs.push(tab ?? await openBehind(link.url));
-      if (!tab) fresh.push(tabs.at(-1).id);
+    try {
+      for (const link of links) {
+        const tab = boundTab(link);
+        tabs.push(tab ?? await openBehind(link.url));
+        if (!tab) fresh.push(tabs.at(-1).id);
+      }
+      const ids = tabs.map((t) => t.id);
+      if (stacked && ids.length > 1) {
+        const grouped = tabs.filter((t) => stacksOf.groupOf(t)).map((t) => t.id);
+        if (grouped.length) await ungroupTabs(grouped);
+        const { group } = await makeStack(tabs);
+        if (node.title) await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, groupTitle: node.title });
+        if (!openFolders.has(node.id)) foldedStacks.set(group, ids.filter((_, i) => keptPins.get(node.id)?.includes(links[i].id)));
+      }
+      await place(ids);
+    } catch (e) {
+      await chrome.tabs.remove(fresh);
+      throw e;
     }
-    const ids = tabs.map((t) => t.id);
-    if (stacked && ids.length > 1) {
-      const { group } = await makeStack(tabs);
-      if (node.title) await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, groupTitle: node.title });
-      if (!openFolders.has(node.id)) foldedStacks.set(group, ids.filter((_, i) => keptPins.get(node.id)?.includes(links[i].id)));
-    }
-    await place(ids);
     await discard(node);
     fresh.forEach(sleepOnceKnown);
   });
+  const moveBeside = async (ids, anchor, after) => {
+    const all = (await chrome.tabs.query({ currentWindow: true })).sort((a, b) => a.index - b.index).map((t) => t.id);
+    for (const { id, index } of window.__vm.dragPlan.moveBlock(all, ids, anchor, after)) await chrome.tabs.move(id, { index });
+  };
   // Beside the row of an open tab, which counts a stack as one row. An index move leaves the tabs in their stack.
   const placeStack = async (ids, zone, beside) => {
     await loadTabs();
     const row = stacksOf.layout(state.tabs.filter(isLoose)).map((e) => e.tabs ?? [e.tab]).find((tabs) => tabs.some((t) => t.id === beside));
     if (!row) return;
     const above = zone === "before"; // the list shows the highest index first
-    const all = (await chrome.tabs.query({ currentWindow: true })).sort((a, b) => a.index - b.index).map((t) => t.id);
-    for (const { id, index } of window.__vm.dragPlan.moveBlock(all, ids, row.at(above ? -1 : 0).id, above)) await chrome.tabs.move(id, { index });
+    await moveBeside(ids, row.at(above ? -1 : 0).id, above);
   };
   // Drops tabs, a pin as a tab or a group as a stack beside an open tab: in its stack (`stack`), which a group then
-  // joins, or in the main list, where a stack counts as one row. Moving a tab by index neither puts it in a stack nor takes it out: tabsPrivate.move does.
+  // joins, or in the main list, where a stack counts as one row. Moving a tab by index neither puts it in a stack nor
+  // takes it out: tabsPrivate.move does.
   const dropInTabs = async (zone, data, beside, stack) => {
-    if (isFolder(data)) return unpinFolder(data.node, (ids) => (stack ? placeTabs(zone, ids, beside, stack) : placeStack(ids, zone, beside)), !stack);
+    if (isFolder(data)) return unpinFolder(data.node, (ids) => (stack || ids.length === 1 ? placeTabs(zone, ids, beside, stack) : placeStack(ids, zone, beside)), !stack);
     const ids = data.type === "bm" ? [(await unpin(data.node)).id] : data.tabs.map((t) => t.id);
     return data.stack && !stack ? placeStack(ids, zone, beside) : placeTabs(zone, ids, beside, stack);
   };
@@ -535,8 +557,8 @@
     const byId = (id) => state.tabs.find((t) => t.id === id);
     if (stack && ids.some((id) => stacksOf.groupOf(byId(id)) !== stack)) {
       const elsewhere = ids.filter((id) => !["", stack].includes(stacksOf.groupOf(byId(id))));
-      if (elsewhere.length > 1) await ungroupTabs(elsewhere); // else the moves below put them back in the stack they left
-      await vivaldi.tabsPrivate.move({ tabIds: ids, target: beside, workspaceId: spacesOf.of(byId(beside)) || null,
+      if (elsewhere.length && ids.length > 1) await ungroupTabs(elsewhere); // else the moves below put them back in the stack they left
+      await regroupTabs({ tabIds: ids, target: beside, workspaceId: spacesOf.of(byId(beside)) || null,
         tweaks: zone === "after" ? ["below"] : [], debug: "Vivarc.dropInStack" });
       if (ids.length === 1) return; // several land in an order of Vivaldi's: they are put right below
     }
@@ -572,7 +594,7 @@
   const dropOnTop = async (_zone, data) => {
     const first = stacksOf.layout(state.tabs.filter(isLoose))[0];
     if (first) await dropInTabs("before", data, first.type === "stack" ? first.tabs[0].id : first.tab.id);
-    else if (isFolder(data)) await unpinFolder(data.node, () => {});
+    else if (isFolder(data)) await unpinFolder(data.node, ([top, ...rest]) => moveBeside(rest, top, true));
     else await unpin(data.node);
   };
 
@@ -876,14 +898,19 @@
   // Vivaldi 8.3 makes a stack with tabsPrivate.move and the "create-new-group" tweak, and takes a tab out of one with
   // "ungroup" (what its own Stack Tabs and Remove from Tab Stack do). The move needs the space, or the new stack
   // lands in the default space (null is the default space itself).
-  const makeStack = (tabs) => vivaldi.tabsPrivate.move({ tabIds: tabs.map((t) => t.id), target: tabs[0].id, workspaceId: spacesOf.of(tabs[0]) || null,
+  const regroupTabs = async (options) => {
+    const done = await vivaldi.tabsPrivate.move(options);
+    if (done?.success === false) throw new Error(done.message);
+    return done;
+  };
+  const makeStack = (tabs) => regroupTabs({ tabIds: tabs.map((t) => t.id), target: tabs[0].id, workspaceId: spacesOf.of(tabs[0]) || null,
     tweaks: ["do-not-reparent", "create-new-group"], debug: "Vivarc.stackTabs" });
   const stackTabs = async (tabs) => {
     if (tabs.length < 2) return;
     await makeStack(tabs);
     refresh(false);
   };
-  const ungroupTabs = (tabIds) => vivaldi.tabsPrivate.move({ tabIds, target: "last", tweaks: ["ungroup"], debug: "Vivarc.unstack" });
+  const ungroupTabs = (tabIds) => regroupTabs({ tabIds, target: "last", tweaks: ["ungroup"], debug: "Vivarc.unstack" });
   const unstack = async (tabIds) => {
     await ungroupTabs(tabIds);
     refresh(false);
@@ -1816,6 +1843,7 @@
         await loadTabs();
         if (bookmarks) await loadBookmarks();
         await applySpace();
+        if (regrouping) return; // it began meanwhile, and ends with a refresh
         bindTabs();
         cacheIcons();
         render();
