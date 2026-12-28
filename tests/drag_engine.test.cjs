@@ -42,7 +42,7 @@ class Node {
   get offsetWidth() { return this.rect().width; }
 }
 
-function load({ accept, into = false, folder = false, favorites = false, stuck = false } = {}) {
+function load({ accept, into = false, folder = false, favorites = false, stuck = false, rest, offSide = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
@@ -51,12 +51,12 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list ? layout(this) : box(0, ROW); };
   panel.append(list);
   const timers = new Map();
-  let ids = 0;
+  let ids = 0, clock = 0;
   const context = vm.createContext({
     console, window, Map, Promise,
     document: { createElement: () => new Node('gap'), querySelector: s => (s === '#browser' ? browser : null) },
     requestAnimationFrame: () => 0, cancelAnimationFrame() {}, performance: { now: () => 0 },
-    setTimeout: fn => { timers.set(++ids, fn); return ids; }, clearTimeout: id => timers.delete(id),
+    setTimeout: (fn, delay = 0) => { timers.set(++ids, { fn, at: clock + delay }); return ids; }, clearTimeout: id => timers.delete(id),
   });
   window.__vm = {};
   // In the order the installer joins them.
@@ -65,13 +65,13 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   const log = [], sides = { side: null };
   const engine = window.__vm.dragEngine({
     panel: () => panel, scroller: () => list, lifted: payload => log.push(`lifted ${payload.id}`), ended: () => log.push('ended'),
-    page: { over: x => (sides.side = x > 400 ? 'right' : null), drop: async payload => { log.push(`split ${payload.id} ${sides.side}`); } },
+    page: { over: x => (sides.side = x > 400 ? 'right' : x > 320 && offSide ? 'off' : null), drop: async payload => { log.push(`split ${payload.id} ${sides.side}`); } },
   });
   const rows = ['a', 'b', 'c', 'd'].map(id => {
     const row = new Node(id);
     list.append(row);
     engine.source(row, { id });
-    engine.target(row, { into: into && id === 'c', accept, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); if (stuck) await new Promise(() => {}); } });
+    engine.target(row, { into: into && id === 'c', accept, rest: id === 'a' ? undefined : rest, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); if (stuck) await new Promise(() => {}); } });
     return row;
   });
   if (favorites) {
@@ -86,7 +86,10 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
     move: (y, x = 50) => window.fire('pointermove', at(x, y)),
     release: async (y, x = 50) => { window.fire('pointerup', at(x, y)); await flush(); await flush(); },
     fire: async (type, event) => { window.fire(type, event); await flush(); await flush(); },
-    timeUp: async () => { const due = [...timers.values()]; timers.clear(); due.forEach(fn => fn()); await flush(); },
+    timeUp: async () => { const due = [...timers.values()]; timers.clear(); due.forEach(({ fn }) => fn()); await flush(); },
+    wait: ms => { clock += ms; for (const [id, { fn, at }] of [...timers]) if (at <= clock) { timers.delete(id); fn(); } },
+    lit: () => rows.filter(r => r.names.has('vm-drop-into')).map(r => r.name + (r.names.has('vm-drop-left') ? ' left' : r.names.has('vm-drop-right') ? ' right' : '')).join(','),
+    ghost: () => [...panel.children.find(n => n.names.has('vm-ghost')).names].filter(n => n.startsWith('vm-ghost-')).join(),
     // What the list shows: rows in order, "_" for the gap, without the lifted row.
     shown: () => list.children.filter(n => !gone(n)).map(n => (n.names.has('vm-gap') ? '_' : n.name)).join(''),
   };
@@ -283,6 +286,115 @@ test('under the last row of a folder, the drop goes below the folder', async () 
   below.move(300);
   await below.release(300);
   assert.deepEqual(below.log, ['lifted a', 'a below b', 'ended']); // b stands for the folder's header
+});
+
+// Once a is lifted, b is at 136 to 172: its middle half is 145 to 163.
+const both = () => ({ stack: true, split: true });
+const overB = (options, x = 50) => { const ui = load(options); ui.press('a', 118); ui.move(154, x); return ui; };
+
+test('resting 250 ms on the middle of a tab makes a stack, and the rows hold still meanwhile', async () => {
+  const ui = overB({ rest: both });
+  assert.deepEqual([ui.shown(), ui.lit()], ['_bcd', '']);
+  ui.wait(249);
+  assert.equal(ui.lit(), '');
+  ui.wait(1);
+  assert.deepEqual([ui.shown(), ui.lit(), ui.ghost()], ['_bcd', 'b', 'vm-ghost-mini']);
+  await ui.release(154);
+  assert.deepEqual(ui.log, ['lifted a', 'a stack b', 'ended']);
+});
+
+test('released before that, the tab only moves', async () => {
+  const ui = overB({ rest: both });
+  ui.wait(249);
+  await ui.release(154);
+  assert.deepEqual(ui.log, ['lifted a', 'ended']); // the gap never left a's place
+});
+
+test('a pointer that wanders more than 4 px is not resting', () => {
+  const ui = overB({ rest: both });
+  ui.wait(200);
+  ui.move(158);
+  ui.wait(50);
+  assert.equal(ui.lit(), 'b');
+  const restless = overB({ rest: both });
+  restless.wait(200);
+  restless.move(159);
+  restless.wait(249);
+  assert.equal(restless.lit(), '');
+  restless.wait(1);
+  assert.equal(restless.lit(), 'b');
+});
+
+test('held to 900 ms it splits, on the half the pointer is in', async () => {
+  const ui = overB({ rest: both });
+  ui.wait(250);
+  ui.wait(649);
+  assert.equal(ui.lit(), 'b');
+  ui.wait(1);
+  assert.equal(ui.lit(), 'b left');
+  ui.move(154, 250);
+  assert.equal(ui.lit(), 'b right');
+  await ui.release(154, 250);
+  assert.deepEqual(ui.log, ['lifted a', 'a right b', 'ended']);
+});
+
+test('once armed it holds over the middle 80% of the row, then the rows move again', async () => {
+  const ui = overB({ rest: both });
+  ui.wait(250);
+  ui.move(141);
+  assert.equal(ui.lit(), 'b');
+  ui.move(168);
+  assert.equal(ui.lit(), 'b');
+  ui.move(170);
+  assert.deepEqual([ui.lit(), ui.shown(), ui.ghost()], ['', 'b_cd', '']);
+  await ui.release(170);
+  assert.deepEqual(ui.log, ['lifted a', 'a after b', 'ended']);
+});
+
+test('near the edge of a row nothing waits', () => {
+  const ui = overB({ rest: both });
+  ui.move(165);
+  assert.equal(ui.shown(), 'b_cd');
+});
+
+test('a tab that can only be split waits for the split', () => {
+  const ui = overB({ rest: () => ({ stack: false, split: true }) });
+  ui.wait(250);
+  assert.deepEqual([ui.lit(), ui.shown()], ['', '_bcd']);
+  ui.wait(650);
+  assert.equal(ui.lit(), 'b left');
+});
+
+test('a tab that can only be stacked stays at the stack', () => {
+  const ui = overB({ rest: () => ({ stack: true, split: false }) });
+  ui.wait(250);
+  ui.wait(650);
+  assert.equal(ui.lit(), 'b');
+});
+
+test('a row nothing can be done with makes way at once', () => {
+  assert.equal(overB({ rest: () => null }).shown(), 'b_cd');
+  assert.equal(overB({ rest: () => ({ stack: false, split: false }) }).shown(), 'b_cd');
+});
+
+test('Escape while armed drops nothing and leaves no mark', async () => {
+  const ui = overB({ rest: both });
+  ui.wait(900);
+  await ui.fire('keydown', { key: 'Escape' });
+  await ui.timeUp();
+  assert.deepEqual([ui.log, ui.lit(), ui.shown()], [['lifted a', 'ended'], '', 'abcd']);
+});
+
+test('over the page but on no side the ghost is a card, and a release there drops nothing', async () => {
+  const ui = load({ offSide: true });
+  ui.press('a', 118);
+  ui.move(154, 330); // within the sidebar's reach, but on the page
+  assert.deepEqual([ui.ghost(), ui.shown()], ['vm-ghost-card', 'bcd']);
+  ui.move(154, 600);
+  assert.equal(ui.ghost(), 'vm-ghost-mini');
+  ui.move(154, 330);
+  await ui.release(154, 330);
+  assert.deepEqual(ui.log, ['lifted a', 'ended']);
 });
 
 test('the click that ends a drag is swallowed, the next one is not', async () => {
