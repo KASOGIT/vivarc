@@ -51,12 +51,13 @@ function load({ side = 'left', hidden = false, panel = null, on = true, reduced 
   return {
     web, bar, observers, state,
     mark: () => marks.forEach(fn => fn(browser)),
-    // sharedWrapper: an auto-hidden panel lives in the same wrapper, which stays when the bar leaves it.
+    // sharedWrapper: an auto-hidden panel lives in the same wrapper, which stays, no longer shown, when the bar leaves it.
     toggle({ sharedWrapper = false } = {}) {
       const { wrapper } = state;
       state.hidden = !state.hidden;
       if (state.hidden) { wrap(); notify([{ target: main, removedNodes: [new Node('tabbar-wrapper')] }]); return; }
       bar.parent = null;
+      if (sharedWrapper) wrapper.names.delete('show');
       notify([sharedWrapper ? { target: wrapper, removedNodes: [new Node('tabbar-wrapper')] } : { target: browser, removedNodes: [wrapper] }]);
     },
     peek() { state.wrapper.names.add('show'); notify([{ target: state.wrapper, type: 'attributes', removedNodes: [] }]); },
