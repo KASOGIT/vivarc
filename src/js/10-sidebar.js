@@ -1273,32 +1273,37 @@
   let lastActiveTop = null;
   const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
   // The pill over an edge of the list, on the side where the active tab's row is out of view: a click brings the row back.
-  // The observer follows scrolling, resizing and folds; its margin leaves out a row that only touches the edge.
   const activePill = (body) => {
     const pill = el("div", "vm-active-pill");
     const arrow = el("span", "vm-active-arrow");
     arrow.innerHTML = ARROW;
     let row = null;
-    const seen = new IntersectionObserver((entries) => {
-      const { isIntersecting, boundingClientRect, rootBounds } = entries.at(-1);
-      const side = isIntersecting ? null : window.__vm.activePill.side(boundingClientRect, rootBounds);
+    const update = (rendered) => {
+      // A shut folder's rows keep their height, out of reach.
+      const side = !row || row.closest("[inert]") ? null
+        : window.__vm.activePill.side(row.getBoundingClientRect(), body.getBoundingClientRect());
+      const shown = pill.classList.contains("vm-shown");
       pill.classList.toggle("vm-shown", !!side);
-      if (side) pill.dataset.side = side; // kept while it fades out
-    }, { root: body, rootMargin: "-1px 0px" });
+      if (!side) return;
+      pill.dataset.side = side; // kept while it fades out
+      if (rendered || !shown) pill.replaceChildren(arrow, ...[".vm-ico", ".vm-title"].map((part) => row.querySelector(part).cloneNode(true)));
+    };
+    // What moves the row besides a render: scrolling, a fold, the list's height, and the end of a drag (the row was hidden).
+    const sizes = new ResizeObserver(() => update());
+    body.addEventListener("scroll", () => update(), { passive: true });
+    body.addEventListener("transitionend", () => update());
     pill.addEventListener("click", () => {
       const at = row.getBoundingClientRect(), list = body.getBoundingClientRect();
       body.scrollBy({ top: (at.top + at.bottom - list.top - list.bottom) / 2, behavior: scrollBehavior() });
     });
-    // The row is a new node after most renders.
     const follow = () => {
       const next = body.querySelector(".vm-row.active");
-      const tab = state.tabs.find((t) => t.active);
-      if (next && tab) pill.replaceChildren(arrow, iconEl(tab.url, tab.favIconUrl), el("span", "vm-title", tab.title || tab.url));
-      if (next === row) return;
-      seen.disconnect();
-      row = next;
-      if (row) seen.observe(row);
-      else pill.classList.remove("vm-shown");
+      if (next !== row) {
+        sizes.disconnect();
+        row = next;
+        if (row) [body, row].forEach((node) => sizes.observe(node));
+      }
+      update(true);
     };
     return { pill, follow };
   };
