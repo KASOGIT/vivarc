@@ -4,20 +4,20 @@ Status: research, round 1 (2026-12-07). No code changed.
 
 ## Question
 
-Which UI/UX features from the current Arc-like browsers (Dia, Crest, the reference browser, Zen, SigmaOS, Arc itself) are worth bringing to Vivarc, given what a Vivaldi mod can do?
+Which UI/UX features from the current Arc-like browsers (Dia, Crest, Ardia, Zen, SigmaOS, Arc itself) are worth bringing to Vivarc, given what a Vivaldi mod can do?
 
-- Inputs: the product pages of the reference browser, crestbrowser.com, diabrowser.com, zen-browser.app (+ docs), sigmaos.com, arc.net; Vivarc's README, HOW-IT-WORKS, design-polish plan and code.
+- Inputs: the product pages of ardia.dev, crestbrowser.com, diabrowser.com, zen-browser.app (+ docs), sigmaos.com, arc.net; Vivarc's README, HOW-IT-WORKS, design-polish plan and code.
 - Expected outcome: a ranked shortlist with a feasibility verdict per feature, and a decision on what goes to `/feature` first.
 
 ## Context
 
-- **Arc shuts down on December 22, 2026.** New accounts stopped October 22. Dia (same team) is the official successor, and the reference browser and Crest both sell themselves as the place for Arc users to go. The reference browser offers one-click import of spaces, pins, folders, favorites, split views, themes and Air Traffic Control rules.
+- **Arc shuts down on December 22, 2026.** New accounts stopped October 22. Dia (same team) is the official successor, and Ardia and Crest both sell themselves as the place for Arc users to go. Ardia offers one-click import of spaces, pins, folders, favorites, split views, themes and Air Traffic Control rules.
 - Features shared by several browsers, which users now expect: spaces with their own tabs, split view, link preview (Zen Glance, SigmaOS Command-hover), routing links to a context (Arc ATC, Dia Link Rules, Crest Link Routing), chrome-hiding focus mode, auto-archive.
 - Features found in one browser only:
   - Crest: Sub-Spaces (shared logins, separate tabs), biometric private spaces, Super Copy (strip trackers).
   - Dia: AI tab naming, saved split layouts, Morning Brief, Live Work (GitHub/Notion in the tab bar).
   - SigmaOS: tabs as tasks (lock, done), Magic Theme (UI follows site color).
-  - Reference browser: per-site WebKit engine, agent CLI.
+  - Ardia: per-site WebKit engine, agent CLI.
 
 Vivarc already covers the sidebar, pins, stacks, command bar, drag-to-split, spaces, per-space themes, Peek, Ctrl+Tab switcher, hide-sidebar, auto-archive and a partial Arc importer (README "What you get").
 
@@ -34,7 +34,7 @@ Vivarc already covers the sidebar, pins, stacks, command bar, drag-to-split, spa
 
 | | Feature (source) | Value | Feasible in the mod | Effort | Escalation |
 |---|---|---|---|---|---|
-| A | Arc import upgrade (reference browser) | H | Partial. Favorites, pinned folders and site icons are done. Split views are flattened to links (`tools/arc_import.py:78`). Themes and ATC rules are not imported. Workspaces cannot be created. | M | Arc import, user data |
+| A | Arc import upgrade (Ardia) | H | Partial. Favorites, pinned folders and site icons are done. Split views are flattened to links (`tools/arc_import.py:78`). Themes and ATC rules are not imported. Workspaces cannot be created. | M | Arc import, user data |
 | B | Link routing to a space (Arc ATC, Dia, Crest) | H | Partial, needs a spike. Moving a tab works. Telling an externally opened tab apart from one opened by Vivarc, bookmarks or extensions is unproven (about 20 `chrome.tabs.create` sites, two `onCreated` listeners). Routes to a space only, never to a profile. | L | Architecture, user data |
 | C | Copy clean link (Crest Super Copy) | M | Yes. `copyText` (`00-core.js:77`) plus one command bar action. | S | None |
 | D | Magic theme (SigmaOS) | L | Unproven. `theme-color` needs page injection, and favicon pixel reads are untested. | M | Pattern deviation |
