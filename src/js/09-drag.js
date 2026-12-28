@@ -36,6 +36,8 @@
     const step = Math.min(7, Math.ceil(depth / 4));
     return up > down ? -step : step;
   };
+  // The tab a stack is placed by: its first member that is not itself dragged (all are when the whole stack is picked).
+  const staying = (members, dragged) => members.find((id) => !dragged.includes(id)) ?? members[0];
   // The index chrome.tabs.move needs to put the tab at index `moved` in a slot, or null when it is there already. Each
   // row lists the indexes of its tabs: one, or a stack's. A tab of the list may be shown in either order; one from
   // elsewhere joins the main list, which shows the highest index first.
@@ -50,5 +52,5 @@
     if (below) return Math.max(...below) + (moved < Math.max(...below) ? 0 : 1);
     return above ? Math.min(...above) - (moved < Math.min(...above) ? 1 : 0) : null;
   };
-  window.__vm.dragPlan = { lifts, inReach, slot, zone, aim, staying: () => null, scrollStep, tabIndex };
+  window.__vm.dragPlan = { lifts, inReach, slot, zone, aim, staying, scrollStep, tabIndex };
 })();

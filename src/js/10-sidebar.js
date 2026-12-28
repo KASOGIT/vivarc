@@ -780,9 +780,11 @@
       box: wrap,
       place: (zone) => (zone === "after" && isOpen() ? [content, content.firstChild] : [wrap.parentNode, zone === "before" ? wrap : wrap.nextSibling]),
       onDrop: (zone, data) => {
-        if (zone === "into") return dropInTabs("after", data, tabs.at(-1).id, id);
-        if (zone === "after" && isOpen()) return dropInTabs("before", data, tabs[0].id, id);
-        return dropInTabs(zone === "before" ? "before" : "after", data, tabs[0].id);
+        const ids = tabs.map((t) => t.id), dragged = data.type === "tab" ? data.tabs.map((t) => t.id) : [];
+        const beside = window.__vm.dragPlan.staying(zone === "into" ? ids.reverse() : ids, dragged);
+        if (zone === "into") return dropInTabs("after", data, beside, id);
+        if (zone === "after" && isOpen()) return dropInTabs("before", data, beside, id);
+        return dropInTabs(zone === "before" ? "before" : "after", data, beside);
       },
     });
     head.addEventListener("click", () => {
