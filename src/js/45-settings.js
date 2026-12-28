@@ -17,6 +17,8 @@
   };
 
   const forget = () => { unsubs.forEach((off) => off()); unsubs = []; };
+  // Runs now and after each change, another window's included, until the pane goes.
+  const follow = (sync) => { unsubs.push(settings.onChange(sync)); sync(); };
   const close = () => {
     if (!overlay) return;
     window.__vm.leave(overlay);
@@ -77,13 +79,14 @@
     Object.assign(slider, { type: "range", min: String(item.min), max: String(item.max), step: String(item.step) });
     const ends = el("div", "vm-set-ends");
     ends.append(el("span", null, item.low), value, el("span", null, item.high));
-    const show = () => { value.textContent = `${slider.value}${item.unit || ""}`; };
-    slider.value = String(settings.get(item.key));
-    slider.addEventListener("input", () => { settings.set(item.key, Number(slider.value)); show(); });
+    slider.addEventListener("input", () => settings.set(item.key, Number(slider.value)));
+    follow(() => {
+      slider.value = String(settings.get(item.key));
+      value.textContent = `${slider.value}${item.unit || ""}`;
+    });
     const control = el("div", "vm-set-range");
     control.append(slider, ends);
     line.append(textOf(item), control);
-    show();
     return line;
   };
 
@@ -96,7 +99,8 @@
     group.append(...item.options.map(([value, name]) => {
       const option = el("label", "vm-set-option");
       const radio = el("input");
-      Object.assign(radio, { type: "radio", name: `vm-set-${item.key}`, value, checked: settings.get(item.key) === value });
+      Object.assign(radio, { type: "radio", name: `vm-set-${item.key}`, value });
+      follow(() => { radio.checked = settings.get(item.key) === value; });
       radio.addEventListener("change", () => settings.set(item.key, value));
       option.append(radio);
       if (item.pictures) {
@@ -105,7 +109,7 @@
         picture.append(el("b"), el("b"), el("b"));
         option.append(picture);
       }
-      option.append(el("span", null, name ?? `${window.__vm.keyLabel(value)}+click`));
+      option.append(el("span", null, settings.optionName([value, name])));
       return option;
     }));
     line.append(textOf(item), group);
@@ -116,7 +120,7 @@
     const line = el("label", "vm-set-row");
     const box = el("input", "vm-set-switch");
     box.type = "checkbox";
-    box.checked = !!settings.get(item.key);
+    follow(() => { box.checked = !!settings.get(item.key); });
     box.addEventListener("change", () => settings.set(item.key, box.checked));
     line.append(textOf(item), box);
     return line;
@@ -133,11 +137,7 @@
   const ROWS = { range: rangeRow, choice: choiceRow, action: actionRow };
   const row = (item) => {
     const line = (ROWS[item.type] ?? switchRow)(item);
-    if (item.needs) {
-      const sync = () => { line.hidden = !settings.shownRows([item], settings.all()).length; };
-      unsubs.push(settings.onChange(sync));
-      sync();
-    }
+    if (item.needs) follow(() => { line.hidden = !settings.shownRows([item], settings.all()).length; });
     return line;
   };
 
@@ -164,7 +164,9 @@
     if (target) {
       target.classList.add("vm-set-flash");
       target.scrollIntoView({ block: "center" });
-      (target.querySelector("input:checked") ?? target.querySelector("input, button")).focus({ preventScroll: true });
+      // A button would be pressed by the Enter that opened the result, if it is held: its row takes the focus instead.
+      target.tabIndex = -1;
+      (target.querySelector("input:checked") ?? target.querySelector("input") ?? target).focus({ preventScroll: true });
     }
     list();
   };
@@ -173,7 +175,8 @@
     const button = el("button", "vm-set-pane");
     button.append(badge(name), el("span", "vm-set-pane-name", name));
     if (name === pane) button.setAttribute("aria-current", "page");
-    button.addEventListener("click", () => show(name));
+    // The list is made again: the focus goes to the same pane in the new one.
+    button.addEventListener("click", () => { show(name); nav.querySelector("[aria-current]").focus(); });
     return button;
   };
   const resultRow = (item, i) => {
@@ -211,6 +214,7 @@
     const card = el("div", "vm-set-card");
     card.tabIndex = -1;
     card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-label", "Vivarc Settings");
     const side = el("div", "vm-set-side");
     search = el("input", "vm-set-search");

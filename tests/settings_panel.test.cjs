@@ -9,9 +9,10 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const walk = (node) => [node, ...node.children.flatMap(walk)];
 const names = (node) => String(node.className).split(/\s+/).filter(Boolean);
 const hasClass = (node, name) => names(node).includes(name);
-// .class, tag, tag:checked or tag:not([type=radio])
+// .class, [attribute], tag, tag:checked or tag:not([type=radio])
 const matches = (node, selector) => {
   if (selector.startsWith('.')) return hasClass(node, selector.slice(1));
+  if (selector.startsWith('[')) return selector.slice(1, -1) in node.attributes;
   const [, tag, rest] = /^([a-z]+)(.*)$/.exec(selector);
   if (!['', ':checked', ':not([type=radio])'].includes(rest)) throw new Error(`the fake DOM does not know ${selector}`);
   return node.tag === tag && (rest === ':checked' ? node.checked : rest ? node.type !== 'radio' : true);

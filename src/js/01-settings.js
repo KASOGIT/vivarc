@@ -95,6 +95,9 @@
   // A hint is one string, or { mac, win } when the text names a key or a system option.
   const hint = (item, platform) => (typeof item.hint === "object" ? item.hint[platform] : item.hint) ?? null;
 
+  // An option with no name of its own is a key held while clicking.
+  const optionName = ([value, name]) => name ?? `${window.__vm.keyLabel(value)}+click`;
+
   // The rows on show that hold every word typed, in their texts or in the names of their pane and heading. Those that
   // hold them all in their label come first.
   const search = (query, schema, config, values, platform) => {
@@ -102,11 +105,11 @@
     if (!words.length) return [];
     const holds = (text) => words.every((word) => text.toLowerCase().includes(word));
     const found = shownRows(visible(schema, config), values)
-      .filter((s) => holds([s.label, hint(s, platform), s.section, s.group, ...(s.options ?? []).map(([, name]) => name)].join(" ")));
+      .filter((s) => holds([s.label, hint(s, platform), s.section, s.group, s.low, s.high, ...(s.options ?? []).map(optionName)].join(" ")));
     return [...found.filter((s) => holds(s.label)), ...found.filter((s) => !holds(s.label))];
   };
 
-  const api = { SCHEMA, resolve, classes, vars, visible, sections, shownRows, search, hint, reduceMotion };
+  const api = { SCHEMA, resolve, classes, vars, visible, sections, shownRows, optionName, search, hint, reduceMotion };
   window.__vm.settings = api;
   if (!window.__vm.store) return;
 
