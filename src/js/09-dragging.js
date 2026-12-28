@@ -15,6 +15,7 @@
     let press = null; // a button held on a row that has not moved enough yet
     let drag = null;
     let landing = null; // dropped, waiting for the render that shows the row in its new place
+    let moved = false; // the press became a drag: the click that follows it is not one
 
     const reduced = () => !!document.querySelector("#browser")?.classList.contains("vm-reduce-motion");
     const play = (node, frames, duration) => node.animate(frames, { duration: reduced() ? 0 : duration, easing: EASE, fill: "both" });
@@ -26,8 +27,8 @@
       const moved = grid ? [...parent.querySelectorAll(".vm-fav")].map((tile) => [tile, tile.getBoundingClientRect()]) : [];
       parent.insertBefore(gap, before);
       if (!grid) {
-        gap.style.height = `${drag.height}px`;
-        if (!still) play(gap, [{ height: "0px" }, { height: `${drag.height}px` }], SLIDE);
+        gap.style.height = drag.room;
+        if (!still) play(gap, [{ height: "0px" }, { height: drag.room }], SLIDE);
       }
       for (const [tile, was] of moved) {
         const now = tile.getBoundingClientRect();
@@ -131,7 +132,9 @@
     const lift = () => {
       const { node, payload, id, startX, startY } = press;
       press = null;
+      moved = true;
       const box = targets.get(node)?.box ?? node;
+      const grid = !!targets.get(node)?.grid;
       const rect = node.getBoundingClientRect();
       const ghost = node.cloneNode(true);
       ghost.classList.add("vm-ghost");
@@ -140,13 +143,12 @@
       ghost.style.width = `${rect.width}px`;
       ghost.style.height = `${rect.height}px`;
       if (payload.count > 1) ghost.dataset.count = String(payload.count);
-      drag = { node, payload, box, ghost, id, x: startX, y: startY, width: rect.width, height: rect.height, size: rect, tile: false, gap: null, target: null,
+      drag = { node, payload, box, ghost, id, x: startX, y: startY, width: rect.width, height: rect.height, size: rect, room: grid ? "var(--vm-row-h)" : `${rect.height}px`, tile: false, gap: null, target: null,
         grab: { x: (startX - rect.left) / rect.width, y: (startY - rect.top) / rect.height } };
       panel().append(ghost);
       ghost.showPopover();
       panel().setPointerCapture(id);
       document.querySelector("#browser")?.classList.add("vm-dragging");
-      const grid = !!targets.get(node)?.grid;
       openGap([box.parentNode, box], grid, true);
       box.classList.add("vm-lifted");
       drag.target = drag.gapTarget = { node, zone: "before", home: true };
@@ -201,13 +203,19 @@
       drag.y = e.clientY;
       track();
     }, true);
-    window.addEventListener("pointerup", () => { press = null; if (drag && !finishing) finish(true); }, true);
+    window.addEventListener("pointerup", () => {
+      press = null;
+      if (moved) setTimeout(() => { moved = false; });
+      if (drag && !finishing) finish(true);
+    }, true);
+    window.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
     window.addEventListener("keydown", (e) => { if (drag && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } }, true);
     for (const type of ["pointercancel", "blur"]) window.addEventListener(type, cancel, true);
 
     return {
       source: (node, payload) => node.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || !e.isPrimary || drag || e.target.closest(".vm-act, .vm-sound, input")) return;
+        moved = false;
         press = { node, payload, id: e.pointerId, startX: e.clientX, startY: e.clientY };
       }),
       // options: onDrop(zone, payload); accept(payload); into: a header that is dropped into; grid: a tile, tiles: the

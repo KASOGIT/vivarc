@@ -58,8 +58,8 @@ function load({ accept, into = false, folder = false } = {}) {
     setTimeout: fn => { timers.set(++ids, fn); return ids; }, clearTimeout: id => timers.delete(id),
   });
   window.__vm = {};
-  vm.runInContext(read('09-drag.js'), context);
-  vm.runInContext(read('09-drag-engine.js'), context);
+  // In the order the installer joins them.
+  for (const name of fs.readdirSync(path.join(__dirname, '../src/js')).filter(n => n.startsWith('09-drag')).sort()) vm.runInContext(read(name), context);
 
   const log = [], sides = { side: null };
   const engine = window.__vm.dragEngine({

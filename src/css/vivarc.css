@@ -257,7 +257,7 @@
   background-color: color-mix(in srgb, var(--colorFg) 15%, transparent);
 }
 /* No top-level active row means no anchor, so hide the indicator. */
-#vm-panel .vm-scroll:not(:has(> .vm-zone-tabs > .vm-tab.active)) > .vm-tab-indicator { display: none; }
+#vm-panel .vm-scroll:not(:has(> .vm-zone-tabs > .vm-tab.active:not(.vm-lifted))) > .vm-tab-indicator { display: none; }
 /* Only an active change between two top-level rows slides (10-sidebar.js adds the class); other moves follow at once. */
 #vm-panel .vm-tab-indicator.vm-sliding { transition: top var(--vm-dur-3) var(--vm-ease-spring), height var(--vm-dur-3) var(--vm-ease-spring); }
 #vm-panel .vm-row.discarded { opacity: 0.6; }
@@ -589,26 +589,64 @@
 }
 #vm-copied .vm-copied-icon svg { width: 18px; height: 18px; }
 
-/* Drag and drop */
-#vm-panel .dragging { opacity: 0.4; }
-#vm-panel .drop-before { box-shadow: inset 0 2px 0 0 var(--vm-accent); }
-#vm-panel .drop-after { box-shadow: inset 0 -2px 0 0 var(--vm-accent); }
-#vm-panel .vm-fav.drop-before { box-shadow: inset 2px 0 0 0 var(--vm-accent); }
-#vm-panel .vm-fav.drop-after { box-shadow: inset -2px 0 0 0 var(--vm-accent); }
-#vm-panel .drop-into { background-color: color-mix(in srgb, var(--vm-accent) 35%, transparent); }
+/* Drag and drop (09-dragging.js): the lifted row leaves the layout, a gap of its size shows where it lands, and a copy
+   of the row (the ghost) follows the pointer in the top layer. */
+#vm-panel .vm-lifted { display: none; }
+#vm-panel .vm-gap { flex: none; }
+#vm-panel .vm-gap-tile { height: var(--vm-fav-h); }
+#vm-panel .vm-drop-into { background-color: color-mix(in srgb, var(--vm-accent) 35%, transparent); }
+#vm-panel .vm-ghost {
+  position: fixed;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  margin: 0;
+  opacity: 0.9;
+  overflow: visible;
+  color: var(--vm-text);
+  background: var(--vm-surface);
+  border: 0.5px solid var(--vm-fill-3);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  transition: none;
+}
+#browser.theme-light #vm-panel .vm-ghost { box-shadow: 0 4px 10px rgb(0 0 0 / 0.18); }
+#vm-panel .vm-ghost.vm-ghost-tile { justify-content: center; padding: 0 !important; border-radius: var(--vm-r-4); }
+#vm-panel .vm-ghost-tile > :not(.vm-ico) { display: none; }
+#vm-panel .vm-ghost-tile .vm-ico { width: var(--vm-fav-ico); height: var(--vm-fav-ico); }
+#vm-panel .vm-ghost-out { opacity: 0; }
+#vm-panel .vm-ghost[data-count]::after {
+  content: attr(data-count);
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  border-radius: var(--vm-r-full);
+  color: var(--colorHighlightFg, var(--colorBg));
+  background: var(--vm-accent);
+}
 #vm-panel .vm-favs:empty { display: none; }
-#browser.vm-dragging #vm-panel .vm-favs:empty {
+/* No favorite yet: a thin band over the space's name takes the drop (it moves nothing), then a slot opens. */
+#browser.vm-dragging #vm-panel .vm-favs:empty { display: block; height: 14px; margin-bottom: -14px; padding: 0; }
+#vm-panel .vm-favs:not(:has(> .vm-fav:not(.vm-lifted))) > .vm-gap-tile {
+  grid-column: 1 / -1;
   display: grid;
-  min-height: var(--vm-fav-h);
-  margin-bottom: var(--vm-fav-gap);
-  border: 1px dashed color-mix(in srgb, var(--colorFg) 30%, transparent);
+  place-items: center;
+  border: 1.5px dashed color-mix(in srgb, var(--colorFg) 30%, transparent);
   border-radius: var(--vm-r-4);
 }
-#vm-panel .vm-favs.drop-before, #vm-panel .vm-favs.drop-after {
-  box-shadow: none;
-  outline: 2px dashed var(--vm-accent);
-  outline-offset: -2px;
-  border-radius: var(--vm-r-4);
+#vm-panel .vm-favs:not(:has(> .vm-fav:not(.vm-lifted))) > .vm-gap-tile::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+  background: var(--colorFg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17v5M9 3h6l-1 7 4 4v3H6v-3l4-4z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* Theme editor (40-theme.js) */
@@ -1001,11 +1039,8 @@
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill):hover { background: var(--vm-lozenge); transform: translateY(-1px) scale(1.04); }
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill):active { transform: scale(0.96); }
 #browser.vm-on.vm-glass #vm-panel :is(.vm-fav, .vm-space-pill).active { background: var(--vm-lozenge-strong); }
-/* While a favorite is dragged, tiles stay put (a tile that grows under the pointer moves the drop zones) and the drop
-   marker shows over the glass rim. */
+/* While a favorite is dragged, tiles stay put: a tile that grows under the pointer moves the drop zones. */
 #browser.vm-on.vm-dragging #vm-panel .vm-fav:is(:hover, :active) { transform: none; }
-#browser.vm-on.vm-glass #vm-panel .vm-fav.drop-before { box-shadow: var(--vm-lozenge-rim), inset 3px 0 0 0 var(--vm-accent); }
-#browser.vm-on.vm-glass #vm-panel .vm-fav.drop-after { box-shadow: var(--vm-lozenge-rim), inset -3px 0 0 0 var(--vm-accent); }
 #browser.vm-on.vm-glass #vm-panel .vm-update { box-shadow: var(--vm-lozenge-rim), 0 2px 8px rgba(0, 0, 0, 0.16); }
 #browser.vm-on.vm-glass #vm-panel .vm-row { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2); }
 #browser.vm-on.vm-glass #vm-panel .vm-stack-content > .vm-row.vm-tab { transition: background var(--vm-dur-2), box-shadow var(--vm-dur-2), height var(--vm-fold), min-height var(--vm-fold), opacity var(--vm-fold); }
@@ -1053,7 +1088,7 @@
 #browser.vm-on.vm-corners-sharp { --vm-r-1: 3px; --vm-r-2: 4px; --vm-r-3: 6px; --vm-r-4: 7px; --vm-r-5: 9px; }
 #browser.vm-on.vm-corners-round { --vm-r-1: 8px; --vm-r-2: 11px; --vm-r-3: 17px; --vm-r-4: 20px; --vm-r-5: 25px; }
 
-/* Drop a tab on the page to split it: an overlay over #webview-container, because the <webview> swallows drag events. */
+/* Drop a tab on the page to split it: an overlay over #webview-container, because nothing drawn in the UI shows over the <webview> otherwise. */
 .vm-split-drop { position: fixed; z-index: 100001; background: transparent; app-region: no-drag; }
 .vm-split-zone {
   position: absolute;

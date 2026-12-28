@@ -343,9 +343,7 @@
   window.addEventListener("blur", closeMenu);
   window.__vm?.onShortcut((key) => { if (key === "esc") { closeMenu(); clearSelection(); } });
 
-  // ---- drag and drop ----
-  let drag = null;
-  let refreshAfterDrag = false;
+  // ---- drag and drop (09-dragging.js) ----
   // The window a chrome.tabs event belongs to, or undefined when the event does not say.
   const eventWindowId = (ev, [first, second, third]) => ({
     onCreated: first?.windowId, onUpdated: third?.windowId, onActivated: first?.windowId,
@@ -360,50 +358,16 @@
     pressing = false;
     if (refreshAfterPress) { refreshAfterPress = false; refresh(false); }
   };
-  const clearDrop = () => {
-    for (const n of panel?.querySelectorAll(".drop-before, .drop-after, .drop-into") ?? []) {
-      n.classList.remove("drop-before", "drop-after", "drop-into");
-    }
-  };
-
-  const wireDrag = (node, payload) => {
-    node.draggable = true;
-    node.addEventListener("dragstart", (e) => {
-      drag = payload;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", payload.url || "");
-      closeMenu();
-      // Changing the layout inside dragstart makes Chrome cancel the drag, so it waits a frame.
-      requestAnimationFrame(() => {
-        if (!drag) return;
-        node.classList.add("dragging");
-        document.querySelector("#browser")?.classList.add("vm-dragging");
-        showPageDrop(payload);
-      });
-    });
-    node.addEventListener("dragend", () => {
-      drag = null;
-      if (refreshAfterDrag) refresh(true);
-      node.classList.remove("dragging");
-      document.querySelector("#browser")?.classList.remove("vm-dragging");
-      clearDrop();
-      removePageDrop();
-    });
-  };
-
   // Dropping a tab, pin or favorite on the left, right, top or bottom of the page splits it in next to the active tab.
-  // The <webview> swallows drag events, so an overlay over #webview-container catches them. It is added a frame after
-  // dragstart (see wireDrag) and only when the drop would do something.
+  // An overlay over #webview-container shows where; it is there only when the drop would do something.
   let pageDrop = null;
-  const removePageDrop = () => { pageDrop?.remove(); pageDrop = null; };
-  // The source node can be detached before its dragend fires, so the window backs it up; a pointerdown never fires
-  // during a drag, so it clears a stray overlay on the next click.
-  for (const ev of ["dragend", "drop", "pointerdown"]) window.addEventListener(ev, removePageDrop, true);
+  const removePageDrop = () => { pageDrop?.node.remove(); pageDrop = null; };
   const splitDragged = (payload) => payload.type === "tab" ? payload.tab : boundTab(payload.node) ?? favoriteTabElsewhere(payload.node);
+  let lifted = null; // the payload of the drag under way
   const showPageDrop = async (payload) => {
     const container = document.querySelector("#webview-container");
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!container || !active || drag !== payload || pageDrop || (payload.type === "bm" && !payload.url)) return;
+    if (!container || !active || lifted !== payload || pageDrop || (payload.type === "bm" && !payload.url)) return;
     const dragged = splitDragged(payload) ?? { id: -1 };
     const plan = window.__vm.commandBar.splitDropPlan({ active, dragged, side: "right", tabs: state.allTabs, newId: "" });
     if (!plan) return;
@@ -420,83 +384,89 @@
     label.append(el("span", "vm-split-mark", "◫"), el("span", "", ""));
     const zone = el("div", "vm-split-zone");
     zone.append(label);
-    pageDrop = el("div", "vm-split-drop");
-    pageDrop.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-    pageDrop.append(zone);
+    const node = el("div", "vm-split-drop");
+    node.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+    node.append(zone);
     const activeLayout = window.__vm.commandBar.activeSplitLayout(active, state.allTabs);
-    const sideOf = (e) => window.__vm.commandBar.splitDropSide(e.clientX, e.clientY, box, activeLayout);
-    pageDrop.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      e.dataTransfer.dropEffect = "move";
-      clearDrop();
-      const side = sideOf(e);
-      pageDrop.dataset.side = side;
+    const over = (x, y) => {
+      if (x < box.left || x > box.left + box.width || y < box.top || y > box.top + box.height) { delete node.dataset.side; return null; }
+      const side = window.__vm.commandBar.splitDropSide(x, y, box, activeLayout);
+      node.dataset.side = side;
       label.lastChild.textContent = `Add ${side} split`;
-    });
-    pageDrop.addEventListener("dragleave", () => { delete pageDrop?.dataset.side; });
-    pageDrop.addEventListener("drop", async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const side = sideOf(e);
-      drag = null;
-      removePageDrop();
-      try {
-        const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
-        let target = splitDragged(payload), placed = true;
-        if (!target) target = await openPin(payload.node, false);
-        else if (payload.type === "bm" && !boundTab(payload.node)) await moveTabToSpace(target.id, state.active, false);
-        else placed = false;
-        if (!await window.__vm.commandBar.splitDrop(current, target, side) && placed) await chrome.tabs.update(target.id, { active: true });
-      } catch (err) { console.warn("[vivarc] split drop:", err); }
-    });
-    (document.querySelector("#browser") || document.body).append(pageDrop);
-  };
-
-  // zone: "before" | "after" | "into" depending on pointer position inside the target
-  const wireDrop = (node, { horizontal = false, allowInto = false, accept, onDrop }) => {
-    const zoneOf = (e) => {
-      const r = node.getBoundingClientRect();
-      const t = horizontal ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
-      if (allowInto) return t < 0.28 ? "before" : t > 0.72 ? "after" : "into";
-      return t < 0.5 ? "before" : "after";
+      return side;
     };
-    node.addEventListener("dragover", (e) => {
-      if (!drag || (accept && !accept(drag))) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.dataTransfer.dropEffect = "move";
-      clearDrop();
-      node.classList.add(`drop-${zoneOf(e)}`);
-    });
-    node.addEventListener("drop", async (e) => {
-      if (!drag || (accept && !accept(drag))) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const zone = zoneOf(e), payload = drag;
-      drag = null;
-      clearDrop();
-      try { await onDrop(zone, payload, e); } catch (err) { console.warn("[vivarc] drop:", err); }
-    });
+    pageDrop = { node, over };
+    (document.querySelector("#browser") || document.body).append(node);
   };
+  const dropOnPage = async (payload) => {
+    const { side } = pageDrop.node.dataset;
+    removePageDrop();
+    const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+    let target = splitDragged(payload), placed = true;
+    if (!target) target = await openPin(payload.node, false);
+    else if (payload.type === "bm" && !boundTab(payload.node)) await moveTabToSpace(target.id, state.active, false);
+    else placed = false;
+    if (!await window.__vm.commandBar.splitDrop(current, target, side) && placed) await chrome.tabs.update(target.id, { active: true });
+  };
+  const dragging = window.__vm.dragEngine({
+    panel: () => panel,
+    scroller: () => view.body,
+    lifted: (payload) => { lifted = payload; closeMenu(); showPageDrop(payload); },
+    ended: () => { lifted = null; removePageDrop(); refresh(true); },
+    page: { over: (x, y) => pageDrop?.over(x, y), drop: dropOnPage },
+  });
 
-  const isBookmark = (d) => d.type === "bm";
+  const isLink = (d) => d.type === "bm" && !d.node.children;
+  const listable = (d) => d.type === "tab" || isLink(d); // a folder has no place among the open tabs or the favorites
   const insertPinned = async (data, parentId, index) => {
     if (data.type === "bm") {
       await chrome.bookmarks.move(data.node.id, { parentId, ...(index == null ? {} : { index }) });
-    } else {
-      const existing = [...(state.pinned ? leaves(state.pinned) : []), ...(state.favs ? leaves(state.favs) : [])]
-        .find((n) => sameSite(data.tab.url, n.url) && n.url === data.tab.url);
-      if (existing) await chrome.bookmarks.move(existing.id, { parentId, ...(index == null ? {} : { index }) });
-      else await chrome.bookmarks.create({ parentId, title: data.tab.title, url: data.tab.url, ...(index == null ? {} : { index }) });
+      return;
+    }
+    const known = [...(state.pinned ? leaves(state.pinned) : []), ...(state.favs ? leaves(state.favs) : [])];
+    let at = index;
+    for (const tab of data.tabs) {
+      const existing = known.find((n) => sameSite(tab.url, n.url) && n.url === tab.url);
+      const place = { parentId, ...(at == null ? {} : { index: at }) };
+      const node = existing ? await chrome.bookmarks.move(existing.id, place) : await chrome.bookmarks.create({ ...place, title: tab.title, url: tab.url });
+      if (at != null) at = node.index + 1;
     }
   };
-  const unpin = async (data) => {
-    if (data.type !== "bm" || data.node.children) return;
-    const { url } = data.node;
-    const hadTab = boundTab(data.node);
-    discard(data.node);
-    if (!hadTab) await chrome.tabs.create({ url, active: false });
+  // The pin's tab, or a new one, goes on as an open tab.
+  const unpin = async (node) => {
+    const tab = boundTab(node);
+    discard(node);
+    return tab ?? await chrome.tabs.create({ url: node.url, active: false });
+  };
+  // Drops tabs, or a pin as a tab, beside an open tab: in its stack (`stack`), or in the main list, where a stack
+  // counts as one row. Moving a tab by index neither puts it in a stack nor takes it out: tabsPrivate.move does.
+  const dropInTabs = async (zone, data, beside, stack) => {
+    const ids = data.type === "bm" ? [(await unpin(data.node)).id] : data.tabs.map((t) => t.id);
+    await loadTabs();
+    const byId = (id) => state.tabs.find((t) => t.id === id);
+    if (stack && ids.some((id) => stacksOf.groupOf(byId(id)) !== stack)) {
+      await vivaldi.tabsPrivate.move({ tabIds: ids, target: beside, workspaceId: spacesOf.of(byId(beside)) || null,
+        tweaks: zone === "after" ? ["below"] : [], debug: "Vivarc.dropInStack" });
+      return;
+    }
+    const stacked = stack ? [] : ids.filter((id) => stacksOf.groupOf(byId(id)));
+    if (stacked.length) await unstack(stacked);
+    let next = beside, side = zone;
+    for (const id of ids) {
+      await loadTabs();
+      const rows = stack ? state.tabs.filter((t) => stacksOf.groupOf(t) === stack).map((t) => [t.index])
+        : stacksOf.layout(state.tabs.filter(isLoose)).map((e) => (e.type === "stack" ? e.tabs.map((t) => t.index) : [e.tab.index]));
+      const at = rows.findIndex((r) => r.includes(byId(next)?.index));
+      const index = window.__vm.dragPlan.tabIndex(at + (side === "after" ? 1 : 0), rows, byId(id).index);
+      if (at >= 0 && index !== null) await chrome.tabs.move(id, { index });
+      [next, side] = [id, "after"];
+    }
+  };
+  // On the line above the open tabs or on New Tab: the top of the list.
+  const dropOnTop = async (_zone, data) => {
+    const first = stacksOf.layout(state.tabs.filter(isLoose))[0];
+    if (first) await dropInTabs("before", data, first.type === "stack" ? first.tabs[0].id : first.tab.id);
+    else await unpin(data.node);
   };
 
   // ---- sound: like Arc, a tab that plays sound (or was muted) shows a speaker that mutes it ----
@@ -598,7 +568,7 @@
     ]);
   };
 
-  const pinnedLink = (node, depth) => {
+  const pinnedLink = (node, depth, outer) => {
     const row = el("div", "vm-row vm-link");
     row.style.paddingLeft = `${8 + depth * 20}px`;
     const tab = boundTab(node);
@@ -617,13 +587,8 @@
     else row.append(actionButton("–", "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", () => focusOrOpen(node));
     row.addEventListener("contextmenu", bookmarkMenu(node, false));
-    wireDrag(row, { type: "bm", node, url: node.url });
-    wireDrop(row, {
-      onDrop: async (zone, data) => {
-        if (data.type === "bm" && data.node.id === node.id) return;
-        await insertPinned(data, node.parentId, node.index + (zone === "after" ? 1 : 0));
-      },
-    });
+    dragging.source(row, { type: "bm", node, url: node.url });
+    dragging.target(row, { outer, onDrop: (zone, data) => insertPinned(data, node.parentId, node.index + (zone === "after" ? 1 : 0)) });
     if (state.renameId === node.id) {
       state.renameId = null;
       setTimeout(() => startRename(title, node), 0);
@@ -642,8 +607,9 @@
     ["Delete", () => discard(node), true],
   ]);
 
-  const pinnedNode = (node, depth) => {
-    if (!node.children) return pinnedLink(node, depth);
+  // outer: the header of the folder it is in, if any.
+  const pinnedNode = (node, depth, outer) => {
+    if (!node.children) return pinnedLink(node, depth, outer);
     const wrap = el("div", "vm-folder");
     const head = el("div", "vm-row vm-folder-head");
     head.style.paddingLeft = `${8 + depth * 20}px`;
@@ -652,7 +618,7 @@
     head.append(glyph, title);
     const body = el("div", "vm-folder-body");
     const content = el("div", "vm-folder-content");
-    node.children.forEach((c) => content.append(pinnedNode(c, depth + 1)));
+    node.children.forEach((c) => content.append(pinnedNode(c, depth + 1, () => head)));
     body.append(content);
     const sync = () => {
       const open = openFolders.has(node.id);
@@ -666,18 +632,20 @@
       sync();
     });
     head.addEventListener("contextmenu", folderMenu(node));
-    wireDrag(head, { type: "bm", node, url: "" });
-    wireDrop(head, {
-      allowInto: true,
-      accept: (d) => !(d.type === "bm" && d.node.id === node.id),
+    const isOpen = () => openFolders.has(node.id);
+    dragging.source(head, { type: "bm", node, url: "" });
+    dragging.target(head, {
+      into: true,
+      box: wrap,
+      outer: outer && (() => (isOpen() ? null : outer())),
+      place: (zone) => (zone === "after" && isOpen() ? [content, content.firstChild] : [wrap.parentNode, zone === "before" ? wrap : wrap.nextSibling]),
       onDrop: async (zone, data) => {
         if (zone === "into") {
           openFolders.add(node.id);
           saveOpen();
           await insertPinned(data, node.id, null);
-        } else {
-          await insertPinned(data, node.parentId, node.index + (zone === "after" ? 1 : 0));
-        }
+        } else if (zone === "after" && isOpen()) await insertPinned(data, node.id, 0);
+        else await insertPinned(data, node.parentId, node.index + (zone === "before" ? 0 : 1));
       },
     });
     sync();
@@ -699,15 +667,8 @@
     tile.append(iconEl(node.url, away ? undefined : (tab || favoriteTabElsewhere(node))?.favIconUrl), ...soundButton(tab));
     tile.addEventListener("click", () => focusOrOpen(node));
     tile.addEventListener("contextmenu", bookmarkMenu(node, true));
-    wireDrag(tile, { type: "bm", node, url: node.url });
-    wireDrop(tile, {
-      horizontal: true,
-      accept: (d) => !(d.type === "bm" && d.node.children),
-      onDrop: async (zone, data) => {
-        if (data.type === "bm" && data.node.id === node.id) return;
-        await insertPinned(data, node.parentId, node.index + (zone === "after" ? 1 : 0));
-      },
-    });
+    dragging.source(tile, { type: "bm", node, url: node.url });
+    dragging.target(tile, { grid: true, accept: listable, onDrop: (zone, data) => insertPinned(data, node.parentId, node.index + (zone === "after" ? 1 : 0)) });
     if (state.renameId === node.id) {
       state.renameId = null;
       setTimeout(() => renameFavorite(tile, node), 0);
@@ -811,7 +772,19 @@
     head.append(glyph, el("span", "vm-title", title), el("span", "vm-stack-count", String(tabs.length)), actionButton("×", "Close stack", close));
     head.title = title;
     const content = el("div", "vm-stack-content");
-    tabs.forEach((tab) => content.append(tabRow(tab)));
+    tabs.forEach((tab) => content.append(tabRow(tab, { id, head: () => head })));
+    const isOpen = () => !foldedStacks.has(id);
+    dragging.target(head, {
+      into: true,
+      accept: listable,
+      box: wrap,
+      place: (zone) => (zone === "after" && isOpen() ? [content, content.firstChild] : [wrap.parentNode, zone === "before" ? wrap : wrap.nextSibling]),
+      onDrop: (zone, data) => {
+        if (zone === "into") return dropInTabs("after", data, tabs.at(-1).id, id);
+        if (zone === "after" && isOpen()) return dropInTabs("before", data, tabs[0].id, id);
+        return dropInTabs(zone === "before" ? "before" : "after", data, tabs[0].id);
+      },
+    });
     head.addEventListener("click", () => {
       const kept = stacksOf.clickHead(foldedStacks.get(id) ?? null, tabs);
       kept ? foldedStacks.set(id, kept) : foldedStacks.delete(id);
@@ -835,7 +808,8 @@
   // Rows are reused across renders while their sig is unchanged (see syncTabs), so a handler never trusts the tab
   // object the row was built from: whatever is not in the sig (index, window, space, vivExtData) is read live.
   const liveTab = (tab) => state.tabs.find((t) => t.id === tab.id) || tab;
-  const tabRow = (built) => {
+  // stack: the stack it is in, its {id, head()}, if any.
+  const tabRow = (built, stack) => {
     const tab = built;
     const row = el("div", "vm-row vm-tab");
     row.dataset.tabId = String(tab.id);
@@ -853,18 +827,10 @@
       chrome.tabs.update(tab.id, { active: true });
     });
     row.addEventListener("auxclick", (e) => { if (e.button === 1) closeTabs(tab.id); });
-    wireDrag(row, { type: "tab", get tab() { return liveTab(built); }, get url() { return liveTab(built).url; } });
-    wireDrop(row, {
-      onDrop: async (zone, data) => {
-        if (data.type === "bm") return unpin(data);
-        if (data.tab.id === tab.id) return;
-        const { index: at } = liveTab(built);
-        // the list shows the highest tab index first, so "before" means a higher index
-        const below = data.tab.index < at;
-        const index = zone === "before" ? (below ? at : at + 1) : (below ? at - 1 : at);
-        await chrome.tabs.move(data.tab.id, { index });
-      },
-    });
+    // One of several picked tabs brings the others along.
+    const tabs = () => (selected.size > 1 && selected.has(tab.id) ? selectedTabs() : [liveTab(tab)]);
+    dragging.source(row, { type: "tab", get tab() { return liveTab(tab); }, get url() { return liveTab(tab).url; }, get tabs() { return tabs(); }, get count() { return tabs().length; } });
+    dragging.target(row, { accept: listable, outer: stack && stack.head, onDrop: (zone, data) => dropInTabs(zone, data, tab.id, stack?.id) });
     // The menu waits for the other windows, so the browser's own menu is held back first.
     row.addEventListener("contextmenu", async (e) => {
       e.preventDefault();
@@ -1273,12 +1239,12 @@
     const clear = el("span", "vm-clear", "Clear");
     clear.addEventListener("click", clearTabs);
     divider.append(clear);
-    wireDrop(divider, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
+    dragging.target(divider, { accept: isLink, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const fresh = el("div", "vm-row vm-newtab");
     fresh.style.paddingLeft = "8px";
     fresh.append(el("span", "vm-plus", "+"), el("span", "vm-title", "New Tab"));
     fresh.addEventListener("click", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar")));
-    wireDrop(fresh, { accept: isBookmark, onDrop: (_zone, data) => unpin(data) });
+    dragging.target(fresh, { accept: isLink, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const indicator = el("div", "vm-tab-indicator");
     indicator.setAttribute("aria-hidden", "true");
     indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });
@@ -1360,7 +1326,7 @@
   };
 
   const render = () => {
-    if (!panel) return;
+    if (!panel || dragging.active()) return;
     let fresh = false;
     if (!view || view.body.parentNode !== panel) {
       fresh = true;
@@ -1372,28 +1338,16 @@
     if (state.defaultSpace) {
       grid = el("div", "vm-favs");
       favLeaves.forEach((n) => grid.append(favTile(n)));
-      wireDrop(grid, {
-        horizontal: true,
-        accept: (d) => !(d.type === "bm" && d.node.children),
-        // A drop in the gap between tiles lands next to the closest tile instead of at the end of the grid.
-        onDrop: async (_zone, data, e) => {
-          const centers = [...grid.children].map((t) => { const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-          const nearest = centers.reduce((best, [x, y], i) => (Math.hypot(x - e.clientX, y - e.clientY) < Math.hypot(centers[best][0] - e.clientX, centers[best][1] - e.clientY) ? i : best), 0);
-          const target = favLeaves[nearest];
-          if (!target) return insertPinned(data, (await ensureFolder("Favorites")).id, null);
-          if (data.type === "bm" && data.node.id === target.id) return;
-          await insertPinned(data, target.parentId, target.index + (e.clientX > centers[nearest][0] ? 1 : 0));
-        },
-      });
+      dragging.target(grid, { grid: true, tiles: true, accept: listable, place: () => [grid, null],
+        onDrop: async (_zone, data) => insertPinned(data, (await ensureFolder("Favorites")).id, null) });
     }
     const head = [];
     if (state.space) {
       const label = el("div", "vm-space");
       label.append(el("span", "vm-space-name", spacesOf.label(state.space)));
       label.append(actionButton("🎨", "Edit theme", () => window.dispatchEvent(new CustomEvent("vm-open-theme"))));
-      wireDrop(label, {
-        onDrop: async (_zone, data) => insertPinned(data, (state.pinned || await ensureFolder("Pinned")).id, 0),
-      });
+      dragging.target(label, { place: () => [view.pinned, view.pinned.firstChild],
+        onDrop: async (_zone, data) => insertPinned(data, (state.pinned || await ensureFolder("Pinned")).id, 0) });
       head.push(label);
     }
     const pinned = state.pinned ? state.pinned.children.map((c) => pinnedNode(c, 0)) : [];
@@ -1427,6 +1381,7 @@
     else if (reset) stopSliding();
     lastActiveTop = activeTop;
     settle();
+    dragging.rendered();
     fitHeight();
     if (renderedSpace !== null && renderedSpace !== state.active) animateSpaceChange();
     renderedSpace = state.active;
@@ -1610,9 +1565,8 @@
     wantBookmarks ||= !!withBookmarks;
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      if (drag) { refreshAfterDrag = true; return; } // re-rendering would detach the node being dragged
+      if (dragging.active()) return; // a render would detach the row being dragged: the drag ends with a refresh
       if (pressing) { refreshAfterPress = true; return; }
-      refreshAfterDrag = false;
       const bookmarks = wantBookmarks || !state.defaultSpace;
       wantBookmarks = false;
       try {
@@ -1644,6 +1598,7 @@
       // blank tab then opens the command bar). Two quick clicks on a folder header must only toggle the folder.
       panel.addEventListener("dblclick", (e) => e.stopPropagation());
       panel.addEventListener("pointerdown", () => { pressing = true; }, true);
+      panel.addEventListener("dragstart", (e) => e.preventDefault()); // an icon would start the browser's own drag
       panel.addEventListener("contextmenu", (e) => showMenu(e, [
         ["New Folder", async () => { await newFolder(null); }],
         ["Edit Theme…", () => window.dispatchEvent(new CustomEvent("vm-open-theme"))],
@@ -1691,7 +1646,7 @@
     }).observe(document.body, { childList: true, subtree: true });
     place();
     window.addEventListener("resize", fitHeight);
-    for (const ev of ["pointerup", "pointercancel", "dragstart", "blur"]) window.addEventListener(ev, () => setTimeout(released), true);
+    for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener(ev, () => setTimeout(released), true);
     let closeAwayPin = window.__vm.settings.get("closeAwayPin");
     window.__vm.settings.onChange((values) => {
       fitHeight();
