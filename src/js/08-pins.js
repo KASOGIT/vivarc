@@ -136,5 +136,7 @@
   const landing = (tab, pin, again) => pinOf(tab) === pin.id && (again ? origin(tab.url) === origin(pin.url) : homeOf(tab) === undefined)
     ? { [HOME]: norm(tab.url) } : null;
 
-  window.__vm.pins = { landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
+  const leftPinned = () => null;
+
+  window.__vm.pins = { leftPinned, landing, pinFor, minusAction, favoriteClick, folderIds, folders, folderPath, PIN, HOME, pinOf, homeOf, patched, needsWrite, sameSite, norm, away, plan };
 })();

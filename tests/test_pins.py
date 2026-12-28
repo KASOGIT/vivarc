@@ -219,6 +219,22 @@ class Landing(unittest.TestCase):
     def test_a_sign_in_page_on_the_way_back_is_not_home(self):
         self.assertIsNone(self.landing("https://accounts.example.com/login", True, home="https://mail.example.com/mail/u/0"))
 
+    def test_a_link_followed_before_the_pinned_page_has_loaded_is_not_home(self):
+        def followed(home):
+            t = tab(1, "https://mail.example.com/mail/help", status="loading",
+                    ext={"vivarcPin": "p", **({"vivarcHome": home} if home else {})})
+            return [js("pins.landing(t, pin, again, true)", t=t, pin=self.PIN, again=again) for again in (False, True)]
+        self.assertEqual(followed(None), [{"vivarcHome": "https://mail.example.com/mail"}] * 2)
+        self.assertEqual(followed("https://mail.example.com/mail/u/0"), [None, None])
+
+    def test_only_a_page_load_that_is_no_redirect_leaves_the_pinned_page(self):
+        """Each entry: what Vivaldi says of a page load of the tab, from the pinned page's own on."""
+        for loads, left in (([], False), ([[]], False), ([["server_redirect"]], False), ([[], ["client_redirect"]], False),
+                            ([[], ["client_redirect", "server_redirect"]], False), ([[], []], True),
+                            ([["server_redirect"], []], True), ([[], ["client_redirect"], ["from_address_bar"]], True)):
+            with self.subTest(loads=loads):
+                self.assertEqual(js("pins.leftPinned(loads)", loads=loads), left)
+
     def test_a_tab_that_belongs_to_another_pin_by_then_is_left_alone(self):
         for again in (False, True):
             self.assertIsNone(self.landing("https://mail.example.com/mail/u/0/", again, pin="other"))
