@@ -34,6 +34,9 @@
     const [a, b] = [order.indexOf(from), order.indexOf(to)].sort((x, y) => x - y);
     return a < 0 || b < 0 ? [to] : order.slice(a, b + 1);
   };
+  const shownRows = () => "";
+  const clickHead = () => "";
+  const foldState = () => "";
   const tiled = (tab) => {
     try { return !!JSON.parse(tab.vivExtData || "{}").tiling; } catch (_) { return false; }
   };
@@ -50,5 +53,5 @@
     }
     return [...bySite.values()].filter((ids) => ids.length > 1);
   };
-  window.__vm.stacks = { groupOf, nameOf, layout, range, tidyPlan };
+  window.__vm.stacks = { groupOf, nameOf, layout, range, shownRows, clickHead, foldState, tidyPlan };
 })();
