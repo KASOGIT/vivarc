@@ -1,5 +1,5 @@
 {
-  "revision": "f5159eb0c80f75264e052a9fb2dc10944fba9898",
+  "revision": "b769540088e1798f9be9f833a8911f033c1f04a8",
   "files": {
     ".claude/agents/architecture-planner.md": "af1ea3b897236bab99ffc3287c66c4677ef69c708d0ebd7918664d9ee851fc76",
     ".claude/agents/code-reviewer.md": "e83e6246efba8ca6deb086af5f2f9631b49323c23fc82bacef7b498e4f8a80ed",
@@ -14,14 +14,15 @@
     ".claude/hooks/crew/require-spec-first.sh": "05fb3eb0f360154e94085bf6db9cb092dbcb5d7145e47d78f6716aea1c1b582c",
     ".claude/skills/audit/SKILL.md": "af9661c5a86c4708a74798b9f747d76d2afa74fea36bd15bb2d2ddfe05e14274",
     ".claude/skills/crew-update/SKILL.md": "e1c63cffdd62d0479e37bcb6358deaa4628fe0ad8216c7472fbb7b037e5860e6",
-    ".claude/skills/debug/SKILL.md": "92785db8b0c8c13ef0b82b4244409197ff3f6820f1bd6336253681d1630e2ede",
-    ".claude/skills/feature/SKILL.md": "7b12b93642ec6e803f164c87b115660f37b2f302e55dbe3791ce35ecf5d8c7e0",
+    ".claude/skills/debug/SKILL.md": "4658c2014759359673a144bc1b1925fbda815aa50fa7ad76386ee5f214c845b5",
+    ".claude/skills/feature/SKILL.md": "6365b48ed6e05c40145d9123178ec6dfdfbcccfc75b3d5a8512feaa376d8317e",
     ".claude/skills/feature/backend.md": "1083e6ee510eece529755881dc28ea8ee814f6482e9bcde981332b8d41a9872b",
-    ".claude/skills/feature/design.md": "b36148c442b03df6747edeecf545bf325305861a3807b97fc183601e2537fb4c",
+    ".claude/skills/feature/design.md": "aca546b200161d7587012e680ffdbaf2f06c8e25db6034470d072c707fca85c8",
     ".claude/skills/feature/infra.md": "c57e23d9ee274eefa507bfa0ad701f9957cb71603aebb1578a1954ce3bb4f54b",
+    ".claude/skills/feature/reader.md": "f74f219b242f2fa581d6be07a018e3427cb6644e1a89701dd67ceb4271a27c9b",
     ".claude/skills/feature/viewer.md": "2d77529d84cf9b692287afd32c4cd6c85306936d353f3b8e25594203e917e51b",
-    ".claude/skills/research/SKILL.md": "6eb5170ef52a2a4981f1d8b983622b9120beecd62e9222412cff98a616b79a5b",
-    ".claude/skills/review/SKILL.md": "a8dd1f499a1a48ccff2621e643681b319517aedcd55699a7c3d39d4580d56fbd",
+    ".claude/skills/research/SKILL.md": "3ccb9ddf8c927e20631ac26df80ade5b3aa8a1c86a9596cbee16a96770b5a5c2",
+    ".claude/skills/review/SKILL.md": "365c98ac34542deea6b7b2d845f51165da5c0ae86eb26cfeb37fb210ce39a8dd",
     ".github/workflows/crew-update.yml": "bd7ba73f7b75e8639a72fac4fe28ff38f6ee4745ba4157b35bf79a018bcfaca4"
   },
   "hooks": [
