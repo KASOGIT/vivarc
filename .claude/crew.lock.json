@@ -1,5 +1,5 @@
 {
-  "revision": "2b69eb0038e6a3ca9e910e246f4bb042aa9f4821",
+  "revision": "f5159eb0c80f75264e052a9fb2dc10944fba9898",
   "files": {
     ".claude/agents/architecture-planner.md": "af1ea3b897236bab99ffc3287c66c4677ef69c708d0ebd7918664d9ee851fc76",
     ".claude/agents/code-reviewer.md": "e83e6246efba8ca6deb086af5f2f9631b49323c23fc82bacef7b498e4f8a80ed",
@@ -7,7 +7,7 @@
     ".claude/agents/domain-researcher.md": "d25aab13b822841a68d20153b112dc364b3080b26d100fb4af489f1a31887b0a",
     ".claude/agents/test-runner.md": "c5397ad4018674f0696f6d827bfe33e4f711ee588cc0d4f513f591e8c1514378",
     ".claude/hooks/crew/crew-update.sh": "182dd8279a181950129638b46c3e39d602112b403afe0286453dd968b6d6f0e0",
-    ".claude/hooks/crew/crew-vendor": "7f3ba51f5364c04d8920e84d41b2b9855eea99eb683cf5c47048c241a96437d4",
+    ".claude/hooks/crew/crew-vendor": "feb30a3238a1a6e04df5a54a1b65b651c290ff6a07aa9b4a0f6f31015959dbb0",
     ".claude/hooks/crew/crew.example.json": "503174ba9891e381f3c3a369997d65ddefd3bae76bc0f09a0778516a28d7ab84",
     ".claude/hooks/crew/crew.schema.json": "13f7f3e649acd211d9019fa7a775419ff690f77a3d340b5c2c4c194ae0b49c37",
     ".claude/hooks/crew/guard-destructive.sh": "24b35c145051325cc2559fc7e0892e492c37259590031297a830c219855dc072",

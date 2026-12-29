@@ -14,7 +14,9 @@
 # when <repo>/.claude/crew.json sets "updateWorkflow": true (a workflow crew-vendor wrote is deleted when it is not).
 # A non-boolean updateWorkflow exits 2 and writes nothing. This script is itself copied to
 # .claude/hooks/crew/crew-vendor so a repo updates with its own copy; CREW_PLUGIN_DIR names the plugin folder
-# to read from (default: this script's own plugin root).
+# to read from (default: this script's own plugin root). It stays in hooks/: the copies already in adopted repos
+# take every file of that folder and would drop the script from anywhere else, and claude.ai rejects a plugin with
+# a top-level bin/.
 set -u
 
 if [ -n "${CREW_PLUGIN_DIR:-}" ]; then
@@ -118,11 +120,6 @@ build_stage() {
       mkdir -p "$(dirname "$dest")"
       stage_cp "$PLUGIN/hooks/$rel" "$dest"
     done <"$WORK/list"
-  fi
-  if [ -f "$PLUGIN/bin/crew-vendor" ]; then
-    mkdir -p "$STAGE/$HOOKS_SUBDIR"
-    stage_cp "$PLUGIN/bin/crew-vendor" "$STAGE/$HOOKS_SUBDIR/crew-vendor"
-    chmod +x "$STAGE/$HOOKS_SUBDIR/crew-vendor"
   fi
   if [ -f "$PLUGIN/vendor/crew-update.sh" ]; then
     mkdir -p "$STAGE/$HOOKS_SUBDIR"
