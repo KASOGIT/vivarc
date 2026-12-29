@@ -50,9 +50,11 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   const group = new Node('group'); // a stack around c and d
   group.className = zones ? 'vm-zone' : 'vm-tab-stack'; // or the open tabs, with a and b as the pins
   list.scrollTop = 0;
+  if (zones) list.className = 'vm-zone';
+  const tileGrid = { bottom: 100 };
   const shownRows = () => list.children.flatMap(n => (n === group ? n.children : [n]));
   const layout = n => { let y = TOP; for (const c of shownRows()) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
-  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list || this.parentNode === group ? layout(this) : box(0, ROW); };
+  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, tileGrid.bottom - 60) : this.name === 'fav' ? { left: 0, right: 40, width: 40, top: 60, bottom: 96, height: ROW } : this.parentNode === list || this.parentNode === group ? layout(this) : box(0, ROW); };
   panel.append(list);
   const timers = new Map();
   let ids = 0, clock = 0, frame;
@@ -83,10 +85,12 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
     const grid = new Node('grid');
     panel.append(grid);
     engine.target(grid, { grid: true, tiles: true, place: () => [grid, null], onDrop: async (zone, payload) => { log.push(`${payload.id} to favorites`); } });
+    const fav = new Node('fav');
+    if (zones) { grid.append(fav); engine.source(fav, { id: 'fav' }); engine.target(fav, { grid: true }); rows.push(fav); }
   }
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
   return {
-    engine, log, panel, browser, html, window,
+    engine, log, panel, browser, html, window, tileGrid,
     press: (id, y) => rows.find(r => r.name === id).fire('pointerdown', at(50, y)),
     move: (y, x = 50) => window.fire('pointermove', at(x, y)),
     release: async (y, x = 50) => { window.fire('pointerup', at(x, y)); await flush(); await flush(); },
@@ -710,4 +714,47 @@ test('back where it was, a tab then moves among the others as before', async () 
   ui.move(212); // c is where d was: the gap stays above its middle
   await ui.release(212);
   assert.deepEqual(ui.log, ['lifted d', 'd before c', 'ended']);
+});
+
+test('beside its row, at its height, a tab is back where it was too', async () => {
+  const ui = load({ zones: true });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.move(212, 310);
+  await ui.release(212, 310);
+  assert.deepEqual(ui.log, ['lifted d', 'ended']);
+});
+
+test('from its place over the page and back, a tab is still where it was', async () => {
+  const ui = load({ zones: true });
+  ui.press('c', 190);
+  ui.move(105);
+  ui.move(205);
+  ui.move(205, 500);
+  ui.move(205);
+  await ui.release(205);
+  assert.deepEqual(ui.log, ['lifted c', 'ended']);
+});
+
+test('a favorite taken to the pins goes back to its place, which does not scroll with the list', async () => {
+  for (const [y, expected] of [[80, ['lifted fav', 'ended']], [140, ['lifted fav', 'fav before b', 'ended']]]) {
+    const ui = load({ zones: true, favorites: true });
+    ui.panel.children[0].scrollTop = 72;
+    ui.press('fav', 80);
+    ui.move(240, 20);
+    ui.panel.children[0].scrollTop = 0;
+    ui.move(y, 20);
+    await ui.release(y, 20);
+    assert.deepEqual(ui.log, expected, `at ${y}`);
+  }
+});
+
+test('where the favorites lost a line, the rows that moved up take the drop', async () => {
+  const ui = load({ zones: true, favorites: true });
+  ui.press('fav', 80);
+  ui.move(240, 20);
+  ui.tileGrid.bottom = 64;
+  ui.move(80, 20);
+  await ui.release(80, 20);
+  assert.deepEqual(ui.log, ['lifted fav', 'fav before a', 'ended']);
 });

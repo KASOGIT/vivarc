@@ -56,9 +56,11 @@
 
     // The place the row was lifted from. A row that was taken to another part of the sidebar (from the open tabs to the
     // pins, or the other way) goes back there: the rows have moved, and the one now there would take the drop.
-    const overHome = ({ x, y, home, scrolled }) => {
+    // The favorites are outside the scrolling list, and rows move up under them when they lose a line.
+    const overHome = ({ x, y, node, box, home, scrolled }) => {
+      if (targets.get(node)?.grid) return x >= home.left && x <= home.right && y >= home.top && y <= Math.min(home.bottom, box.parentNode.getBoundingClientRect().bottom);
       const up = scroller().scrollTop - scrolled;
-      return x >= home.left && x <= home.right && y >= home.top - up && y <= home.bottom - up;
+      return y >= home.top - up && y <= home.bottom - up;
     };
 
     // ---- aiming ----
@@ -136,9 +138,9 @@
       const { x, y } = drag;
       const box = panel().getBoundingClientRect();
       const atHome = overHome(drag);
-      if (drag.backHome && !atHome) drag.backHome = drag.away = false;
       drag.over = page.over(x, y);
-      if (drag.over || !inReach(x, y, box)) { stopResting(); aimAt(null); return; }
+      if (drag.over || !inReach(x, y, box)) { stopResting(); aimAt(null); drag.backHome = false; return; }
+      if (drag.backHome && !atHome) drag.backHome = drag.away = false;
       const rects = [...panel().querySelectorAll(".vm-target")]
         .filter((node) => !drag.box.contains(node) && !node.closest("[inert]") && (targets.get(node).accept?.(drag.payload) ?? true))
         .map((node) => ({ node, options: targets.get(node), rect: node.getBoundingClientRect() }));
