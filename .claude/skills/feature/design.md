@@ -39,7 +39,7 @@ Rules for every direction:
 
 Ask with AskUserQuestion: one question, one option per direction, a preview on each option showing palette and type.
 
-When AskUserQuestion is unavailable or no developer is in the session (headless, background, scheduled): name the directions in the last message, append an entry to .crew/blockers.md, left uncommitted (the date, the skill and step, what blocked, the directions as options and your recommendation), write no UI file, and end the message with two lines: `waiting for design direction`, then "blocked: see .crew/blockers.md".
+When AskUserQuestion is unavailable or nobody is in the session (headless, background, scheduled): name the directions in the last message, append an entry to .crew/blockers.md, left uncommitted (the date, the skill and step, what blocked, the directions as options and your recommendation), write no UI file, and end the message with two lines: `waiting for design direction`, then "blocked: see .crew/blockers.md".
 
 ## The lock
 
@@ -52,7 +52,7 @@ Later UI runs are Locked.
 
 ## Visual QA (after GREEN, before step 5, whatever the review setting)
 
-It runs with or without a developer in the session, whenever a browser tool or a local Chrome exists:
+It runs whether or not someone is in the session, whenever a browser tool or a local Chrome exists:
 
 1. Start the app in the background with the Run command (no Run command: open the file itself).
 2. Screenshot each changed screen at desktop (1280 wide) and phone (390 wide) width into the session scratch folder, with the session's browser tool, else with headless Chrome through Bash (`--headless=new --screenshot=<png> --window-size=<w>,<h>`; its window cannot go below 500 wide, so render the phone width inside a 390 wide iframe page kept in the scratch folder). Include the empty state and the longest content.

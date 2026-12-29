@@ -8,6 +8,8 @@ argument-hint: [base branch, PR number or branch]
 
 Target: $ARGUMENTS (default: the current branch against the base branch named in the project `CLAUDE.md`).
 
+Reader: `CREW_AUDIENCE` (`printenv` it) when it is `product` or `developer`, else `product` when the person says they do not code or have a role other than developer, else `developer`, also when the request names only behavior. Say in one line which one and that `CREW_AUDIENCE` changes it. For `product`, read reader.md in the `feature` skill folder beside this skill's base directory (`../feature/` from it) and follow it from step 1.
+
 Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier. Every agent brief carries a tool-call budget N at or below the called agent's own `Budget:` line, 35 for `code-reviewer` ("at most N tool calls, hand back what you have").
 
 The review is only independent if it happens in a context that has not seen this conversation, so you do not read the diff or judge it yourself: you scope it, hand it to the reviewer, and check what comes back.
