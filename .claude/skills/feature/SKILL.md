@@ -13,8 +13,8 @@ Requirement: $ARGUMENTS
 Rules for the whole run:
 
 - Reader: `CREW_AUDIENCE` (`printenv` it) when it is `product` or `developer`, else `product` when the person says they do not code or have a role other than developer, else `developer`, also when the request names only behavior. Say in one line which one and that `CREW_AUDIENCE` changes it. For `product`, read `reader.md` in this skill's base directory and follow it from step 1.
-- Commands, folders, branches and the escalation list come from the project `CLAUDE.md`. If it is missing, say so and ask the user for the test, type-check and lint commands.
-- An agent report is a claim. Spot-check the key evidence yourself with one targeted command (open the failing assertion, re-run the one test). A failure that is also red on the base branch is pre-existing: report it as pre-existing, do not fix it. Suite, type-check and lint runs are not spot-checks: they go to `test-runner`.
+- Commands, folders, branches and the escalation list come from the project `CLAUDE.md`. If it is missing, ask the user for the test, type-check and lint commands.
+- An agent report is a claim. Spot-check the key evidence yourself with one targeted command (open the failing assertion, re-run the one test). A failure also red on the base branch is pre-existing: report it, do not fix it. Suite, type-check and lint runs are not spot-checks: they go to `test-runner`.
 - An agent may start in the background: wait for its notification, never poll or schedule a wakeup.
 - Send wrong agent output back with what is wrong.
 - Call crew agents without a `model`: each carries its own. One exception: an agent that failed twice on the same task is re-run once with `model` one tier up (haiku to sonnet, sonnet to opus, opus to fable), never a third time at the same tier.
@@ -26,7 +26,7 @@ Rules for the whole run:
 
 ## 1. Spec
 
-Restate the requirement as literals: inputs, outputs, every error exit, persisted state, side effects. Ask now about anything ambiguous. Never infer expectations from existing code. If the area is unfamiliar, run `domain-researcher` first with the question to answer.
+Restate the requirement as literals: inputs, outputs, every error exit, persisted state, side effects. Ask now about anything ambiguous. Never infer expectations from existing code. In an unfamiliar area, run `domain-researcher` first.
 
 When the requirement is a plan file (from `/research`), read its Decision, Spec and Test plan. If the Decision is empty or open questions remain, stop and send the user back to `/research <path>`. Otherwise its Spec is the spec, its Test plan feeds the RED step, and step 2 reduces to its one line of chat (kind and review forecast).
 
@@ -68,9 +68,9 @@ This step runs whenever step 5 ran. Fix confirmed findings, with a test when beh
 
 Before the report, run `test-runner` with scope `full` as the final gate. If the final gate fails, fix and re-run it: the report needs a passing full run after the last code change, except that failures also red on the base branch (pre-existing) may remain when the report lists them, and the runner's first line must say `full`.
 
-Then read the viewer mode: `v="$(printf %s "${CREW_REVIEW_VIEWER:-$(jq -r '.reviewViewer // empty' .claude/crew.json 2>/dev/null)}" | tr '[:upper:]' '[:lower:]')"; [ "$CLAUDE_CODE_ENTRYPOINT" = sdk-cli ] && v=off; case "$v" in ask|auto) echo "$v";; *) echo off;; esac` (a `claude -p` run is always `off`). With a developer present, follow `viewer.md` in this skill's base directory on `ask` or `auto`, and when asked to address review comments.
+Read the viewer mode: `v="$(printf %s "${CREW_REVIEW_VIEWER:-$(jq -r '.reviewViewer // empty' .claude/crew.json 2>/dev/null)}" | tr '[:upper:]' '[:lower:]')"; [ "$CLAUDE_CODE_ENTRYPOINT" = sdk-cli ] || [ "$CLAUDE_CODE_REMOTE" = true ] && v=off; case "$v" in ask|auto) echo "$v";; *) echo off;; esac` (`claude -p` and cloud sessions: always `off`). With a developer present, follow `viewer.md` in this skill's base directory on `ask` or `auto`, and when asked to address review comments.
 
-The report is the last message of the run, unless `openPullRequest` is true and the developer gives an explicit OK to the PR step below. Paste evidence, do not describe it: the GREEN evidence is the summary line of that final gate run, as `test-runner` returned it, not a count you typed.
+The report is the last message of the run, unless `openPullRequest` is true and the developer gives an explicit OK to the PR step below. Paste evidence: the GREEN evidence is the summary line of that final gate run, as `test-runner` returned it, not a count you typed.
 
 When `openPullRequest` is true in `.claude/crew.json`, end the report with the drafted PR title and body and ask for an explicit OK. The OK is a developer message sent after the report, never an agent's and never part of the requirement. A change asked after the report re-runs the final gate before any push. Before any push, `git status --porcelain` must print nothing: commit the step 6 and final gate fixes as `fix(<scope>): ...` first, or with the exempt work's own type (`refactor`, `docs`, `chore`). After the OK, run `git push -u origin <branch>`, then `gh pr create --draft --base <base branch> --title "<title>" --body-file <temp file>` with the base branch from the project `CLAUDE.md`, then print one line with the URL. With nobody in the session, without the OK, on a protected branch or the base branch, with no remote or with no `gh`: no push, no PR, and say why in one line.
 
@@ -78,6 +78,7 @@ When `openPullRequest` is true in `.claude/crew.json`, end the report with the d
 ## Report
 - Requirement (the literals)
 - What changed (files, one line each)
+- Branch: its name, pushed or not, or the PR URL
 - Evidence: the RED failing assertion, the final gate run, type-check and lint results (pasted)
 - Review (by the review rule, or one line on why it was skipped): table of findings (severity, file:line, fixed / disputed / deferred and why)
 - Visual QA (UI work only), a stylesheet-only change included: done or skipped, with the reason
