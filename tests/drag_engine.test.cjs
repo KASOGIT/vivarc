@@ -687,3 +687,27 @@ test('the place it was lifted from scrolls with the list', async () => {
   await ui.release(190);
   assert.deepEqual(ui.log, ['lifted d', 'ended']);
 });
+
+test('on its way back a tab may cross other tabs, or the page', async () => {
+  for (const way of [[[175]], [[213]], [[200, 500]]]) {
+    const ui = load({ zones: true });
+    ui.press('d', 226);
+    ui.move(105);
+    for (const [y, x] of way) ui.move(y, x);
+    ui.move(212);
+    await ui.release(212);
+    assert.deepEqual(ui.log, ['lifted d', 'ended'], `by ${way}`);
+  }
+});
+
+test('back where it was, a tab then moves among the others as before', async () => {
+  const ui = load({ zones: true });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.move(226);
+  ui.move(180); // the upper half of c
+  assert.equal(ui.shown(), 'ab_c');
+  ui.move(212); // c is where d was: the gap stays above its middle
+  await ui.release(212);
+  assert.deepEqual(ui.log, ['lifted d', 'd before c', 'ended']);
+});
