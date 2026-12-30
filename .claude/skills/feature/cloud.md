@@ -1,0 +1,8 @@
+# Cloud session
+
+No browser review here: a page opened on the cloud machine is not on the reader's. A cloud session checks for uncommitted and unpushed work each time you stop, and your answer to that reminder would replace your report as the last message.
+
+1. Before you write the report: with a remote, off the base branch and off every protected branch, commit what step 7 asks to commit (a .crew file stays uncommitted and does not block this push), then run `git push -u origin HEAD`. It pushes the branch only: the PR still waits for the OK. This push is the one exception to the "no push" cases of step 7.
+2. Write the report as step 7 says, with the branch marked as pushed. If the push failed, say so there with its error.
+3. When a hook makes you continue after the report, do what it asks within these rules (never a push to the base branch or a protected branch, never a commit of a .crew file), then send the whole report again, its last question included. A short answer alone hides the report from the reader.
+4. After the OK, push again if there are new commits. The app may have opened the PR by itself after the push (a setting of the person): look with `gh api "repos/<owner>/<repo>/pulls?head=<owner>:<branch>&state=open"`, and when there is one, put the drafted title and body on it (`gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -f title="<title>" -F body=@<temp file>`) and print its `html_url`. Otherwise open the draft: `gh pr create` is refused here (403), so use `gh api repos/<owner>/<repo>/pulls -f title="<title>" -f head=<branch> -f base=<base branch> -F body=@<temp file> -F draft=true` and print its `html_url`. With no `gh`, or when that fails too, say so and point to the Create PR button of the session.
