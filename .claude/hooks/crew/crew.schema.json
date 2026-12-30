@@ -70,7 +70,7 @@
       "default": "off"
     },
     "openPullRequest": {
-      "description": "When true, the feature workflow ends its report with a drafted PR and, after an explicit OK, pushes the branch and opens a draft pull request.",
+      "description": "When true, the feature workflow ends its report with a drafted PR and, after an explicit OK, pushes the branch and opens a draft pull request. In a cloud session the branch is pushed before the report, whatever this says, and the pull request still waits for the OK.",
       "type": "boolean",
       "default": false
     },
