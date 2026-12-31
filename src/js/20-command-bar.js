@@ -630,6 +630,9 @@
   };
 
   const onKey = async (e) => {
+    // The input method's own keys (Enter confirms its characters). The first key of a composition only has keyCode 229.
+    // No completion either: writing to the field cancels the composition.
+    if (e.isComposing || e.keyCode === 229) { autoCompleted = false; return; }
     if (e.key === "Escape") { e.preventDefault(); close(true); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
