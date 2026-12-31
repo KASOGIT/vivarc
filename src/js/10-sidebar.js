@@ -687,7 +687,8 @@
   // On the line above the open tabs or on New Tab: the top of the list.
   const dropOnTop = async (_zone, data) => {
     const first = stacksOf.layout(state.tabs.filter(isLoose))[0];
-    if (first) await dropInTabs("before", data, first.type === "stack" ? first.tabs[0].id : first.tab.id);
+    const dragged = data.type === "tab" ? data.tabs.map((t) => t.id) : [];
+    if (first) await dropInTabs("before", data, first.type === "stack" ? window.__vm.dragPlan.staying(first.tabs.map((t) => t.id), dragged) : first.tab.id);
     else if (isFolder(data)) await unpinFolder(data.node, ([top, ...rest]) => moveBeside(rest, top, true));
     else await unpin(data.node);
   };
@@ -1607,12 +1608,12 @@
     const clear = el("span", "vm-clear", "Clear");
     clear.addEventListener("click", clearTabs);
     divider.append(clear);
-    dragging.target(divider, { accept: (d) => d.type === "bm" && listable(d), place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
+    dragging.target(divider, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const fresh = el("div", "vm-row vm-newtab");
     fresh.style.paddingLeft = "8px";
     fresh.append(el("span", "vm-plus", "+"), el("span", "vm-title", "New Tab"));
     fresh.addEventListener("click", () => window.dispatchEvent(new CustomEvent("vm-open-command-bar")));
-    dragging.target(fresh, { accept: (d) => d.type === "bm" && listable(d), place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
+    dragging.target(fresh, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const indicator = el("div", "vm-tab-indicator");
     indicator.setAttribute("aria-hidden", "true");
     indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });

@@ -42,16 +42,19 @@ class Node {
   get offsetWidth() { return this.rect().width; }
 }
 
-function load({ accept, into = false, folder = false, favorites = false, stuck = false, rest, offSide = false, stack = false } = {}) {
+function load({ accept, into = false, folder = false, favorites = false, stuck = false, rest, offSide = false, stack = false, zones = false } = {}) {
   const list = new Node('list'), panel = new Node('panel'), browser = new Node('browser'), html = new Node('html'), window = new Node('window');
   const gone = n => n.names.has('vm-lifted') || (n.name === 'gap' && !n.names.has('vm-gap'));
   const heightOf = n => (gone(n) ? 0 : ROW);
   const box = (top, height) => ({ left: 0, right: WIDTH, width: WIDTH, top, bottom: top + height, height });
   const group = new Node('group'); // a stack around c and d
-  group.className = 'vm-tab-stack';
+  group.className = zones ? 'vm-zone' : 'vm-tab-stack'; // or the open tabs, with a and b as the pins
+  list.scrollTop = 0;
+  if (zones) list.className = 'vm-zone';
+  const tileGrid = { bottom: 100 };
   const shownRows = () => list.children.flatMap(n => (n === group ? n.children : [n]));
   const layout = n => { let y = TOP; for (const c of shownRows()) { if (c === n) break; y += heightOf(c); } return box(y, heightOf(n)); };
-  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, 40) : this.parentNode === list || this.parentNode === group ? layout(this) : box(0, ROW); };
+  Node.prototype.rect = function () { return this === list || this === panel ? box(TOP, 600) : this.name === 'grid' ? box(60, tileGrid.bottom - 60) : this.name === 'fav' ? { left: 0, right: 40, width: 40, top: 60, bottom: 96, height: ROW } : this.parentNode === list || this.parentNode === group ? layout(this) : box(0, ROW); };
   panel.append(list);
   const timers = new Map();
   let ids = 0, clock = 0, frame;
@@ -72,8 +75,8 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
   });
   const rows = ['a', 'b', 'c', 'd'].map(id => {
     const row = new Node(id);
-    if (stack && id === 'c') list.append(group);
-    (stack && 'cd'.includes(id) ? group : list).append(row);
+    if ((stack || zones) && id === 'c') list.append(group);
+    ((stack || zones) && 'cd'.includes(id) ? group : list).append(row);
     engine.source(row, { id });
     engine.target(row, { into: into && id === 'c', accept, rest: id === 'a' ? undefined : rest, outer: folder && id === 'd' ? () => list.children.find(n => n.name === 'b') : undefined, onDrop: async (zone, payload) => { log.push(`${payload.id} ${zone} ${id}`); if (stuck) await new Promise(() => {}); } });
     return row;
@@ -82,10 +85,12 @@ function load({ accept, into = false, folder = false, favorites = false, stuck =
     const grid = new Node('grid');
     panel.append(grid);
     engine.target(grid, { grid: true, tiles: true, place: () => [grid, null], onDrop: async (zone, payload) => { log.push(`${payload.id} to favorites`); } });
+    const fav = new Node('fav');
+    if (zones) { grid.append(fav); engine.source(fav, { id: 'fav' }); engine.target(fav, { grid: true }); rows.push(fav); }
   }
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
   return {
-    engine, log, panel, browser, html, window,
+    engine, log, panel, browser, html, window, tileGrid,
     press: (id, y) => rows.find(r => r.name === id).fire('pointerdown', at(50, y)),
     move: (y, x = 50) => window.fire('pointermove', at(x, y)),
     release: async (y, x = 50) => { window.fire('pointerup', at(x, y)); await flush(); await flush(); },
@@ -621,4 +626,135 @@ test('in a nested group both boxes stay, and the outer one alone once the tab le
   assert.deepEqual([ui.boxed(), outer.names.has('vm-hovered')], [true, true]);
   ui.move(101);
   assert.deepEqual([ui.boxed(), outer.names.has('vm-hovered')], [false, true]);
+});
+
+// a and b are pins, c and d open tabs: c was lifted from 172 to 208, d from 208 to 244.
+test('a tab taken to the pins and back to where it was stays there', async () => {
+  for (const [id, from, to] of [['c', 190, 172], ['c', 190, 190], ['c', 190, 208], ['d', 226, 209], ['d', 226, 226], ['d', 226, 244]]) {
+    const ui = load({ zones: true });
+    ui.press(id, from);
+    ui.move(105);
+    assert.equal(ui.shown(), id === 'c' ? '_abd' : '_abc');
+    ui.move(to);
+    assert.equal(ui.shown(), id === 'c' ? 'ab_d' : 'abc_', `${id} at ${to}`);
+    await ui.release(to);
+    assert.deepEqual([ui.log, ui.shown()], [[`lifted ${id}`, 'ended'], 'abcd'], `${id} at ${to}`);
+  }
+});
+
+test('a pin taken to the tabs and back to where it was stays there', async () => {
+  const ui = load({ zones: true });
+  ui.press('b', 154);
+  ui.move(240);
+  assert.equal(ui.shown(), 'acd_');
+  ui.move(150);
+  assert.equal(ui.shown(), 'a_cd');
+  await ui.release(150);
+  assert.deepEqual(ui.log, ['lifted b', 'ended']);
+});
+
+test('back where it was, a tab does not wait to stack with the row that moved there', async () => {
+  const ui = load({ zones: true, rest: () => ({ stack: true }) });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.move(226);
+  ui.wait(300);
+  assert.deepEqual([ui.shown(), ui.lit()], ['abc_', '']);
+  await ui.release(226);
+  assert.deepEqual(ui.log, ['lifted d', 'ended']);
+});
+
+test('above where it was, the tab is still pinned', async () => {
+  const ui = load({ zones: true });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.move(207);
+  await ui.release(207);
+  assert.deepEqual(ui.log, ['lifted d', 'd after b', 'ended']);
+});
+
+test('a gap that opened over the place it was lifted from keeps the drop', async () => {
+  const ui = load({ zones: true });
+  ui.press('c', 190);
+  ui.move(160); // the lower half of b: the gap opens at 172, where c was
+  ui.move(190);
+  await ui.release(190);
+  assert.deepEqual(ui.log, ['lifted c', 'c after b', 'ended']);
+});
+
+test('the place it was lifted from scrolls with the list', async () => {
+  const ui = load({ zones: true });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.panel.children[0].scrollTop = 20; // now from 188 to 224
+  ui.move(190);
+  await ui.release(190);
+  assert.deepEqual(ui.log, ['lifted d', 'ended']);
+});
+
+test('on its way back a tab may cross other tabs, or the page', async () => {
+  for (const way of [[[175]], [[213]], [[200, 500]]]) {
+    const ui = load({ zones: true });
+    ui.press('d', 226);
+    ui.move(105);
+    for (const [y, x] of way) ui.move(y, x);
+    ui.move(212);
+    await ui.release(212);
+    assert.deepEqual(ui.log, ['lifted d', 'ended'], `by ${way}`);
+  }
+});
+
+test('back where it was, a tab then moves among the others as before', async () => {
+  const ui = load({ zones: true });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.move(226);
+  ui.move(180); // the upper half of c
+  assert.equal(ui.shown(), 'ab_c');
+  ui.move(212); // c is where d was: the gap stays above its middle
+  await ui.release(212);
+  assert.deepEqual(ui.log, ['lifted d', 'd before c', 'ended']);
+});
+
+test('beside its row, at its height, a tab is back where it was too', async () => {
+  const ui = load({ zones: true });
+  ui.press('d', 226);
+  ui.move(105);
+  ui.move(212, 310);
+  await ui.release(212, 310);
+  assert.deepEqual(ui.log, ['lifted d', 'ended']);
+});
+
+test('from its place over the page and back, a tab is still where it was', async () => {
+  const ui = load({ zones: true });
+  ui.press('c', 190);
+  ui.move(105);
+  ui.move(205);
+  ui.move(205, 500);
+  ui.move(205);
+  await ui.release(205);
+  assert.deepEqual(ui.log, ['lifted c', 'ended']);
+});
+
+test('a favorite taken to the pins goes back to its place, which does not scroll with the list', async () => {
+  for (const [y, expected] of [[80, ['lifted fav', 'ended']], [140, ['lifted fav', 'fav before b', 'ended']]]) {
+    const ui = load({ zones: true, favorites: true });
+    ui.panel.children[0].scrollTop = 72;
+    ui.press('fav', 80);
+    ui.move(240, 20);
+    ui.panel.children[0].scrollTop = 0;
+    ui.move(y, 20);
+    await ui.release(y, 20);
+    assert.deepEqual(ui.log, expected, `at ${y}`);
+  }
+});
+
+test('where the favorites lost a line, the rows that moved up take the drop', async () => {
+  const ui = load({ zones: true, favorites: true });
+  ui.press('fav', 80);
+  ui.move(240, 20);
+  ui.tileGrid.bottom = 64;
+  ui.move(80, 20);
+  await ui.release(80, 20);
+  assert.deepEqual(ui.log, ['lifted fav', 'fav before a', 'ended']);
 });

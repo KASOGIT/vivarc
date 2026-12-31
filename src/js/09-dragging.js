@@ -54,6 +54,15 @@
     const placeOf = (node, zone) => targets.get(node).place?.(zone) ?? [node.parentNode, zone === "before" ? node : node.nextSibling];
     const isHome = ([parent, before]) => parent === drag.box.parentNode && (before === drag.box || before === drag.box.nextSibling || (before === drag.gap && before?.nextSibling === drag.box));
 
+    // The place the row was lifted from. A row that was taken to another part of the sidebar (from the open tabs to the
+    // pins, or the other way) goes back there: the rows have moved, and the one now there would take the drop.
+    // The favorites are outside the scrolling list, and rows move up under them when they lose a line.
+    const overHome = ({ x, y, node, box, home, scrolled }) => {
+      if (targets.get(node)?.grid) return x >= home.left && x <= home.right && y >= home.top && y <= Math.min(home.bottom, box.parentNode.getBoundingClientRect().bottom);
+      const up = scroller().scrollTop - scrolled;
+      return y >= home.top - up && y <= home.bottom - up;
+    };
+
     // ---- aiming ----
     // The row shown after a node, besides the one dragged.
     const rowAfter = (node) => {
@@ -89,6 +98,8 @@
       closeGap();
       openGap(place, targets.get(node).grid);
       drag.gapTarget = drag.target;
+      if (place[0].closest(".vm-zone") !== drag.box.closest(".vm-zone")) drag.away = true;
+      else if (drag.target.home && !drag.backHome) drag.away = false;
     };
     // Back to the gap that is open.
     const keepGap = () => { if (drag.target !== drag.gapTarget) { unmark(); boxAround(drag.gap.parentNode); drag.target = drag.gapTarget; } };
@@ -126,16 +137,20 @@
     const retarget = () => {
       const { x, y } = drag;
       const box = panel().getBoundingClientRect();
+      const atHome = overHome(drag);
       drag.over = page.over(x, y);
-      if (drag.over || !inReach(x, y, box)) { stopResting(); aimAt(null); return; }
+      if (drag.over || !inReach(x, y, box)) { stopResting(); aimAt(null); drag.backHome = false; return; }
+      if (drag.backHome && !atHome) drag.backHome = drag.away = false;
       const rects = [...panel().querySelectorAll(".vm-target")]
         .filter((node) => !drag.box.contains(node) && !node.closest("[inert]") && (targets.get(node).accept?.(drag.payload) ?? true))
         .map((node) => ({ node, options: targets.get(node), rect: node.getBoundingClientRect() }));
       const gap = drag.gap?.getBoundingClientRect() ?? null;
+      const inGap = !!gap && x >= gap.left && x <= gap.right && y >= gap.top && y <= gap.bottom;
+      if (atHome && drag.away && !inGap) { drag.backHome = true; stopResting(); aimAt(drag.node, "before"); return; }
       const grid = rects.find(({ options, rect }) => options.tiles && y <= rect.bottom);
       if (grid) {
         stopResting();
-        if (gap && x >= gap.left && x <= gap.right && y >= gap.top && y <= gap.bottom) return;
+        if (inGap) return;
         const tiles = rects.filter(({ options }) => options.grid && !options.tiles);
         const far = ({ rect }) => Math.hypot((rect.left + rect.right) / 2 - x, (rect.top + rect.bottom) / 2 - y);
         const nearest = tiles.reduce((best, tile) => (!best || far(tile) < far(best) ? tile : best), null);
@@ -208,6 +223,7 @@
       ghost.style.height = `${rect.height}px`;
       if (payload.count > 1) ghost.dataset.count = String(payload.count);
       drag = { node, payload, box, ghost, id, x: startX, y: startY, width: rect.width, height: rect.height, size: rect, room: grid ? "var(--vm-row-h)" : `${rect.height}px`, shape: "row", gap: null, target: null, rest: null,
+        home: rect, scrolled: scroller().scrollTop, away: false, backHome: false,
         grab: { x: (startX - rect.left) / rect.width, y: (startY - rect.top) / rect.height } };
       panel().append(ghost);
       ghost.showPopover();

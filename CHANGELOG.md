@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **A tab dragged to the pins and back stays where it was.** With a single open tab or stack, letting it go anywhere below the pins pinned it at the bottom; with several, it could land one row off. The same goes for a pin dragged to the open tabs and back, which came out as a tab.
+
 ## 0.1.49 - 2026-12-30
 - **Even spacing between closed folders.** A closed pinned folder with folders inside it no longer leaves a bigger gap below it (#292, thanks u/blondedco on Reddit for the report).
 
