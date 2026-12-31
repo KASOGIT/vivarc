@@ -740,6 +740,7 @@
     };
     field.addEventListener("keydown", (e) => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return; // the input method's own key
       if (e.key === "Enter") finish(true);
       if (e.key === "Escape") finish(false);
     });
@@ -1251,6 +1252,7 @@
     };
     field.addEventListener("keydown", (e) => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return; // the input method's own key
       if (e.key === "Enter") finish(true);
       if (e.key === "Escape") finish(false);
     });
@@ -1371,6 +1373,7 @@
     };
     field.addEventListener("keydown", (e) => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return; // the input method's own key
       if (e.key === "Enter") finish(true);
       if (e.key === "Escape") finish(false);
     });
