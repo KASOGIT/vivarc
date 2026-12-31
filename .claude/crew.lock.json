@@ -1,5 +1,5 @@
 {
-  "revision": "17c6fab98c4a01ba5accde55449fe77ba9346c4b",
+  "revision": "d708fab3f568b01028cba3cbe2c228e4c49042f0",
   "files": {
     ".claude/agents/architecture-planner.md": "af1ea3b897236bab99ffc3287c66c4677ef69c708d0ebd7918664d9ee851fc76",
     ".claude/agents/code-reviewer.md": "e83e6246efba8ca6deb086af5f2f9631b49323c23fc82bacef7b498e4f8a80ed",
@@ -20,9 +20,9 @@
     ".claude/skills/feature/cloud.md": "0561e4f523dbbb2c1cf86bc37be75a66570d465a90f3517a557a459a6ccf2c16",
     ".claude/skills/feature/design.md": "aca546b200161d7587012e680ffdbaf2f06c8e25db6034470d072c707fca85c8",
     ".claude/skills/feature/infra.md": "c57e23d9ee274eefa507bfa0ad701f9957cb71603aebb1578a1954ce3bb4f54b",
-    ".claude/skills/feature/pr.md": "3e67ff72fe286699202b6416236803ff3417d91de16cdcff9a639f2220aef9f8",
+    ".claude/skills/feature/pr.md": "730b1172da1210b8b5d461037655d89850f980cf38af1b69966b22895caee68a",
     ".claude/skills/feature/reader.md": "6d038ef224713687cf24aa87d6e8a70aed226fc073e4b40e66a97d829ed19a41",
-    ".claude/skills/feature/risk.md": "57b2849b0fb9179b4b5aabf3e70342ad30469015823534f1e965b66754aeada9",
+    ".claude/skills/feature/risk.md": "86b22554f8b23dcaaf9753f0c6b3271b4759d8fe41eb51e7621d8741aa069d96",
     ".claude/skills/feature/viewer.md": "a2d17a626bf0f34ac6e06981ab478c43f171402dfdcfd3685af437820c6167cd",
     ".claude/skills/research/SKILL.md": "3ccb9ddf8c927e20631ac26df80ade5b3aa8a1c86a9596cbee16a96770b5a5c2",
     ".claude/skills/review/SKILL.md": "365c98ac34542deea6b7b2d845f51165da5c0ae86eb26cfeb37fb210ce39a8dd",
