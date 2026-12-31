@@ -13,7 +13,7 @@ Open it ready for review, unless one of these holds. Then it is a draft, and the
 - the reader is a product person (reader.md);
 - the project `CLAUDE.md` or the developer asks for drafts.
 
-What only a person can confirm (a real answer of an external service, production data) is not a draft reason: the reviewer rates it 3 and names it. Nor is a sensitive change, which has its own label. A person is only told about a PR that is ready.
+What only a person can confirm (a real answer of an external service, production data) is not a draft reason: the reviewer weighs it in the level and names it. Nor is a sensitive change, which has its own label. A person is only told about a PR that is ready.
 
 ## Merge risk
 
