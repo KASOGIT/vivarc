@@ -221,6 +221,7 @@
     describe(results.length > 0);
   };
   const onSearchKey = (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // the input method's own key
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!search.value.trim() || !(step || e.key === "Enter")) return;
     e.preventDefault();
