@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **A tab dragged to the pins and back stays where it was.** With a single open tab or stack, letting it go anywhere below the pins pinned it at the bottom; with several, it could land one row off. The same goes for a pin dragged to the open tabs and back, which came out as a tab.
+- **The command bar works with input methods** (Chinese, Japanese and others). Enter confirms the characters you are composing and searches only when you press it again, the arrows and Escape go to the input method, and the address completion no longer rewrites text you are still composing (#294, thanks @enjoywriting for the report).
 
 ## 0.1.49 - 2026-12-30
 - **Even spacing between closed folders.** A closed pinned folder with folders inside it no longer leaves a bigger gap below it (#292, thanks u/blondedco on Reddit for the report).
