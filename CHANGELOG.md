@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
-- **A tab dragged to the pins and back stays where it was.** With a single open tab or stack, letting it go anywhere below the pins pinned it at the bottom; with several, it could land one row off. The same goes for a pin dragged to the open tabs and back, which came out as a tab.
-- **The command bar works with input methods** (Chinese, Japanese and others). Enter confirms the characters you are composing and searches only when you press it again, the arrows and Escape go to the input method, and the address completion no longer rewrites text you are still composing (#294, thanks @enjoywriting for the report).
-- **So do the name fields in the sidebar and the search in Vivarc Settings.** A pin, folder, stack, space or new profile takes its name only when you press Enter again after confirming the characters, and Escape while composing no longer cancels the rename. In the settings search, Enter and the arrows go to the input method first.
+## 0.1.50 - 2026-12-31
+- **A tab dragged to the pins and back stays where it was.** With a single open tab or stack, letting it go anywhere below the pins pinned it at the bottom; with several, it could land one row off. The same goes for a pin dragged to the open tabs and back, which came out as a tab (#290).
+- **The command bar works with input methods** (Chinese, Japanese and others). Enter confirms the characters you are composing and searches only when you press it again, the arrows and Escape go to the input method, and the address completion no longer rewrites text you are still composing (#294, #296, thanks @enjoywriting for the report).
+- **So do the name fields in the sidebar and the search in Vivarc Settings.** A pin, folder, stack, space or new profile takes its name only when you press Enter again after confirming the characters, and Escape while composing no longer cancels the rename. In the settings search, Enter and the arrows go to the input method first (#297).
 
 ## 0.1.49 - 2026-12-30
 - **Even spacing between closed folders.** A closed pinned folder with folders inside it no longer leaves a bigger gap below it (#292, thanks u/blondedco on Reddit for the report).
