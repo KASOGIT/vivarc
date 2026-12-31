@@ -98,7 +98,7 @@ function load({ version, startUrl, saved = {}, peekInstalled } = {}) {
     headings: () => all('vm-set-section-title').map(n => n.textContent),
     row: (label) => all('vm-set-row').find(n => text(n, 'vm-set-label') === label),
     type: (query) => { search().value = query; search().fire('input'); },
-    key: (key, on = search()) => on.fire('keydown', { key }),
+    key: (key, on = search(), more = {}) => on.fire('keydown', { key, ...more }),
     results: () => all('vm-set-result').map(n => [text(n, 'vm-set-result-name'), text(n, 'vm-set-result-place')].join(' | ')),
     picked: () => all('vm-set-result').filter(n => hasClass(n, 'sel')).map(n => text(n, 'vm-set-result-name')),
   };
@@ -234,6 +234,20 @@ test('the arrows pick a result, and Enter opens its pane on that row', () => {
   assert.deepEqual(ui.all('vm-set-flash'), [row]);
   assert.equal(ui.scrolled.at(-1), row);
   assert.equal(ui.focused(), row.querySelector('input'));
+});
+
+// What Chromium sends for a key the input method handles: keyCode 229, and isComposing from the second key on.
+test('Enter and the arrows belong to the input method while it composes', () => {
+  for (const composition of [{ isComposing: true, keyCode: 229 }, { isComposing: false, keyCode: 229 }]) {
+    const ui = load();
+    ui.open();
+    ui.type('close');
+    for (const key of ['ArrowDown', 'Enter']) assert.equal(ui.key(key, ui.search(), composition), false, `${key} is left to the input method`);
+    assert.deepEqual(ui.picked(), ['Back closes opened tabs']);
+    assert.deepEqual([ui.shown(), ui.all('vm-set-flash')], ['Appearance', []]);
+    ui.key('Enter', ui.search(), { isComposing: false, keyCode: 13 });
+    assert.deepEqual([ui.shown(), ui.all('vm-set-flash')], ['Tabs', [ui.row('Back closes opened tabs')]]);
+  }
 });
 
 test('clicking a result opens it too', () => {
