@@ -3,6 +3,9 @@
 ## Unreleased
 - **A tab dragged to the pins and back stays where it was.** With a single open tab or stack, letting it go anywhere below the pins pinned it at the bottom; with several, it could land one row off. The same goes for a pin dragged to the open tabs and back, which came out as a tab.
 
+## 0.1.49 - 2026-12-30
+- **Even spacing between closed folders.** A closed pinned folder with folders inside it no longer leaves a bigger gap below it (#292, thanks u/blondedco on Reddit for the report).
+
 ## 0.1.48 - 2026-12-28
 - **Smaller favorites, closer to the address field.** Tiles and their icons are smaller at every density, so five fit on a row at the usual sidebar width, and the first row sits as far below the address field as from the next row (#285).
 - **A small gap around groups**: two groups side by side no longer touch (#285).

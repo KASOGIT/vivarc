@@ -8,11 +8,11 @@ When `command -v hunk` finds nothing, or the installed Hunk has no `--web` (`hun
 
 1. `hunk session open --repo . --no-open` prints the URL of a review that is already running: reuse it. Never reload it or start a second one. `hunk session get --repo . --json` gives its title, `<repo> <target>`: when the target is not the merge base, add one line that says what the page shows. When several match, the error lists their ids and titles: use the one on the merge base or the base branch, else the first, with its id instead of `--repo .` in every command.
 2. When it finds none, start `hunk diff "$(git merge-base <base branch> HEAD)" --web` once, with the Bash tool's `run_in_background`. It stays in the foreground until it is killed, so never wait for it to end: read the URL from the first line of its output.
-3. The report gets the line `Review: <url>`, after the learnings and before any draft PR and its question. If no URL comes, that line gives the error instead, and the report goes on.
+3. The report gets the line `Review: <url>`, after the learnings and before any PR and its question. If no URL comes, that line gives the error instead, and the report goes on.
 
 ## `ask`
 
-Open nothing yet. The report ends with "Open the review in Hunk? (yes/no)", before the draft PR question when there is one. After a yes, do the `auto` steps and answer with the `Review: <url>` line. This answer comes after the report, as does the comment loop below.
+Open nothing yet. The report ends with "Open the review in Hunk? (yes/no)", before the PR question when there is one. After a yes, do the `auto` steps and answer with the `Review: <url>` line. This answer comes after the report, as does the comment loop below.
 
 ## Agent notes
 
