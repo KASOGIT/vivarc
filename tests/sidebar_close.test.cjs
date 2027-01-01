@@ -30,7 +30,7 @@ const PINNED = { id: '3', parentId: '2', index: 0, title: 'Docs', url: 'https://
 // The sidebar over a small browser. open: its tabs, {id, accessed, active, asleep, pin, url}; pin: the tab is the one of
 // the pinned link. Closing the active tab gives the focus to its neighbour, as Chromium does, and a tab that gets the
 // focus wakes up.
-async function sidebar(open, { spaces = [] } = {}) {
+async function sidebar(open, { spaces = [], asks } = {}) {
   const nodes = [], timers = [], events = [], woken = [];
   const element = () => {
     const own = {
@@ -48,6 +48,8 @@ async function sidebar(open, { spaces = [] } = {}) {
     return node;
   };
   let tabs = [];
+  let leave = null;
+  const answers = new Set();
   const focus = (id) => {
     for (const t of tabs) t.active = t.id === id;
     const tab = tabs.find((t) => t.id === id);
@@ -64,6 +66,12 @@ async function sidebar(open, { spaces = [] } = {}) {
         return { id };
       },
       remove: async (ids) => {
+        // The page asks "Leave site?": Chromium shows it again, and the remove settles only if you leave.
+        if ([].concat(ids).includes(asks)) {
+          tabs = tabs.filter((t) => t.id === asks || ![].concat(ids).includes(t.id));
+          focus(asks);
+          await new Promise((left) => { leave = left; });
+        }
         const gone = [].concat(ids), at = tabs.findIndex((t) => t.active), wasActive = gone.includes(tabs[at]?.id);
         const next = tabs.slice(at + 1).find((t) => !gone.includes(t.id)) ?? tabs.slice(0, at).findLast((t) => !gone.includes(t.id));
         tabs = tabs.filter((t) => !gone.includes(t.id));
@@ -92,13 +100,15 @@ async function sidebar(open, { spaces = [] } = {}) {
   chrome.extension = { getBackgroundPage: () => ({ webpackChunkgapp_browser_react: { push: ([, , run]) => run(load) } }) };
   const pageList = (pages) => ({ size: pages.length, first: () => pages[0], [Symbol.iterator]: () => pages[Symbol.iterator]() });
   const page = (id) => { const { active, pinned, windowId } = tabs.find((t) => t.id === id); return { id, active, pinned, windowId }; };
-  const vivaldi = loose({ prefs: loose({ get: async () => ({ value: plain(spaces) }) }) });
+  const vivaldi = loose({ prefs: loose({ get: async () => ({ value: plain(spaces) }) }),
+    tabsPrivate: loose({ onBeforeUnloadDialogClosed: { addListener: (fn) => answers.add(fn), removeListener: (fn) => answers.delete(fn) } }) });
   const strip = element(), container = element();
   strip.parentElement = container;
   container.children = [strip];
   container.querySelector = () => strip;
   const leaving = [];
-  const window = loose({ addEventListener: (type, fn) => { if (type === 'pagehide') leaving.push(fn); }, dispatchEvent: (event) => events.push(event.type), innerHeight: 800, vivaldiWindowId: 1 });
+  const on = {};
+  const window = loose({ addEventListener: (type, fn) => { on[type] = fn; if (type === 'pagehide') leaving.push(fn); }, dispatchEvent: (event) => events.push(event.type), innerHeight: 800, vivaldiWindowId: 1 });
   window.__vm = loose({
     config: { spaceFolderTitle: 'Vivarc' }, ready: Promise.resolve(true),
     store: { get: async (_key, fallback) => fallback, set: async () => {} },
@@ -112,7 +122,7 @@ async function sidebar(open, { spaces = [] } = {}) {
     MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} }, BroadcastChannel: class { postMessage() {} },
     CustomEvent: class { constructor(type) { this.type = type; } },
   });
-  for (const name of ['07-workspaces.js', '08-pins.js', '09-drag.js', '09-keyed.js', '09-stacks.js']) vm.runInContext(src(name), context);
+  for (const name of ['07-workspaces.js', '08-pins.js', '09-drag.js', '09-keyed.js', '09-stacks.js', '09-duplicates.js']) vm.runInContext(src(name), context);
   const { PIN, HOME } = window.__vm.pins;
   tabs = open.map(({ id, accessed = 0, active = false, asleep = false, pin = false, space, pinned = false, windowId = 1, url = `https://${id}.example/` }, index) => ({
     id, index, windowId, pinned, url, title: String(id), status: 'complete', active, discarded: asleep, lastAccessed: accessed,
@@ -131,6 +141,16 @@ async function sidebar(open, { spaces = [] } = {}) {
   const buttons = (node) => node.children.filter((n) => has(n, 'vm-act'));
   return {
     row, click, buttons, woken, vivaldiClosed,
+    answer: async (id, leaves) => {
+      for (const fn of [...answers]) fn(1, id, leaves);
+      if (leaves) leave();
+      for (let i = 0; i < 10; i += 1) await flush();
+    },
+    browse: (id, url) => { tabs.find((t) => t.id === id).url = url; },
+    clearTabs: async () => { on['vm-clear-tabs'](); for (let i = 0; i < 10; i += 1) await flush(); },
+    closeTabs: (ids) => window.__vm.closeTabs(ids),
+    closeDuplicates: () => window.__vm.closeDuplicateTabs(),
+    listening: () => answers.size,
     leave: () => leaving.forEach((fn) => fn()),
     cmdW: async (...ids) => { await actions.closePage(pageList(ids.map(page))); for (let i = 0; i < 10; i += 1) await flush(); },
     closeOne: async (id) => { await actions.closePage(page(id)); for (let i = 0; i < 10; i += 1) await flush(); },
@@ -214,6 +234,78 @@ test('Vivaldi closes by itself several tabs, a tab you are not on, and a tab of 
     await ui.cmdW(...ids);
     assert.deepEqual([ui.vivaldiClosed, ui.left()], [[ids], [1, 2, 3].filter((id) => !ids.includes(id))], `${ids} in window ${other}`);
   }
+});
+
+test('staying on the last awake page takes back the new tab, and the command bar stays closed', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20, asleep: true }, { id: 2, accessed: 30, active: true }], { asks: 2 });
+  await ui.close(2);
+  await ui.answer(2, false);
+  assert.deepEqual([ui.active(), ui.left(), ui.woken, ui.barOpened()], [2, [1, 2], [], 0]);
+});
+
+test('leaving the last awake page keeps the new tab, with the command bar', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20, asleep: true }, { id: 2, accessed: 30, active: true }], { asks: 2 });
+  await ui.close(2);
+  await ui.answer(2, true);
+  assert.deepEqual([ui.active(), ui.left(), ui.woken, ui.barOpened()], ['new', [1, 'new'], [], 1]);
+});
+
+test('staying keeps the new tab once it shows a page', async () => {
+  const ui = await sidebar([{ id: 2, active: true }], { asks: 2 });
+  await ui.close(2);
+  ui.browse('new', 'https://typed.example/');
+  await ui.answer(2, false);
+  assert.deepEqual(ui.left(), [2, 'new']);
+});
+
+test('staying keeps the blank tab that was already there', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20, url: 'chrome://newtab/' }, { id: 2, accessed: 30, active: true }], { asks: 2 });
+  await ui.close(2);
+  await ui.answer(2, false);
+  assert.deepEqual([ui.left(), ui.barOpened()], [[1, 2], 0]);
+});
+
+test('staying on another page says nothing about the one that closes', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20, asleep: true }, { id: 2, accessed: 30, active: true }], { asks: 2 });
+  await ui.close(2);
+  await ui.answer(1, false);
+  assert.deepEqual(ui.left(), [1, 2, 'new']);
+  await ui.answer(2, true);
+  assert.deepEqual([ui.active(), ui.left(), ui.barOpened()], ['new', [1, 'new'], 1]);
+});
+
+test('a close ends when you stay, says so, and stops listening', async () => {
+  for (const leaves of [false, true]) {
+    const ui = await sidebar([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, active: true }], { asks: 2 });
+    let closed = 'waiting';
+    ui.closeTabs(2).then((done) => { closed = done; });
+    for (let i = 0; i < 10; i += 1) await new Promise((done) => setImmediate(done));
+    await ui.answer(2, leaves);
+    assert.deepEqual([closed, ui.listening()], [leaves, 0]);
+  }
+});
+
+test('clearing the tabs and staying on one leaves no new tab', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, active: true }], { asks: 2 });
+  await ui.clearTabs();
+  await ui.answer(2, false);
+  assert.deepEqual([ui.active(), ui.left()], [2, [2]]);
+});
+
+test('clearing every tab lands on one new tab with the command bar', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, active: true }]);
+  await ui.clearTabs();
+  assert.deepEqual([ui.active(), ui.left(), ui.barOpened()], ['new', ['new'], 1]);
+});
+
+test('closing duplicates gives no count when you stay on one', async () => {
+  const same = 'https://same.example/';
+  const ui = await sidebar([{ id: 1, accessed: 20, url: same }, { id: 2, accessed: 10, url: same }, { id: 3, accessed: 40, active: true }], { asks: 2 });
+  let count = 'waiting';
+  ui.closeDuplicates().then((n) => { count = n; });
+  for (let i = 0; i < 10; i += 1) await new Promise((done) => setImmediate(done));
+  await ui.answer(2, false);
+  assert.equal(count, undefined);
 });
 
 test('a window that closes gives the close back to Vivaldi', async () => {

@@ -38,7 +38,7 @@
   };
   const archiveTab = async (tab) => {
     await record([tab]);
-    await window.__vm.closeTabs(tab.id);
+    return window.__vm.closeTabs(tab.id);
   };
   const restore = async (entry) => {
     await window.__vm.reopenInSpace(entry.url, entry.space);

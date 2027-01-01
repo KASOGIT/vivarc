@@ -222,8 +222,7 @@
     { label: "Close Tab", words: "quit remove", tab: true, run: (tab) => (window.__vm.closeTabs ? window.__vm.closeTabs(tab.id) : chrome.tabs.remove(tab.id)) },
     { label: "Reopen Closed Tab", words: "restore undo", run: () => chrome.sessions.restore() },
     { label: "Archive Tab", words: "archive stash", tab: true, when: (tab) => !tab.incognito, run: async (tab) => {
-      await window.__vm.archive.archiveTab(tab);
-      toast("Archived Tab");
+      if (await window.__vm.archive.archiveTab(tab)) toast("Archived Tab");
     } },
     { label: "View Archived Tabs", words: "archived archive history restore", mode: ARCHIVED },
     { label: "Always Open This Site Here", words: "always route link rule site space", tab: true,
@@ -367,7 +366,8 @@
     return removeBlank && blank != null ? removeBlankTab(blank) : Promise.resolve();
   };
   // The blank tab the bar was opened for is closed, unless it is all its space has: closing it would leave the space
-  // empty and Vivaldi would hand the window to another space's tab (an empty space opens the bar, #89).
+  // empty and Vivaldi would hand the window to another space's tab (an empty space opens the bar, #89). Nor while it is
+  // on screen with every other tab asleep: closing it would wake one.
   const removeBlankTab = async (id) => {
     try {
       const tab = await chrome.tabs.get(id);
@@ -375,7 +375,7 @@
       const space = window.__vm.workspaces?.of(tab) ?? 0;
       const others = (await chrome.tabs.query({ windowId: tab.windowId }))
         .filter((t) => t.id !== id && (window.__vm.workspaces?.of(t) ?? 0) === space);
-      if (others.length) await chrome.tabs.remove(id);
+      if (others.length && !(tab.active && others.every((t) => t.discarded))) await chrome.tabs.remove(id);
     } catch (_) {}
   };
 
@@ -694,7 +694,8 @@
       return false;
     }
     if (!window.__vm.cssLoaded || window.__vm.settings.isOpen?.()) return false;
-    if (bar) { targetTab = tabId; return true; }
+    // Asked for again while it is up: it keeps the blank tab it opened on.
+    if (bar) { targetTab = tabId ?? newTab; return true; }
     targetTab = tabId;
     mode = null;
     computedFor = null;
@@ -795,5 +796,7 @@
     close(false);
     chrome.tabs.update(tabId, { active: true }).catch(() => {});
   });
+  // That blank tab can also go by itself: the page it was to replace asked "Leave site?" and the user stayed.
+  chrome.tabs.onRemoved.addListener((tabId) => { if (bar && newTab === tabId) close(false); });
   console.log("[vivarc] command bar started");
 })();

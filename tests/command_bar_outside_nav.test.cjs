@@ -35,6 +35,48 @@ test('a page loading in another tab leaves the bar open', async () => {
   assert.deepEqual(leaves, []);
 });
 
+test('the bar closes with the blank tab it opened on, and no other tab', async () => {
+  const { calls, leaves, bar } = await barOnNewBlankTab();
+  await calls.onRemoved?.(21, {});
+  assert.deepEqual(leaves, []);
+  await calls.onRemoved?.(20, {});
+  await flush();
+  assert.deepEqual(leaves, [bar]);
+});
+
+// After closing the last awake tab, the new blank tab opens the bar by itself, then the close asks for the bar too.
+const askedAgain = async (others) => {
+  const env = await barOnNewBlankTab();
+  const blank = { id: 20, windowId: 1, active: true, url: 'chrome://newtab/' };
+  Object.assign(env.context.chrome.tabs, { get: async () => blank, query: async () => [blank, ...others] });
+  await env.context.openBar();
+  const input = env.context.nodes.find(n => n.tag === 'input');
+  const press = async (key) => { await input.events.keydown({ key, preventDefault() {} }); await flush(); await flush(); };
+  return { ...env, input, press };
+};
+
+test('asked for again, the bar still loads the address in the blank tab it opened on', async () => {
+  const { calls, input, press } = await askedAgain([]);
+  input.value = 'https://typed.example/';
+  await input.events.input();
+  await flush();
+  await press('Enter');
+  assert.deepEqual(calls.navigation.map(n => [n.id, n.url]), [[20, 'https://typed.example/']]);
+});
+
+test('Escape keeps the blank tab on screen when every other tab is asleep: closing it would wake one', async () => {
+  const asleep = { id: 5, windowId: 1, url: 'https://asleep.example/', discarded: true };
+  const { calls, press } = await askedAgain([asleep]);
+  await press('Escape');
+  assert.equal(calls.removed, undefined);
+});
+
+test('Escape closes the blank tab when another tab is awake', async () => {
+  const { calls, press } = await askedAgain([{ id: 5, windowId: 1, url: 'https://awake.example/' }]);
+  await press('Escape');
+  assert.deepEqual(calls.removed, [20]);
+});
+
 test('the blank tab staying blank leaves the bar open', async () => {
   const { calls, leaves } = await barOnNewBlankTab();
   await calls.onUpdated?.(20, { status: 'complete' }, { id: 20, windowId: 1, active: false, url: 'chrome://newtab/' });
