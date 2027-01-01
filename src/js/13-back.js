@@ -1,5 +1,6 @@
 // Arc's Back on an opened tab: when a link opened the tab (target=_blank, window.open, Cmd+click) and the tab has
-// no page to go back to, Back closes it and returns to the tab the link was on. Vivaldi does nothing there.
+// no page to go back to, Back closes it and returns to the tab the link was on, unless that one is asleep. Vivaldi does
+// nothing there.
 // Back reaches Vivarc three ways: the toolbar button (disabled, so its click falls through to the toolbar, see
 // vivarc.css), Vivaldi's Back shortcut, and its Back mouse gesture. The rocker gesture is not covered: Vivaldi can map
 // it to another command. Neither is a trackpad swipe: Chromium handles it without asking Vivaldi, and with no page to
@@ -77,6 +78,8 @@
     if (!shouldClose({ tab, source, noHistory: history, kept: kept(tab) })) return;
     if (check && !(await check(tab))) return;
     closing.add(tabId);
+    // The page is asleep: a close never wakes one, so it goes where any other close does.
+    if (source.discarded) { window.__vm.closeTabs(tabId).finally(() => closing.delete(tabId)); return; }
     chrome.tabs.update(source.id, { active: true }, () => {
       void chrome.runtime.lastError;
       chrome.tabs.remove(tabId, () => { void chrome.runtime.lastError; closing.delete(tabId); });
