@@ -90,6 +90,24 @@ class WhichSpace(unittest.TestCase):
         tabs = [tab(1, 5, active=True), tab(2, 7)]
         self.assertIsNone(js("workspaces.landing(tabs, [2])", tabs=tabs))
 
+    def test_closing_the_active_tab_passes_over_a_sleeping_tab_used_more_recently(self):
+        asleep = {**tab(2, 5, accessed=30), "discarded": True}
+        tabs = [tab(1, 5, accessed=10), asleep, tab(3, 5, active=True, accessed=40)]
+        self.assertEqual(js("workspaces.successor(tabs, [3])", tabs=tabs)["id"], 1)
+        self.assertIsNone(js("workspaces.landing(tabs, [3])", tabs=tabs))
+
+    def test_closing_the_last_awake_page_wakes_none_and_asks_for_a_new_landing_tab(self):
+        asleep = {**tab(2, 5, accessed=30), "discarded": True}
+        tabs = [asleep, tab(3, 5, active=True, accessed=40), tab(4, 7, accessed=50)]
+        self.assertIsNone(js("workspaces.successor(tabs, [3])", tabs=tabs))
+        self.assertEqual(js("workspaces.landing(tabs, [3])", tabs=tabs), {"create": True})
+
+    def test_closing_the_last_awake_page_lands_on_the_blank_tab_not_on_a_sleeping_page(self):
+        blank = {**tab(1, 5, accessed=10), "url": "vivaldi://vivaldi-webui/startpage"}
+        asleep = {**tab(2, 5, accessed=30), "discarded": True}
+        tabs = [blank, asleep, tab(3, 5, active=True, accessed=40)]
+        self.assertEqual(js("workspaces.landing(tabs, [3])?.tab?.id ?? null", tabs=tabs), 1)
+
     def test_a_tab_belongs_to_the_workspace_vivaldi_stored_in_its_data(self):
         self.assertEqual(js("workspaces.of(t)", t=tab(1, WORK["id"])), WORK["id"])
 
