@@ -56,7 +56,7 @@ async function sidebar(open, { spaces = [] } = {}) {
   const chrome = loose({
     tabs: loose({
       query: async () => plain(tabs), get: async (id) => plain(tabs.find((t) => t.id === id)),
-      update: async (id, change) => { if (change.active) focus(id); },
+      update: async (id, change) => { if (change.url) tabs.find((t) => t.id === id).url = change.url; if (change.active) focus(id); },
       create: async () => {
         const id = 'new';
         tabs.push({ id, index: tabs.length, windowId: 1, url: 'chrome://newtab/', title: '', vivExtData: tabs.find((t) => t.active).vivExtData });
@@ -114,6 +114,7 @@ async function sidebar(open, { spaces = [] } = {}) {
     close: (id) => click(buttons(row(id)).at(-1)),
     active: () => tabs.find((t) => t.active)?.id,
     left: () => tabs.map((t) => t.id),
+    url: (id) => tabs.find((t) => t.id === id)?.url,
     barOpened: () => events.filter((type) => type === 'vm-open-command-bar').length,
   };
 }
@@ -169,10 +170,28 @@ test('the button of a pin closes its tab on its own page and deep in another one
   }
 });
 
+test('with no space known, a tab that still names one counts like the others', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20, space: 5 }, { id: 2, accessed: 30, space: 5, asleep: true }, { id: 3, accessed: 40, active: true }]);
+  await ui.close(3);
+  assert.deepEqual([ui.active(), ui.left(), ui.woken, ui.barOpened()], [1, [1, 2], [], 0]);
+});
+
+test('a cross closes a tab or removes a closed pin, a dash closes the tab of a pin', async () => {
+  const icon = (ui, id) => ui.buttons(ui.row(id))[0].innerHTML;
+  const open = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: PINNED.url }]);
+  const closed = await sidebar([{ id: 1, active: true }]);
+  assert.match(icon(open, 1), /^<svg/);
+  assert.match(icon(open, 'pin'), /^<svg/);
+  assert.notEqual(icon(open, 'pin'), icon(open, 1));
+  assert.equal(icon(closed, 'pin'), icon(closed, 1));
+});
+
 test('the icon of a pin that left its page takes it back, and only then', async () => {
   const backOf = (row) => row.children[0].children.find((n) => n.title === 'Back to pinned page');
   const away = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: 'https://elsewhere.example/a' }]);
-  assert.ok(backOf(away.row('pin')), 'on the icon');
+  await away.click(backOf(away.row('pin')));
+  assert.equal(away.url(2), PINNED.url);
+  assert.deepEqual(away.left(), [1, 2]);
   const home = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: PINNED.url }]);
   assert.equal(backOf(home.row('pin')), undefined);
 });

@@ -540,6 +540,20 @@ test('only the main button lifts, and not from a row\'s own buttons', () => {
   assert.equal(ui.engine.active(), true);
 });
 
+test('the icon of a pin that left its page still lifts the row, though it is a button', () => {
+  const ui = load();
+  const row = new Node('e'), icon = new Node('i'), button = new Node('x');
+  icon.names.add('vm-home');
+  button.names.add('vm-act');
+  icon.append(button);
+  row.append(icon);
+  ui.panel.append(row);
+  ui.engine.source(row, { id: 'e' });
+  row.fire('pointerdown', { clientX: 50, clientY: 118, pointerId: 1, button: 0, isPrimary: true, target: button });
+  ui.move(200);
+  assert.equal(ui.engine.active(), true);
+});
+
 test('the box of a stack stays while one of its tabs is dragged in it, and goes when the tab leaves', () => {
   const ui = load({ stack: true });
   ui.press('c', 190);
