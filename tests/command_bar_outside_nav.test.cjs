@@ -35,6 +35,15 @@ test('a page loading in another tab leaves the bar open', async () => {
   assert.deepEqual(leaves, []);
 });
 
+test('the bar closes with the blank tab it opened on, and no other tab', async () => {
+  const { calls, leaves, bar } = await barOnNewBlankTab();
+  await calls.onRemoved?.(21, {});
+  assert.deepEqual(leaves, []);
+  await calls.onRemoved?.(20, {});
+  await flush();
+  assert.deepEqual(leaves, [bar]);
+});
+
 test('the blank tab staying blank leaves the bar open', async () => {
   const { calls, leaves } = await barOnNewBlankTab();
   await calls.onUpdated?.(20, { status: 'complete' }, { id: 20, windowId: 1, active: false, url: 'chrome://newtab/' });

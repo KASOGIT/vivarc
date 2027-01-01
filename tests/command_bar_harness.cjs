@@ -16,7 +16,7 @@ function setup({ incognito = false, missing = false, suggestUrl = 'https://chose
       create: async opts => calls.navigation.push({ ...opts }), update: async (id, opts) => calls.navigation.push({ id, ...opts }),
       query: async () => [], onCreated: { addListener(fn) { calls.onCreated = fn; } }, onActivated: { addListener(fn) { calls.onActivated = fn; } },
       onReplaced: { addListener(fn) { calls.onReplaced = fn; } },
-      onUpdated: { addListener(fn) { calls.onUpdated = fn; } }, remove: async id => (calls.removed ||= []).push(id),
+      onUpdated: { addListener(fn) { calls.onUpdated = fn; } }, onRemoved: { addListener(fn) { calls.onRemoved = fn; } }, remove: async id => (calls.removed ||= []).push(id),
     }, bookmarks: { search: async () => [] }, history: { search: async () => [] } },
     vivaldi: { searchEngines: {
       getTemplateUrls: async () => reply,

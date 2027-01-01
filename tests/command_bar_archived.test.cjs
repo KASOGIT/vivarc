@@ -9,7 +9,7 @@ const ENTRIES = [
   { url: 'https://docs.test/guide', title: 'Docs guide', space: 0, at: 2 },
 ];
 
-async function bar(entries = ENTRIES) {
+async function bar(entries = ENTRIES, archived = true) {
   const env = setup();
   env.reply.templateUrls = [];
   env.context.chrome.tabs.query = async () => [PAGE];
@@ -17,7 +17,7 @@ async function bar(entries = ENTRIES) {
   env.context.window.__vm.archive = {
     list: async () => entries.map(e => ({ ...e })),
     restore: async (e) => calls.restore.push(e),
-    archiveTab: async (tab) => calls.archiveTab.push(tab.id),
+    archiveTab: async (tab) => { calls.archiveTab.push(tab.id); return archived; },
   };
   const input = await loadBar(env.context);
   await flush();
@@ -112,6 +112,14 @@ test('Archive Tab archives the page behind the bar and toasts', async () => {
   await b.press('Enter');
   assert.deepEqual(b.calls.archiveTab, [5]);
   assert.deepEqual(b.toasts, ['Archived Tab']);
+});
+
+test('Archive Tab says nothing when you stay on the page', async () => {
+  const b = await bar(ENTRIES, false);
+  await b.type('archive');
+  await b.arrowTo('Archive Tab');
+  await b.press('Enter');
+  assert.deepEqual(b.toasts, []);
 });
 
 test('typing "copy" still lists Copy Current URL, Copy Clean Link and Duplicate Tab', async () => {
