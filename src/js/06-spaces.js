@@ -23,18 +23,22 @@
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   };
 
-  // The profile modifiers (Cmd+Ctrl on macOS, Ctrl+Alt+Shift on Windows) plus one other key: that key, or null.
+  const split = (combo) => String(combo).toLowerCase().split("+").map((k) => k.trim()).filter(Boolean);
+
+  // The profile modifiers (Cmd+Ctrl on macOS, Ctrl+Alt+Shift on Windows, Alt+Shift on Linux) plus one other key: that
+  // key, or null.
   const keyWithMods = (combo) => {
-    const split = (s) => String(s).toLowerCase().split("+").map((k) => k.trim()).filter(Boolean);
     const mods = split(window.__vm.keys?.profileMods || "ctrl+meta");
     const keys = split(combo);
     const rest = keys.filter((k) => !mods.includes(k));
     return keys.length === mods.length + 1 && rest.length === 1 ? rest[0] : null;
   };
 
-  const stepOf = (combo) => ({ right: 1, left: -1 })[keyWithMods(combo)] || 0;
+  const isKey = (combo, key) => split(combo).sort().join("+") === split(key).sort().join("+");
+  const stepOf = (combo) => (isKey(combo, window.__vm.keys?.profileNext || "ctrl+meta+right") ? 1
+    : isKey(combo, window.__vm.keys?.profilePrev || "ctrl+meta+left") ? -1 : 0);
 
-  // Left/Right go to the previous/next profile that is open (wrapping; `open` lists their paths, see `presence`);
+  // The previous/next keys go to the previous/next profile that is open (wrapping; `open` lists their paths, see `presence`);
   // 1..9 opens the nth chip, open or not, unless it is the profile on screen.
   const pathForShortcut = (profiles, combo, open) => {
     const chips = profileChips(profiles);

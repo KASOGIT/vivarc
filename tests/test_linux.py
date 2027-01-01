@@ -197,14 +197,14 @@ class Flow(LinuxCase):
         write(os.path.join(self.res, "prefs_definitions.json"),
               json.dumps({"vivaldi": {"actions": {"default": [{}], "default_mac": [{}], "default_linux": [LINUX_DEFAULTS]}}}))
         self.data = os.path.join(self.tmp, "config", "vivaldi")
-        write(os.path.join(self.data, "Default", "Preferences"), json.dumps({"vivaldi": {"tabs": {"bar": {"width": 200}}}}))
+        write(os.path.join(self.data, "Default", "Preferences"), '{"vivaldi":{"tabs":{"bar":{"width":200}}}}')  # compact, as Vivaldi writes it
         write(os.path.join(self.data, "Local State"), json.dumps({"profile": {"info_cache": {"Default": {"name": "Me"}}}}))
         self.home = os.path.join(self.tmp, "home", ".vivarc")
         self.entries = os.path.join(self.tmp, "home", "applications")
         self.units = os.path.join(self.tmp, "home", "systemd")
         self.sudo_log, self.deny = os.path.join(self.tmp, "sudo.log"), os.path.join(self.tmp, "deny")
         sudo = write(os.path.join(self.tmp, "bin", "sudo"),
-                     f"#!/bin/bash\necho \"$*\" | head -1 >> '{self.sudo_log}'\n[ ! -e '{self.deny}' ] || exit 1\n"
+                     f"#!/bin/bash\necho \"$*\" >> '{self.sudo_log}'\n[ ! -e '{self.deny}' ] || exit 1\n"
                      f"chmod 755 '{self.res}'\n\"$@\"\nstatus=$?\nchmod 555 '{self.res}'\nexit $status\n", 0o755)
         p = mock.patch.dict(os.environ, {"PATH": os.path.dirname(sudo) + os.pathsep + os.environ["PATH"]})
         p.start()

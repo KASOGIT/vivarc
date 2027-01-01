@@ -22,7 +22,7 @@
       label: "Corners", hint: "Roundness of rows, menus and dialogs." },
     { key: "motion", section: "Appearance", group: "Shape and motion", type: "choice", default: "full", classPrefix: "vm-motion",
       options: [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]],
-      label: "Motion", hint: { mac: "Reduced keeps fades and drops movement. Reduce Motion in macOS settings always applies.", win: "Reduced keeps fades and drops movement. Turning off animation effects in Windows always applies." } },
+      label: "Motion", hint: { mac: "Reduced keeps fades and drops movement. Reduce Motion in macOS settings always applies.", win: "Reduced keeps fades and drops movement. Turning off animation effects in Windows always applies.", linux: "Reduced keeps fades and drops movement. Turning off animations in your desktop settings always applies." } },
     { key: "urlBar", section: "Sidebar", group: "Address", label: "URL bar", hint: "Always show the address bar. Off, it appears when you edit the address.",
       default: false, onClass: "vm-url-bar" },
     { key: "commandBarAddress", section: "Sidebar", group: "Address", label: "Edit the address in the command bar", hint: { mac: "Cmd+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.", win: "Ctrl+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar." },
@@ -93,7 +93,8 @@
   const shownRows = (schema, values) => schema.filter((s) => !s.needs || !!values[s.needs]);
 
   // A hint is one string, or { mac, win } when the text names a key or a system option.
-  const hint = (item, platform) => (typeof item.hint === "object" ? item.hint[platform] : item.hint) ?? null;
+  // Linux has the keys of Windows, so it has the Windows hint unless an entry says otherwise.
+  const hint = (item, platform) => (typeof item.hint === "object" ? item.hint[platform] ?? item.hint.win : item.hint) ?? null;
 
   // An option with no name of its own is a key held while clicking.
   const optionName = ([value, name]) => name ?? `${window.__vm.keyLabel(value)}+click`;

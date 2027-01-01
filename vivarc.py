@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vivarc: an Arc-style sidebar, command bar and theme editor for Vivaldi (macOS and Windows).
+"""Vivarc: an Arc-style sidebar, command bar and theme editor for Vivaldi (macOS, Windows and Linux).
 
     ./vivarc.py install        set everything up (Vivaldi must be closed)
     ./vivarc.py update         fetch the latest Vivarc and re-apply it (also after a Vivaldi update)
@@ -22,6 +22,7 @@ import plistlib
 import re
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -31,8 +32,6 @@ import urllib.request
 VERSION = "0.1.51"
 IS_WIN = os.name == "nt"
 IS_LINUX = sys.platform.startswith("linux")
-LINUX_APPS = ("/opt/vivaldi", "/opt/vivaldi-snapshot")
-LINUX_SANDBOXES = {}
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME_DIR = os.path.join(HOME, ".vivarc")
@@ -49,6 +48,28 @@ def _default_win_app():
     return per_user
 
 
+LINUX_APPS = ("/opt/vivaldi", "/opt/vivaldi-snapshot")  # where the .deb, the .rpm and Arch's package put it
+LINUX_SANDBOXES = {  # their files are read-only, so Vivarc cannot add itself to them
+    "Flatpak": ("/var/lib/flatpak/app/com.vivaldi.Vivaldi",
+                os.path.join(HOME, ".local", "share", "flatpak", "app", "com.vivaldi.Vivaldi")),
+    "Snap": ("/snap/vivaldi", "/var/lib/snapd/snap/vivaldi"),
+}
+
+
+def config_home():
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+
+
+def linux_app():
+    return next((app for app in LINUX_APPS if os.path.exists(os.path.join(app, "resources", "vivaldi", "window.html"))), LINUX_APPS[0])
+
+
+def linux_data_dir(app):
+    """Stable and snapshot keep separate profiles, each named after its folder in /opt."""
+    channel = "vivaldi-snapshot" if os.path.basename(app) == "vivaldi-snapshot" else "vivaldi"
+    return os.environ.get("VIVARC_DATA_DIR") or os.path.join(config_home(), channel)
+
+
 if IS_WIN:
     DEFAULT_APP = os.environ.get("VIVARC_APP") or _default_win_app()
     DEFAULT_DATA = os.environ.get("VIVARC_DATA_DIR") or os.path.join(LOCALAPPDATA, "Vivaldi", "User Data")
@@ -59,6 +80,15 @@ if IS_WIN:
     UNINSTALL_COMMAND = os.path.join(HOME_DIR, "Uninstall Vivarc.cmd")
     UNINSTALL_APP = os.path.join(START_MENU, "Uninstall Vivarc.lnk")
     LEGACY_UPDATE_COMMAND = os.path.join(HOME_DIR, "Update Vivarc.command")  # never written on Windows
+elif IS_LINUX:
+    DEFAULT_APP = os.environ.get("VIVARC_APP") or linux_app()
+    DEFAULT_DATA = linux_data_dir(DEFAULT_APP)
+    APP_ENTRIES = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "applications")
+    UPDATE_COMMAND = os.path.join(HOME_DIR, "update-vivarc.sh")
+    UPDATE_APP = os.path.join(APP_ENTRIES, "vivarc-update.desktop")
+    UNINSTALL_COMMAND = os.path.join(HOME_DIR, "uninstall-vivarc.sh")
+    UNINSTALL_APP = os.path.join(APP_ENTRIES, "vivarc-uninstall.desktop")
+    LEGACY_UPDATE_COMMAND = os.path.join(HOME_DIR, "Update Vivarc.command")  # never written on Linux
 else:
     DEFAULT_APP = os.environ.get("VIVARC_APP", "/Applications/Vivaldi.app")
     DEFAULT_DATA = os.environ.get("VIVARC_DATA_DIR", os.path.join(HOME, "Library", "Application Support", "Vivaldi"))
@@ -74,7 +104,8 @@ RELEASES_LATEST = "https://github.com/KASOGIT/vivarc/releases/latest"
 INSTALL_PS1 = "https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.ps1"
 REMINDER_LABEL = "com.vivarc.reminder"
 REMINDER_PLIST = os.path.join(HOME, "Library", "LaunchAgents", f"{REMINDER_LABEL}.plist")
-REMINDER_UNITS = os.path.join(HOME, ".config", "systemd", "user")
+REMINDER_UNITS = os.path.join(config_home(), "systemd", "user")
+REMINDER_UNIT = "vivarc-reminder"
 REMINDER_TASK = "\\Vivarc\\Reapply"
 REMIND_EVERY = 12 * 3600
 RESOURCES = "Contents/Frameworks/Vivaldi Framework.framework/Resources/vivaldi"
@@ -85,6 +116,7 @@ BLOCK = f'{BEGIN}\n<script src="vivarc.js"></script>\n{END}'
 
 # One table per platform; the JS gets the same table through the bundle config. On Windows the Win key is
 # mostly taken by the OS (Win+S, Win+T, Win+Ctrl+arrows), so Ctrl stands in for Cmd like in Arc for Windows.
+# Linux has the Windows keys, except that GNOME keeps Ctrl+Alt(+Shift)+arrows for its own workspaces.
 KEYS = {
     "mac": {
         "commandBar": "meta+t",  # freed from New Tab: the command bar listens for it itself
@@ -107,8 +139,17 @@ KEYS = {
         "tabNext": "ctrl+tab", "tabPrev": "ctrl+shift+tab",
         "editAddress": "ctrl+l",
     },
+    "linux": {
+        "commandBar": "ctrl+t",
+        "copyUrl": "ctrl+shift+c",
+        "toggleSidebar": "ctrl+s",
+        "profilePrev": "alt+shift+up", "profileNext": "alt+shift+down", "profileMods": "alt+shift",
+        "spacePrev": "alt+shift+left", "spaceNext": "alt+shift+right",
+        "spaceNew": "ctrl+alt+n",
+        "tabNext": "ctrl+tab", "tabPrev": "ctrl+shift+tab",
+        "editAddress": "ctrl+l",
+    },
 }
-KEYS["linux"] = dict(KEYS["win"])
 KEY_LABELS = {"mac": {"meta": "Cmd", "alt": "Option", "ctrl": "Ctrl", "shift": "Shift"},
               "win": {"meta": "Win", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift"},
               "linux": {"meta": "Super", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift"}}
@@ -364,36 +405,19 @@ def win_app_dir(path):
     return os.path.dirname(path) if path.lower().endswith(".exe") else path
 
 
-def linux_app():
-    return None
-
-
-def linux_data_dir(app):
-    return None
-
-
 def linux_app_dir(path):
+    """--app and VIVARC_APP take Vivaldi's folder or the command that starts it (/usr/bin/vivaldi links into the folder)."""
+    real = os.path.realpath(path)
+    return os.path.dirname(real) if os.path.isfile(real) else os.path.normpath(path)
+
+
+def linux_sandbox(app):
+    """Flatpak or Snap when `app` is inside one, or when that is the only Vivaldi here; else None."""
+    missing = not os.path.isdir(resources_dir(app))
+    for name, folders in LINUX_SANDBOXES.items():
+        if any(app.startswith(folder + os.sep) or (missing and os.path.isdir(folder)) for folder in folders):
+            return name
     return None
-
-
-def linux_vivaldi_pids(proc="/proc"):
-    return None
-
-
-def root_write(folder, files):
-    return False
-
-
-def systemctl(*args):
-    return False
-
-
-def refresh_desktop_entries():
-    return None
-
-
-def notify_send(message):
-    return False
 
 
 def resources_dir(app):
@@ -405,6 +429,8 @@ def resources_dir(app):
         if os.path.exists(os.path.join(flat, "window.html")):
             return flat
         return os.path.join(app, "unknown", "resources", "vivaldi")
+    if IS_LINUX:
+        return os.path.join(app, "resources", "vivaldi")
     return os.path.join(app, RESOURCES)
 
 
@@ -416,17 +442,44 @@ def _tasklist_has_vivaldi(output):
     return any(line.strip().lower().startswith("vivaldi.exe") for line in output.splitlines())
 
 
+def linux_vivaldi_pids(proc="/proc"):
+    """This user's browser processes. The helpers it starts (--type=...) have the same name, and so has a dead process
+    still listed until its parent collects it, which has no command line left."""
+    pids = []
+    for pid in filter(str.isdigit, os.listdir(proc)):
+        folder = os.path.join(proc, pid)
+        try:
+            if os.stat(folder).st_uid != os.getuid():
+                continue
+            with open(os.path.join(folder, "comm"), "rb") as comm, open(os.path.join(folder, "cmdline"), "rb") as cmdline:
+                name, command = comm.read().strip(), cmdline.read()
+        except OSError:  # it ended meanwhile
+            continue
+        if name == b"vivaldi-bin" and command and not re.search(rb"[\0 ]--type=", command):
+            pids.append(int(pid))
+    return sorted(pids)
+
+
 def vivaldi_running():
     if IS_WIN:
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq vivaldi.exe", "/NH"], capture_output=True, text=True,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return _tasklist_has_vivaldi(out.stdout)
+    if IS_LINUX:
+        return bool(linux_vivaldi_pids())
     return subprocess.run(["pgrep", "-x", "Vivaldi"], capture_output=True).returncode == 0
 
 
 def app_version(app):
     if IS_WIN:
         return win_version_dir(app) or "unknown"
+    if IS_LINUX:
+        try:
+            out = subprocess.run([os.path.join(app, "vivaldi-bin"), "--version"], capture_output=True, text=True)
+        except OSError:
+            return "unknown"
+        found = re.search(r"\d+(\.\d+){3}", out.stdout)
+        return found.group(0) if found else "unknown"
     out = subprocess.run(["defaults", "read", os.path.join(app, "Contents/Info"), "CFBundleShortVersionString"],
                          capture_output=True, text=True)
     return out.stdout.strip() or "unknown"
@@ -454,7 +507,7 @@ def warn(message):
 SETTINGS_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles"
 
 
-QUIT_KEYS = "Alt+F4" if IS_WIN else "Cmd+Q"
+QUIT_KEYS = "Alt+F4" if IS_WIN else "Ctrl+Q" if IS_LINUX else "Cmd+Q"
 
 
 def ask(prompt):
@@ -478,6 +531,12 @@ def quit_vivaldi():
     if IS_WIN:
         # Without /F taskkill asks the windows to close, so Vivaldi saves its session like a normal exit.
         subprocess.run(["taskkill", "/IM", "vivaldi.exe"], capture_output=True, check=False)
+    elif IS_LINUX:
+        for pid in linux_vivaldi_pids():
+            try:
+                os.kill(pid, signal.SIGTERM)  # Vivaldi saves its session on it, like when you log out
+            except ProcessLookupError:
+                pass
     else:
         subprocess.run(["osascript", "-e", 'tell application "Vivaldi" to quit'], check=False)
     for _ in range(40):
@@ -500,6 +559,9 @@ def can_write(directory):
 def check_not_root():
     if IS_WIN:
         return
+    if os.geteuid() == 0 and IS_LINUX:
+        die("Do not run Vivarc as root or with sudo: it would leave files in your home folder that only root can change.\n"
+            "Run the same command as yourself. Vivarc asks for your password when it writes into Vivaldi's folder.")
     if os.geteuid() == 0:
         die("Do not run Vivarc with sudo. It does not help (macOS asks for a separate permission, see below) "
             "and it leaves files in your home folder that only root can change.\n"
@@ -532,8 +594,17 @@ def ensure_vivaldi_closed(ask=None, quit_app=None):
 
 
 def preflight(resources, ask=None, open_settings=None):
-    """macOS only lets an app with the 'App Management' permission edit Vivaldi.app. Check before changing anything."""
+    """macOS only lets an app with the 'App Management' permission edit Vivaldi.app, and on Linux Vivaldi's folder belongs
+    to root. Check before changing anything."""
     ask, open_settings = ask or globals()["ask"], open_settings or globals()["open_settings"]
+    if IS_LINUX:
+        if not os.path.isdir(resources) or can_write(resources):
+            return
+        say(f"Vivaldi's folder belongs to root, so sudo may ask for your password. It is used only for window.html and "
+            f"vivarc.js in {resources}.")
+        if root_write(resources, []):
+            return
+        die(f"Could not get write access to {resources}. Nothing was changed.")
     if IS_WIN:
         if not os.path.isdir(resources) or can_write(resources):
             return
@@ -558,6 +629,49 @@ def preflight(resources, ask=None, open_settings=None):
         if answer.lower() == "q":
             die("Stopped. Nothing was changed.")
     die("Still no permission to modify Vivaldi. Nothing was changed. See the README troubleshooting section.")
+
+
+PYTHON3 = "/usr/bin/python3"
+# Runs as root on Linux, and does nothing else there: the files come through stdin, so root reads nothing of the user's.
+ROOT_WRITER = """
+import json, os, sys
+folder = sys.argv[1]
+if not os.access(folder, os.W_OK):
+    sys.exit(folder + " is read-only")
+for name, text in json.load(sys.stdin):
+    path = os.path.join(folder, name)
+    if text is not None:
+        temp = path + ".vivarc-tmp"
+        with open(temp, "w", encoding="utf8", newline="\\n") as f:
+            f.write(text)
+        os.chmod(temp, 0o644)
+        os.replace(temp, path)
+    elif os.path.exists(path):
+        os.remove(path)
+"""
+
+
+def root_write(folder, files):
+    """Linux: change_ui's work through sudo. True when it was done; with no files it only checks that it can be."""
+    sudo = shutil.which("sudo")
+    if not sudo:
+        say("sudo is not installed, and Vivarc needs it to write into a folder that belongs to root.")
+        return False
+    return subprocess.run([sudo, PYTHON3, "-I", "-c", ROOT_WRITER, folder], input=json.dumps(files), text=True).returncode == 0
+
+
+def change_ui(resources, files):
+    """Write (name, text) pairs into Vivaldi's own folder, in order; a text of None removes the file."""
+    if IS_LINUX and not can_write(resources):
+        if not root_write(resources, files):
+            raise PermissionError(f"Could not write into {resources}.")
+        return
+    for name, text in files:
+        path = os.path.join(resources, name)
+        if text is not None:
+            write_atomic(path, text)
+        elif os.path.exists(path):
+            os.remove(path)
 
 
 def write_atomic(path, text):
@@ -607,8 +721,7 @@ def fetch_peek():
 
 def default_actions(resources):
     defs = read_json(os.path.join(resources, "prefs_definitions.json"))["vivaldi"]["actions"]
-    key = {"Darwin": "default_mac", "Linux": "default_linux"}.get(platform.system(), "default")
-    return defs[key]
+    return defs[{"mac": "default_mac", "linux": "default_linux"}.get(PLATFORM, "default")]
 
 
 def sync_guide():
@@ -617,7 +730,7 @@ def sync_guide():
     shutil.copy2(os.path.join(HERE, "src/start/index.html"), start_dir)
 
 
-def write_bundle(resources, with_peek):
+def bundle_text(with_peek):
     extras, pre = [], [("vivarc.css", style_script("vivarc-css", read_text(os.path.join(HERE, "src/css/vivarc.css"))))]
     icons = os.path.join(HOME_DIR, "icons.js")
     if os.path.exists(icons):
@@ -635,8 +748,7 @@ def write_bundle(resources, with_peek):
     config = {**load_config(), "startUrl": start_page, "platform": PLATFORM,
               "keys": KEYS[PLATFORM], "keyLabels": KEY_LABELS[PLATFORM], "version": VERSION,
               "peekInstalled": peek_installed}
-    bundle = build_bundle(os.path.join(HERE, "src/js"), config, extras, pre)
-    write_atomic(os.path.join(resources, "vivarc.js"), bundle)
+    return build_bundle(os.path.join(HERE, "src/js"), config, extras, pre)
 
 
 def apply_js(app, resources, with_peek):
@@ -646,8 +758,7 @@ def apply_js(app, resources, with_peek):
     os.makedirs(os.path.dirname(saved), exist_ok=True)
     if BEGIN not in html and not os.path.exists(saved):
         shutil.copy2(html_path, saved)
-    write_bundle(resources, with_peek)
-    write_atomic(html_path, inject_window_html(html))
+    change_ui(resources, [("vivarc.js", bundle_text(with_peek)), ("window.html", inject_window_html(html))])
 
 
 def is_newer(tag, current):
@@ -700,7 +811,38 @@ CLOSE_TERMINAL_WINDOW = [
 ]
 
 
+# The first one installed runs the launcher when it was not started from a terminal. Some desktops ignore Terminal=true in
+# a .desktop file, and sudo needs a terminal to ask for the password.
+LINUX_TERMINALS = ["xdg-terminal-exec", "x-terminal-emulator -e", "ptyxis --", "kgx --", "gnome-terminal --", "konsole -e",
+                   "xfce4-terminal -x", "mate-terminal -x", "tilix -e", "ghostty -e", "kitty", "alacritty -e", "foot", "xterm -e"]
+
+
+def linux_command_script(purpose, subcommand, app, data):
+    vivaldi = shlex.quote(os.path.join(app, "vivaldi"))
+    return ("#!/bin/bash\n"
+            f"{UPDATE_MARK}: {purpose}.\n"
+            'if [ "$1" != --in-terminal ] && [ ! -t 0 ]; then\n'
+            "  TERMINALS=(\n"
+            + "".join(f"  {shlex.quote(terminal)}\n" for terminal in LINUX_TERMINALS) +
+            "  )\n"
+            '  for terminal in "${TERMINALS[@]}"; do\n'
+            '    command -v "${terminal%% *}" >/dev/null && exec $terminal "$0" --in-terminal\n'
+            "  done\n"
+            '  notify-send Vivarc "No terminal was found. Open one and run: $0"\n'
+            "  exit 1\n"
+            "fi\n"
+            f"{PYTHON3} {shlex.quote(os.path.join(HERE, 'vivarc.py'))} --app {shlex.quote(app)} "
+            f"--data-dir {shlex.quote(data)} {subcommand}\n"
+            "status=$?\n"
+            f"[ -x {vivaldi} ] && setsid -f {vivaldi} </dev/null >/dev/null 2>&1\n"
+            '[ "$status" -eq 0 ] || [ ! -t 0 ] || read -r -p "Press Enter to close this window. "\n'
+            "exit $status\n")
+
+
 def command_script(purpose, subcommand, app=None, python=None, data=None):
+    if IS_LINUX:
+        app = app or DEFAULT_APP
+        return linux_command_script(purpose, subcommand, app, data or linux_data_dir(app))
     if IS_WIN:
         app, data = app or DEFAULT_APP, data or DEFAULT_DATA
         return "\r\n".join([
@@ -767,7 +909,32 @@ def unregister_protocol(scheme, command):
     powershell(script, {"VIVARC_PROTOCOL": scheme, "VIVARC_TARGET": command})
 
 
+def refresh_desktop_entries():
+    """Tell the desktop which entry answers vivarc://. Without the tool, only the sidebar's update button needs it."""
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", os.path.dirname(UPDATE_APP)], check=False, capture_output=True)
+
+
+def _desktop_quote(path):
+    """A path in a .desktop file's Exec: quoted as an argument, then escaped again as a desktop file string."""
+    return '"' + re.sub(r'(["`$\\])', r"\\\1", path).replace("\\", "\\\\").replace("%", "%%") + '"'
+
+
+def write_desktop_entry(path, command, scheme):
+    action = os.path.basename(path)[len("vivarc-"):-len(".desktop")].capitalize()  # vivarc-update.desktop
+    lines = ["[Desktop Entry]", UPDATE_MARK, "Type=Application", f"Name={action} Vivarc", "Icon=vivaldi", "Categories=Network;",
+             f"Exec={_desktop_quote(command)}" + (" %u" if scheme else "")]
+    if scheme:
+        lines.append(f"MimeType=x-scheme-handler/{scheme};")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    write_atomic(path, "\n".join(lines) + "\n")
+    refresh_desktop_entries()
+
+
 def write_update_app(app, command, scheme=None):
+    if IS_LINUX:
+        write_desktop_entry(app, command, scheme)
+        return
     if IS_WIN:
         # A Start Menu shortcut to the .cmd, so "Update Vivarc" can be found by typing it in Start.
         os.makedirs(os.path.dirname(app), exist_ok=True)
@@ -812,6 +979,11 @@ def _ours_lnk(path):
 
 
 def remove_update_app(app, scheme=None):
+    if IS_LINUX:
+        if os.path.exists(app) and UPDATE_MARK in read_text(app):
+            os.remove(app)
+            refresh_desktop_entries()
+        return
     if IS_WIN:
         if scheme:
             unregister_protocol(scheme, UPDATE_COMMAND)
@@ -863,7 +1035,17 @@ def prompt_update(message):
     return "button returned:Update Vivarc" in out.stdout
 
 
+def notify_send(message):
+    try:
+        return subprocess.run(["notify-send", "--app-name=Vivarc", "Vivarc", message], capture_output=True).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
 def notify_quiet(message):
+    if IS_LINUX:
+        notify_send(message)
+        return
     if IS_WIN:
         # No notification centre call in the standard library: a plain notice that closes itself after a while.
         message_box(message, MB_OK | MB_ICONINFORMATION)
@@ -881,6 +1063,49 @@ def open_in_terminal(path):
         os.startfile(path)  # a .cmd opens in its own console window
         return
     subprocess.run(["open", "-a", "Terminal", path], check=False)
+
+
+def systemctl(*args):
+    try:
+        return subprocess.run(["systemctl", "--user", *args], capture_output=True).returncode == 0
+    except FileNotFoundError:
+        return False
+
+
+def reminder_unit(kind):
+    return os.path.join(REMINDER_UNITS, f"{REMINDER_UNIT}.{kind}")
+
+
+def _unit_quote(path):
+    for char, escaped in (("\\", "\\\\"), ('"', '\\"'), ("%", "%%"), ("$", "$$")):
+        path = path.replace(char, escaped)
+    return f'"{path}"'
+
+
+def enable_linux_reminder(app):
+    os.makedirs(REMINDER_UNITS, exist_ok=True)
+    write_atomic(reminder_unit("service"),
+                 f"{UPDATE_MARK}\n[Unit]\nDescription=Tell when a Vivaldi update removed Vivarc\n\n[Service]\nType=oneshot\n"
+                 f"ExecStart={PYTHON3} {_unit_quote(os.path.join(HERE, 'vivarc.py'))} --app {_unit_quote(app)} remind\n")
+    write_atomic(reminder_unit("timer"),
+                 f"{UPDATE_MARK}\n[Unit]\nDescription=Check Vivarc every hour\n\n[Timer]\nOnStartupSec=2min\nOnUnitActiveSec=1h\n\n"
+                 "[Install]\nWantedBy=timers.target\n")
+    if not (systemctl("daemon-reload") and systemctl("enable", "--now", f"{REMINDER_UNIT}.timer")):
+        for kind in ("service", "timer"):
+            os.remove(reminder_unit(kind))
+        say("The reminder needs systemd user timers, which do not work here, so it stays off.")
+    elif not shutil.which("notify-send"):
+        say("Note: the reminder shows nothing until notify-send is installed (package libnotify-bin or libnotify).")
+
+
+def disable_linux_reminder():
+    if not reminder_enabled():
+        return
+    systemctl("disable", "--now", f"{REMINDER_UNIT}.timer")
+    for kind in ("service", "timer"):
+        if os.path.exists(reminder_unit(kind)):
+            os.remove(reminder_unit(kind))
+    systemctl("daemon-reload")
 
 
 def launchctl(*args):
@@ -902,6 +1127,8 @@ def reminder_task_command(app):
 def reminder_enabled():
     if IS_WIN:
         return schtasks("/Query", "/TN", REMINDER_TASK).returncode == 0
+    if IS_LINUX:
+        return os.path.exists(reminder_unit("timer"))
     return os.path.exists(REMINDER_PLIST)
 
 
@@ -912,6 +1139,9 @@ def enable_reminder(app):
                        "/TR", reminder_task_command(app))
         if out.returncode != 0:
             say(f"Could not create the scheduled task: {(out.stderr or out.stdout).strip()}")
+        return
+    if IS_LINUX:
+        enable_linux_reminder(app)
         return
     script = os.path.join(HERE, "vivarc.py")
     for folder in ("Documents", "Desktop", "Downloads"):
@@ -941,6 +1171,9 @@ def disable_reminder():
     if IS_WIN:
         schtasks("/Delete", "/F", "/TN", REMINDER_TASK)
         return
+    if IS_LINUX:
+        disable_linux_reminder()
+        return
     launchctl("bootout", f"gui/{os.getuid()}/{REMINDER_LABEL}")
     if os.path.exists(REMINDER_PLIST):
         os.remove(REMINDER_PLIST)
@@ -950,6 +1183,8 @@ def permission_hint(error):
     if IS_WIN:
         die(f"{error}\nWindows blocked writing into Vivaldi's folder. If Vivaldi is installed for all users "
             "(Program Files), run this from a terminal opened with 'Run as administrator'.")
+    if IS_LINUX:
+        die(f"{error}\nsudo did not let Vivarc write into Vivaldi's folder. Run the command again and type your password when asked.")
     die(f"{error}\nmacOS blocked writing into Vivaldi.app. Open System Settings > Privacy & Security > "
         "App Management, allow your terminal app, then run the command again.")
 
@@ -984,6 +1219,10 @@ def snapshot_new_keys(data):
 def cmd_install(args):
     app, data = args.app, args.data_dir
     resources = resources_dir(app)
+    sandbox = linux_sandbox(app) if IS_LINUX else None
+    if sandbox:
+        die(f"This Vivaldi comes from {sandbox}, whose files are read-only, so Vivarc cannot add itself to it. "
+            "Install the .deb or .rpm from https://vivaldi.com/download/ (or your distribution's package), then run this again.")
     if not os.path.isdir(resources):
         die(f"Vivaldi not found at {app} (use --app)")
     if not args.dry_run:
@@ -1042,11 +1281,16 @@ def cmd_install(args):
             f"Turn it off with: python \"{os.path.join(HERE, 'vivarc.py')}\" reminder off")
         say("Done. Open Vivaldi. \"Update Vivarc\" and \"Uninstall Vivarc\" are in the Start Menu.")
         return
-    if os.path.exists(REMINDER_PLIST):
+    if reminder_enabled():
         enable_reminder(app)
     elif (ask("Show a reminder when a Vivaldi update removes Vivarc? [y/N] ") or "").lower() in ("y", "yes"):
         enable_reminder(app)
-        say("Reminder on. Turn it off any time with: python3 ~/.vivarc/app/vivarc.py reminder off")
+        if reminder_enabled():
+            say("Reminder on. Turn it off any time with: python3 ~/.vivarc/app/vivarc.py reminder off")
+    if IS_LINUX:
+        say("Done. Open Vivaldi. After a Vivaldi update, open \"Update Vivarc\" from your app menu to bring Vivarc back. "
+            "\"Uninstall Vivarc\" is there too.")
+        return
     say("Done. Open Vivaldi. After a Vivaldi update, open \"Update Vivarc\" to bring Vivarc back. Find it in Finder: "
         "Cmd+Shift+H, then the Applications folder. Drag it to your Dock to keep it close.")
 
@@ -1134,6 +1378,11 @@ def cmd_remind(args):
         if os.path.exists(stamp) and time.time() - float(read_text(stamp)) < REMIND_EVERY:
             return
         value = str(time.time())
+        if IS_LINUX:  # a notification has no button to answer with everywhere, so it says where to go
+            if notify_send("Vivaldi was updated and Vivarc is no longer active. Open Update Vivarc from your app menu to bring it back."):
+                os.makedirs(HOME_DIR, exist_ok=True)
+                write_atomic(stamp, value)
+            return
         message = "Vivaldi was updated and Vivarc is no longer active. Bring it back now? Vivaldi will close and reopen."
     else:
         latest = latest_release_tag()
@@ -1155,6 +1404,8 @@ def cmd_remind(args):
 def cmd_reminder(args):
     if args.state == "on":
         enable_reminder(args.app)
+        if IS_LINUX and not reminder_enabled():
+            return
         say("On: Vivarc re-applies itself after a Vivaldi update." if IS_WIN
             else "Reminder on: you will be asked when a Vivaldi update removes Vivarc.")
     else:
@@ -1185,11 +1436,8 @@ def cmd_uninstall(args):
                 say(f"  {directory}: reset to Vivaldi defaults (configured by Vivarc at runtime)")
     html_path = os.path.join(resources, "window.html")
     try:
-        if os.path.exists(html_path):
-            write_atomic(html_path, remove_window_html(read_text(html_path)))
-        bundle = os.path.join(resources, "vivarc.js")
-        if os.path.exists(bundle):
-            os.remove(bundle)
+        clean = [("window.html", remove_window_html(read_text(html_path)))] if os.path.exists(html_path) else []
+        change_ui(resources, [*clean, ("vivarc.js", None)])
     except PermissionError as error:
         permission_hint(error)
     remove_update_command(UPDATE_COMMAND)
@@ -1244,7 +1492,7 @@ def main(argv=None):
     warned = False
     parser = argparse.ArgumentParser(prog="vivarc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--app", default=DEFAULT_APP)
-    parser.add_argument("--data-dir", default=DEFAULT_DATA)
+    parser.add_argument("--data-dir", default=None if IS_LINUX else DEFAULT_DATA)
     sub = parser.add_subparsers(dest="command", required=True)
     install = sub.add_parser("install")
     install.add_argument("--no-peek", action="store_true")
@@ -1264,8 +1512,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if IS_WIN:
         args.app = win_app_dir(args.app)
-    if platform.system() not in ("Darwin", "Windows"):
-        die("Vivarc supports macOS and Windows only")
+    if IS_LINUX:
+        args.app = linux_app_dir(args.app)
+        args.data_dir = args.data_dir or linux_data_dir(args.app)
+    if platform.system() not in ("Darwin", "Windows", "Linux"):
+        die("Vivarc supports macOS, Windows and Linux only")
     check_not_root()
     {"install": cmd_install, "apply": cmd_apply, "update": cmd_update, "remind": cmd_remind, "reminder": cmd_reminder, "uninstall": cmd_uninstall,
      "status": cmd_status, "import-arc": cmd_import_arc}[args.command](args)

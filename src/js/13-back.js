@@ -17,7 +17,7 @@
     .map((k) => k.replace(/^arrow|arrow$/, "")).filter(Boolean).sort().join("+");
 
   // Only chords: Backspace and Z are Back too when Vivaldi's single-key shortcuts are on, but they are also typing.
-  const DEFAULT_KEYS = { mac: ["meta+left"], win: ["alt+left", "ctrl+left"] };
+  const DEFAULT_KEYS = { mac: ["meta+left"], win: ["alt+left", "ctrl+left"], linux: ["alt+left", "ctrl+left"] };
   const backKeys = (shortcuts, platform) => [...new Set((Array.isArray(shortcuts) ? shortcuts : DEFAULT_KEYS[platform] || [])
     .filter((s) => String(s).includes("+")).map(comboKey))];
 

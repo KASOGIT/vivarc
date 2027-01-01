@@ -23,9 +23,9 @@
     const update = lastSeen ? isNewer(current, lastSeen) : Boolean(existingProfile);
     return update ? "https://github.com/KASOGIT/vivarc/releases" : null;
   };
-  // The tab that opens vivarc://update. Vivaldi for Windows asks before handing the link to Update Vivarc and shows
+  // The tab that opens vivarc://update. Vivaldi for Windows and Linux asks before handing the link to Update Vivarc and shows
   // that question only in the tab in front, so there the tab opens in front; macOS hands it over without asking.
-  const updateTab = (platform) => ({ url: "vivarc://update", active: platform === "win" });
+  const updateTab = (platform) => ({ url: "vivarc://update", active: platform !== "mac" });
 
   const api = { isNewer, shouldCheck, pillState, releaseNotesUrl, updateTab };
   window.__vm.update = api;

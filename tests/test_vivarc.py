@@ -237,6 +237,10 @@ class Profiles(unittest.TestCase):
         self.assertEqual(vivarc.find_profiles({}), [("Default", "Default")])
 
 
+def write_bundle(folder, with_peek):
+    vivarc.write_atomic(os.path.join(folder, "vivarc.js"), vivarc.bundle_text(with_peek))
+
+
 class Bundle(unittest.TestCase):
     def test_orders_files_by_name_and_prepends_config(self):
         with tempfile.TemporaryDirectory() as d:
@@ -250,7 +254,7 @@ class Bundle(unittest.TestCase):
 
     def test_the_installed_version_is_in_the_config_for_the_update_pill(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(vivarc, "HOME_DIR", os.path.join(d, "home")):
-            vivarc.write_bundle(d, with_peek=False)
+            write_bundle(d, with_peek=False)
             with open(os.path.join(d, "vivarc.js"), encoding="utf8") as f:
                 head = f.readline()
         self.assertEqual(json.loads(head[len("window.__vmConfig = "):].rstrip(";\n"))["version"], vivarc.VERSION)
@@ -262,15 +266,15 @@ class Bundle(unittest.TestCase):
 
     def test_the_config_says_whether_peek_is_in_the_bundle(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(vivarc, "HOME_DIR", os.path.join(d, "home")):
-            vivarc.write_bundle(d, with_peek=True)
+            write_bundle(d, with_peek=True)
             self.assertFalse(self.read_config(d)["peekInstalled"])
             os.makedirs(os.path.join(d, "home", "peek"))
             for name in ("VividPeek.js", "VividPeek.css"):
                 with open(os.path.join(d, "home", "peek", name), "w") as f:
                     f.write("/* peek */")
-            vivarc.write_bundle(d, with_peek=True)
+            write_bundle(d, with_peek=True)
             self.assertTrue(self.read_config(d)["peekInstalled"])
-            vivarc.write_bundle(d, with_peek=False)
+            write_bundle(d, with_peek=False)
             self.assertFalse(self.read_config(d)["peekInstalled"])
 
 
@@ -281,7 +285,7 @@ class ArcSeedInBundle(unittest.TestCase):
             if seed:
                 with open(os.path.join(d, "home", "arc-import.js"), "w") as f:
                     f.write("ARCSEED();")
-            vivarc.write_bundle(d, with_peek=False)
+            write_bundle(d, with_peek=False)
             with open(os.path.join(d, "vivarc.js"), encoding="utf8") as f:
                 return f.read()
 

@@ -278,7 +278,7 @@
   td:first-child { width: 1%; min-width: 190px; }
   td:last-child { color: var(--muted); text-wrap: pretty; }
   .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .keys [data-win] { display: contents; }
+  .keys [data-win], .keys [data-linux] { display: contents; }
   .or { color: var(--muted); font: 0.8rem var(--mono); padding: 0 1px; }
 
   /* Search keywords */
@@ -434,15 +434,15 @@
         <article class="card rv"><svg class="ic"><use href="#i-pin"/></svg><h3>Pinned</h3><p>Your folders and links, always one click away. Drag to reorder, drop onto a folder to file things. Navigate inside a pinned tab and it stays on its pin, shown as <code>/</code> and the page title. Hover it to go back to the pinned page or separate the current page into its own tab.</p></article>
         <article class="card rv"><svg class="ic"><use href="#i-tabs"/></svg><h3>Open tabs</h3><p>Below the divider. They stay until you close them, or press Clear next to the divider (or run Clear All Tabs from <kbd>⌘</kbd> <kbd>T</kbd>).</p></article>
         <article class="card rv"><svg class="ic"><use href="#i-palette"/></svg><h3>Your look</h3><p>Hover the space name and click the palette to pick a color, intensity and grain for each profile.</p></article>
-        <article class="card rv s2"><svg class="ic"><use href="#i-spaces"/></svg><h3>Spaces</h3><p>Once a profile has Vivaldi workspaces, a row of emoji tiles appears under the sidebar. Each is a space with its own tabs and pinned links (favorites are shared). Click one, or press <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>←</kbd>/<kbd>→</kbd> for the previous or next. Create one with <span data-win="Ctrl Alt"><kbd>⌃</kbd> <kbd>⌘</kbd></span> <kbd>N</kbd> (the <b>+</b> tile reminds you). Spaces only group tabs: they share the profile's logins.</p></article>
-        <article class="card rv s3"><svg class="ic"><use href="#i-user"/></svg><h3>Profiles</h3><p>The round avatars at the bottom of the sidebar are your Vivaldi profiles: separate logins, one window each. Click one to switch, press <span data-win="Ctrl Alt Shift"><kbd>⌃</kbd> <kbd>⌘</kbd></span> <kbd>1</kbd>..<kbd>9</kbd>, or use <span data-win="Ctrl Alt Shift"><kbd>⌃</kbd> <kbd>⌘</kbd></span> <kbd>←</kbd>/<kbd>→</kbd> for the previous or next one that is open. The <b>+</b> adds a new profile.</p><p>To keep profiles apart and still sync each one to your other devices, sign every profile into its own Vivaldi account (Vivaldi Settings, Sync). Profiles on the same account share bookmarks, and so your favorites and pinned links.</p></article>
+        <article class="card rv s2"><svg class="ic"><use href="#i-spaces"/></svg><h3>Spaces</h3><p>Once a profile has Vivaldi workspaces, a row of emoji tiles appears under the sidebar. Each is a space with its own tabs and pinned links (favorites are shared). Click one, or press <span data-linux="Alt Shift"><kbd>⌘</kbd> <kbd>⌥</kbd></span> <kbd>←</kbd>/<kbd>→</kbd> for the previous or next. Create one with <span data-win="Ctrl Alt"><kbd>⌃</kbd> <kbd>⌘</kbd></span> <kbd>N</kbd> (the <b>+</b> tile reminds you). Spaces only group tabs: they share the profile's logins.</p></article>
+        <article class="card rv s3"><svg class="ic"><use href="#i-user"/></svg><h3>Profiles</h3><p>The round avatars at the bottom of the sidebar are your Vivaldi profiles: separate logins, one window each. Click one to switch, press <span data-win="Ctrl Alt Shift" data-linux="Alt Shift"><kbd>⌃</kbd> <kbd>⌘</kbd></span> <kbd>1</kbd>..<kbd>9</kbd>, or use <span data-win="Ctrl Alt Shift" data-linux="Alt Shift"><kbd>⌃</kbd> <kbd>⌘</kbd></span> <span data-linux="↑"><kbd>←</kbd></span>/<span data-linux="↓"><kbd>→</kbd></span> for the previous or next one that is open. The <b>+</b> adds a new profile.</p><p>To keep profiles apart and still sync each one to your other devices, sign every profile into its own Vivaldi account (Vivaldi Settings, Sync). Profiles on the same account share bookmarks, and so your favorites and pinned links.</p></article>
       </div>
     </section>
 
     <section class="sect" id="shortcuts" aria-labelledby="h-shortcuts">
       <p class="eyebrow">02 / Keyboard</p>
       <h2 id="h-shortcuts">Keep your hands on the keyboard</h2>
-      <p class="intro">Every chord below works as written on macOS. On Windows the page shows the keys that apply there.</p>
+      <p class="intro">Every chord below works as written on macOS. On Windows and Linux the page shows the keys that apply there.</p>
       <div class="table-wrap rv">
         <table>
           <thead><tr><th scope="col">Keys</th><th scope="col">What it does</th></tr></thead>
@@ -454,10 +454,10 @@
             <tr><td><span class="keys"><kbd>⌘</kbd><kbd>E</kbd></span></td><td>Vivaldi's own Quick Commands</td></tr>
             <tr><td><span class="keys"><kbd>⌃</kbd><kbd>Tab</kbd></span></td><td>Switch between your five most recent tabs. Keep <kbd>⌃</kbd> held and press <kbd>Tab</kbd> again to step through them.</td></tr>
             <tr><td><span class="keys"><kbd>⌃</kbd><kbd>⇧</kbd><kbd>Tab</kbd></span></td><td>Step back through the recent tabs</td></tr>
-            <tr><td><span class="keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>←</kbd><span class="or">/</span><kbd>→</kbd></span></td><td>Previous or next space</td></tr>
+            <tr><td><span class="keys"><span data-linux="Alt Shift"><kbd>⌘</kbd><kbd>⌥</kbd></span><kbd>←</kbd><span class="or">/</span><kbd>→</kbd></span></td><td>Previous or next space</td></tr>
             <tr><td><span class="keys"><span data-win="Ctrl Alt"><kbd>⌃</kbd><kbd>⌘</kbd></span><kbd>N</kbd></span></td><td>Create a space (opens Vivaldi's Create Workspace dialog)</td></tr>
-            <tr><td><span class="keys"><span data-win="Ctrl Alt Shift"><kbd>⌃</kbd><kbd>⌘</kbd></span><kbd>←</kbd><span class="or">/</span><kbd>→</kbd></span></td><td>Previous or next open profile</td></tr>
-            <tr><td><span class="keys"><span data-win="Ctrl Alt Shift"><kbd>⌃</kbd><kbd>⌘</kbd></span><kbd>1</kbd><span class="or">..</span><kbd>9</kbd></span></td><td>Open the first to ninth profile</td></tr>
+            <tr><td><span class="keys"><span data-win="Ctrl Alt Shift" data-linux="Alt Shift"><kbd>⌃</kbd><kbd>⌘</kbd></span><span data-linux="↑"><kbd>←</kbd></span><span class="or">/</span><span data-linux="↓"><kbd>→</kbd></span></span></td><td>Previous or next open profile</td></tr>
+            <tr><td><span class="keys"><span data-win="Ctrl Alt Shift" data-linux="Alt Shift"><kbd>⌃</kbd><kbd>⌘</kbd></span><kbd>1</kbd><span class="or">..</span><kbd>9</kbd></span></td><td>Open the first to ninth profile</td></tr>
           </tbody>
         </table>
       </div>
@@ -630,14 +630,18 @@
 })();
 </script>
 <script>
-  // Windows: Ctrl stands in for Cmd. Chords that differ more than that carry their Windows keys in data-win.
-  if (/win/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "")) {
-    document.querySelectorAll("[data-win]").forEach((span) => {
-      span.innerHTML = span.dataset.win.split(" ").map((k) => `<kbd>${k}</kbd>`).join(" ");
+  // Windows and Linux: Ctrl stands in for Cmd. Chords that differ more than that carry their keys in data-win, and in
+  // data-linux where Linux has others.
+  const system = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  const windows = /win/i.test(system);
+  if (windows || /linux/i.test(system)) {
+    document.querySelectorAll(windows ? "[data-win]" : "[data-win], [data-linux]").forEach((span) => {
+      const keys = (!windows && span.dataset.linux) || span.dataset.win;
+      span.innerHTML = keys.split(" ").map((k) => `<kbd>${k}</kbd>`).join(" ");
     });
     const names = { "⌘": "Ctrl", "⌥": "Alt", "⇧": "Shift", "⌃": "Ctrl" };
     document.querySelectorAll("kbd").forEach((k) => { if (names[k.textContent]) k.textContent = names[k.textContent]; });
-    document.querySelectorAll("code").forEach((c) => { if (c.textContent === "./vivarc.py import-arc") c.textContent = "python vivarc.py import-arc"; });
+    if (windows) document.querySelectorAll("code").forEach((c) => { if (c.textContent === "./vivarc.py import-arc") c.textContent = "python vivarc.py import-arc"; });
   }
 </script>
 <!--

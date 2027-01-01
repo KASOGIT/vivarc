@@ -417,11 +417,13 @@
     openMenu(menuNode(items), event.clientX, event.clientY);
   };
   // The icons, and a field that finds one by name or takes an emoji.
+  // Linux has no emoji picker that every desktop opens with the same keys.
+  const EMOJI_PICKER = { mac: "Ctrl+Cmd+Space opens the emoji picker", win: "Win+. opens the emoji picker" }[window.__vm.platform];
   const pickIcon = (head, current, pick) => {
     const node = el("div", "vm-menu vm-icon-pick");
     const field = el("input", "vm-preview-field");
     field.placeholder = "Search or paste an emoji";
-    field.title = `${window.__vm.platform === "win" ? "Win+." : "Ctrl+Cmd+Space"} opens the emoji picker`;
+    field.title = EMOJI_PICKER ?? "";
     field.spellcheck = false;
     const grid = el("div", "vm-icon-grid");
     const done = (icon) => { closeMenu(); pick(icon); };
@@ -1001,7 +1003,7 @@
   };
 
   // ---- tab stacks and selecting several tabs (#122) ----
-  // Cmd+click (Ctrl+click on Windows) picks a tab, Shift+click a range; a right-click on a picked tab then acts on
+  // Cmd+click (Ctrl+click on Windows and Linux) picks a tab, Shift+click a range; a right-click on a picked tab then acts on
   // all of them. Escape or a plain click lets go. The tab you are on counts as the first one picked.
   const stacksOf = window.__vm.stacks;
   const foldedStacks = new Map(); // by stack id, the tabs a folded stack still lists (stacksOf.shownRows); an open stack is not in it
@@ -1012,7 +1014,7 @@
   const paintSelection = () => panel?.querySelectorAll(".vm-tab[data-tab-id]:not(.vm-leaving)")
     .forEach((r) => r.classList.toggle("vm-selected", selected.has(Number(r.dataset.tabId))));
   const clearSelection = () => { if (!selected.size) return; selected.clear(); selectAnchor = null; paintSelection(); };
-  const picks = (e) => (window.__vm.platform === "win" ? e.ctrlKey : e.metaKey);
+  const picks = (e) => (window.__vm.platform === "mac" ? e.metaKey : e.ctrlKey);
   const selectWith = (e, tab) => {
     if (e.shiftKey && selectAnchor != null) {
       stacksOf.range(visibleTabIds(), selectAnchor, tab.id).forEach((id) => selected.add(id));
@@ -1238,7 +1240,7 @@
 
   const profileChip = (chip, index) => {
     const node = el("div", `vm-space-chip${chip.active ? " active" : ""}`);
-    const chord = window.__vm.platform === "win" ? `${window.__vm.keyLabel(window.__vm.keys.profileMods)}+${index + 1}` : `⌃⌘${index + 1}`;
+    const chord = window.__vm.platform === "mac" ? `⌃⌘${index + 1}` : `${window.__vm.keyLabel(window.__vm.keys.profileMods)}+${index + 1}`;
     node.title = chip.active ? chip.name : `${chip.name}${index < 9 ? ` (${chord})` : ""}`;
     const letter = () => {
       const span = el("span", "vm-space-letter", chip.letter);
@@ -1372,7 +1374,7 @@
     if (item.id) pill.addEventListener("contextmenu", (e) => showMenu(e, [
       ["Rename Space", () => spaceField(pill, item.name, "Space name", "", (value) => renameSpace(item, value))],
       ["Change Emoji…", () => spaceField(pill, item.emoji, "Emoji (empty to clear)",
-        `Type or paste an emoji (${window.__vm.platform === "win" ? "Win+." : "Ctrl+Cmd+Space"} opens the emoji picker)`, (value) => setSpaceEmoji(item, value))],
+        `Type or paste an emoji${EMOJI_PICKER ? ` (${EMOJI_PICKER})` : ""}`, (value) => setSpaceEmoji(item, value))],
       [],
       ["Delete Space…", () => confirmDeleteSpace(item, e), true],
     ]));
@@ -1504,7 +1506,7 @@
     mac: "python3 ~/.vivarc/app/vivarc.py update",
     win: "irm https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.ps1 | iex",
   };
-  // On Windows the link opens in a tab in front so Vivaldi's "Open Update Vivarc?" question shows. That tab stays
+  // On Windows and Linux the link opens in a tab in front so Vivaldi's "Open Update Vivarc?" question shows. That tab stays
   // blank after the answer, so it is closed as soon as another tab of its window is picked.
   const openUpdate = async () => {
     const tab = await chrome.tabs.create(window.__vm.update.updateTab(window.__vm.platform));
