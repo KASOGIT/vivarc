@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- **Vivarc runs on Linux.** The install line from the README works with Vivaldi's own packages, stable and snapshot (not the Flatpak or Snap, which are read-only). `sudo` asks for your password to write two files in Vivaldi's folder; everything else runs as you. **Update Vivarc** and **Uninstall Vivarc** are in the app menu, and an optional reminder tells you when a Vivaldi update removed Vivarc. The shortcuts are those of Windows, except for spaces (Alt+Shift+Left/Right) and profiles (Alt+Shift+Up/Down, Alt+Shift+1..9) (#9).
+## 0.1.52 - 2027-01-01
+- **Vivarc runs on Linux.** The install line from the README works with Vivaldi's own packages, stable and snapshot (not the Flatpak or Snap, which are read-only). `sudo` asks for your password to write two files in Vivaldi's folder; everything else runs as you. **Update Vivarc** and **Uninstall Vivarc** are in the app menu, and an optional reminder tells you when a Vivaldi update removed Vivarc. The shortcuts are those of Windows, except for spaces (Alt+Shift+Left/Right) and profiles (Alt+Shift+Up/Down, Alt+Shift+1..9) (#307).
 
 ## 0.1.51 - 2027-01-01
 - **Closing a tab no longer wakes a sleeping one.** Closing the tab you are on, from the sidebar, the command bar or with Cmd+W (Ctrl+W on Windows), goes back to the last tab, pin or favorite you used that is still awake. When none is, you get a new tab with the command bar open, so Cmd+W on the last tab no longer closes the window or jumps to another space. If the page asks "Leave site?" and you stay, that new tab goes away again. Back on a tab a link opened does the same when the page it came from is asleep. The same with or without spaces (#301, #302, #303, #304).
