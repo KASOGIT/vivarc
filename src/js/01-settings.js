@@ -1,7 +1,7 @@
 // Vivarc settings: switches that apply live, saved per profile (like the theme) and shared by the profile's windows.
 // Precedence: what the user saved, then the install config (~/.vivarc/config.json), then the default.
 (() => {
-  // hint: one string, or { mac, win } when it names a key or a system option.
+  // hint: one string, or { mac, win } (and linux, where it is not as on Windows) when it names a key or a system option.
   // onClass / offClass: a marker class on #browser while the setting is on / off (the stylesheet reacts to it).
   // classPrefix (choice settings): one class per option, <prefix>-<value>, on for the chosen one.
   // needs: the row shows only while that other setting is on. requires: the row shows only when the install config

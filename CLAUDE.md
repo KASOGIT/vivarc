@@ -1,6 +1,6 @@
 # Vivarc
 
-Vivarc brings Arc's sidebar and command bar to Vivaldi on macOS and Windows: an installer (`vivarc.py`) patches the user's Vivaldi install and profile `Preferences`, and a plain JS and CSS mod runs inside Vivaldi's UI. A mistake can break a user's browser profile or leave Vivaldi half patched on a machine we never see, so the installer, uninstall and preference patching must stay reversible.
+Vivarc brings Arc's sidebar and command bar to Vivaldi on macOS, Windows and Linux: an installer (`vivarc.py`) patches the user's Vivaldi install and profile `Preferences`, and a plain JS and CSS mod runs inside Vivaldi's UI. A mistake can break a user's browser profile or leave Vivaldi half patched on a machine we never see, so the installer, uninstall and preference patching must stay reversible.
 
 ## Repo map
 
@@ -47,7 +47,8 @@ Stop with root cause, options and a recommendation, and wait, for: preference pa
 
 - `uninstall` puts everything back: every install-time change has a matching restore.
 - Tests never reach the real machine: mock `open_settings`, `launchctl`, `ask` and `vivaldi_running` (an unmocked `open_settings` opens System Settings on every run). Copy the patches in `tests/test_install_flow.py`.
-- Python code stays compatible with the version pinned in `.github/workflows/test.yml` (macOS's system Python) and runs on both macOS and Windows; CI runs both.
+- Python code stays compatible with the version pinned in `.github/workflows/test.yml` (macOS's system Python) and runs on macOS, Windows and Linux; CI runs all three.
+- On Linux, `vivarc.py` runs as the user. Only `root_write` uses `sudo`, and only for `window.html` and `vivarc.js`: nothing else may need root.
 - No runtime dependencies: standard library Python, plain JS and CSS with no build step.
 - The mod uses only what Vivaldi exposes to mods (`chrome.*`, `vivaldi.*`); it cannot call Vivaldi's own commands.
 - Vivaldi profile files are edited only while Vivaldi is closed; live changes go through `vivaldi.prefs.set` by name.
