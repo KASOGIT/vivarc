@@ -90,6 +90,15 @@ class WindowsRewrite(unittest.TestCase):
         chords = re.findall(r'data-win="([^"]+)"', strip_scripts(self.html))
         self.assertTrue(chords, "no element outside <script> carries a non-empty data-win chord")
 
+    def test_every_chord_that_linux_changes_carries_its_linux_keys(self):
+        html = strip_scripts(self.html)
+        for tag in re.findall(r'<span data-win="Ctrl Alt Shift"[^>]*>', html):  # the profile keys
+            self.assertIn('data-linux="Alt Shift"', tag)
+        row = re.search(r"<tr>(?:(?!</tr>).)*Previous or next space.*?</tr>", html, re.S).group(0)
+        self.assertIn('data-linux="Alt Shift"', row)
+        row = re.search(r"<tr>(?:(?!</tr>).)*Previous or next open profile.*?</tr>", html, re.S).group(0)
+        self.assertRegex(row, r'data-linux="\u2191".*data-linux="\u2193"')
+
     def test_page_keeps_the_windows_import_arc_command(self):
         self.assertIn("<code>./vivarc.py import-arc</code>", strip_scripts(self.html),
                       "the macOS import-arc <code> element the Windows script swaps is missing")

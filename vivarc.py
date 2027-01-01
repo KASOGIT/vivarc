@@ -30,6 +30,9 @@ import urllib.request
 
 VERSION = "0.1.51"
 IS_WIN = os.name == "nt"
+IS_LINUX = sys.platform.startswith("linux")
+LINUX_APPS = ("/opt/vivaldi", "/opt/vivaldi-snapshot")
+LINUX_SANDBOXES = {}
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME_DIR = os.path.join(HOME, ".vivarc")
@@ -71,6 +74,7 @@ RELEASES_LATEST = "https://github.com/KASOGIT/vivarc/releases/latest"
 INSTALL_PS1 = "https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.ps1"
 REMINDER_LABEL = "com.vivarc.reminder"
 REMINDER_PLIST = os.path.join(HOME, "Library", "LaunchAgents", f"{REMINDER_LABEL}.plist")
+REMINDER_UNITS = os.path.join(HOME, ".config", "systemd", "user")
 REMINDER_TASK = "\\Vivarc\\Reapply"
 REMIND_EVERY = 12 * 3600
 RESOURCES = "Contents/Frameworks/Vivaldi Framework.framework/Resources/vivaldi"
@@ -104,9 +108,11 @@ KEYS = {
         "editAddress": "ctrl+l",
     },
 }
+KEYS["linux"] = dict(KEYS["win"])
 KEY_LABELS = {"mac": {"meta": "Cmd", "alt": "Option", "ctrl": "Ctrl", "shift": "Shift"},
-              "win": {"meta": "Win", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift"}}
-PLATFORM = "win" if IS_WIN else "mac"
+              "win": {"meta": "Win", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift"},
+              "linux": {"meta": "Super", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift"}}
+PLATFORM = "win" if IS_WIN else "linux" if IS_LINUX else "mac"
 
 
 def use_keys(name):
@@ -356,6 +362,38 @@ def win_version_dir(app):
 def win_app_dir(path):
     """--app and VIVARC_APP take the Application folder or the vivaldi.exe inside it."""
     return os.path.dirname(path) if path.lower().endswith(".exe") else path
+
+
+def linux_app():
+    return None
+
+
+def linux_data_dir(app):
+    return None
+
+
+def linux_app_dir(path):
+    return None
+
+
+def linux_vivaldi_pids(proc="/proc"):
+    return None
+
+
+def root_write(folder, files):
+    return False
+
+
+def systemctl(*args):
+    return False
+
+
+def refresh_desktop_entries():
+    return None
+
+
+def notify_send(message):
+    return False
 
 
 def resources_dir(app):

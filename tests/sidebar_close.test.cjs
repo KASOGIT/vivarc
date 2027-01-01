@@ -30,7 +30,7 @@ const PINNED = { id: '3', parentId: '2', index: 0, title: 'Docs', url: 'https://
 // The sidebar over a small browser. open: its tabs, {id, accessed, active, asleep, pin, url}; pin: the tab is the one of
 // the pinned link. Closing the active tab gives the focus to its neighbour, as Chromium does, and a tab that gets the
 // focus wakes up.
-async function sidebar(open, { spaces = [], asks } = {}) {
+async function sidebar(open, { spaces = [], asks, platform } = {}) {
   const nodes = [], timers = [], events = [], woken = [];
   const element = () => {
     const own = {
@@ -114,6 +114,7 @@ async function sidebar(open, { spaces = [], asks } = {}) {
     store: { get: async (_key, fallback) => fallback, set: async () => {} },
     settings: loose({ get: (key) => key === 'closeAwayPin' }), peek: loose({ withoutPeekTabs: (list) => list }), tilingOf: () => null,
     dragEngine: () => loose({ active: () => false }),
+    ...(platform ? { platform } : {}),
   });
   const context = vm.createContext({
     window, chrome, vivaldi, URL, console: { log() {}, warn: (...args) => { throw new Error(args.join(' ')); } },
@@ -155,6 +156,11 @@ async function sidebar(open, { spaces = [], asks } = {}) {
     cmdW: async (...ids) => { await actions.closePage(pageList(ids.map(page))); for (let i = 0; i < 10; i += 1) await flush(); },
     closeOne: async (id) => { await actions.closePage(page(id)); for (let i = 0; i < 10; i += 1) await flush(); },
     close: (id) => click(buttons(row(id)).at(-1)),
+    clickRow: async (id, keys) => {
+      const node = row(id);
+      for (const fn of node.listeners.click) fn({ target: node, stopPropagation() {}, preventDefault() {}, ...keys });
+      for (let i = 0; i < 10; i += 1) await flush();
+    },
     active: () => tabs.find((t) => t.active)?.id,
     left: () => tabs.map((t) => t.id),
     url: (id) => tabs.find((t) => t.id === id)?.url,
@@ -356,3 +362,15 @@ test('the icon of a pin that left its page takes it back, and only then', async 
   const home = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: PINNED.url }]);
   assert.equal(backOf(home.row('pin')), undefined);
 });
+
+for (const [platform, key, other] of [['mac', 'metaKey', 'ctrlKey'], ['win', 'ctrlKey', 'metaKey'], ['linux', 'ctrlKey', 'metaKey']]) {
+  test(`${platform}: a click with ${key} held picks the tab, with ${other} it opens it`, async () => {
+    const open = [{ id: 1, active: true }, { id: 2 }];
+    const picking = await sidebar(open, { platform });
+    await picking.clickRow(2, { [key]: true });
+    assert.equal(picking.active(), 1);
+    const opening = await sidebar(open, { platform });
+    await opening.clickRow(2, { [other]: true });
+    assert.equal(opening.active(), 2);
+  });
+}

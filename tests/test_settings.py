@@ -350,22 +350,27 @@ class Hints(unittest.TestCase):
         "commandBarAddress": {
             "mac": "Cmd+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
             "win": "Ctrl+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
+            "linux": "Ctrl+L opens the address in the command bar, like Arc. Off, it is edited in the sidebar.",
         },
         "sidebarSlide": {
             "mac": "Cmd+S slides the page over the sidebar and back. Off, it hides and shows at once.",
             "win": "Ctrl+S slides the page over the sidebar and back. Off, it hides and shows at once.",
+            "linux": "Ctrl+S slides the page over the sidebar and back. Off, it hides and shows at once.",
         },
         "peekShortcut": {
             "mac": "Click a link with this key held. Cmd+click still opens a new tab.",
             "win": "Click a link with this key held. Ctrl+click still opens a new tab.",
+            "linux": "Click a link with this key held. Ctrl+click still opens a new tab.",
         },
         "glass": {
             "mac": "Translucent, blurred sidebar, menus and dialogs. Follows Reduce Transparency.",
             "win": "Translucent, blurred sidebar, menus and dialogs.",
+            "linux": "Translucent, blurred sidebar, menus and dialogs.",
         },
         "motion": {
             "mac": "Reduced keeps fades and drops movement. Reduce Motion in macOS settings always applies.",
             "win": "Reduced keeps fades and drops movement. Turning off animation effects in Windows always applies.",
+            "linux": "Reduced keeps fades and drops movement. Turning off animations in your desktop settings always applies.",
         },
     }
 
@@ -378,9 +383,9 @@ class Hints(unittest.TestCase):
                 with self.subTest(key=key, platform=platform):
                     self.assertEqual(self.hint(key, platform), expected)
 
-    def test_the_other_hints_are_the_same_on_both_platforms(self):
+    def test_the_other_hints_are_the_same_on_every_platform(self):
         for key, expected in self.SAME.items():
-            for platform in ("mac", "win"):
+            for platform in ("mac", "win", "linux"):
                 with self.subTest(key=key, platform=platform):
                     self.assertEqual(self.hint(key, platform), expected)
 
@@ -398,6 +403,12 @@ class Hints(unittest.TestCase):
             for term in self.MAC_ONLY_TERMS:
                 with self.subTest(key=key, term=term):
                     self.assertNotIn(term, text)
+
+    def test_no_linux_hint_names_another_system(self):
+        for key, text in js("settings.SCHEMA.map((s) => [s.key, settings.hint(s, 'linux')])"):
+            for term in self.MAC_ONLY_TERMS + ("Windows",):
+                with self.subTest(key=key, term=term):
+                    self.assertNotIn(term, text or "")
 
 
 if __name__ == "__main__":
