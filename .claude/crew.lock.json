@@ -1,5 +1,5 @@
 {
-  "revision": "d708fab3f568b01028cba3cbe2c228e4c49042f0",
+  "revision": "75c7dfdafb4b3e1236d7ddfe97c37d9982d53f4f",
   "files": {
     ".claude/agents/architecture-planner.md": "af1ea3b897236bab99ffc3287c66c4677ef69c708d0ebd7918664d9ee851fc76",
     ".claude/agents/code-reviewer.md": "e83e6246efba8ca6deb086af5f2f9631b49323c23fc82bacef7b498e4f8a80ed",
@@ -9,13 +9,13 @@
     ".claude/hooks/crew/crew-update.sh": "182dd8279a181950129638b46c3e39d602112b403afe0286453dd968b6d6f0e0",
     ".claude/hooks/crew/crew-vendor": "feb30a3238a1a6e04df5a54a1b65b651c290ff6a07aa9b4a0f6f31015959dbb0",
     ".claude/hooks/crew/crew.example.json": "503174ba9891e381f3c3a369997d65ddefd3bae76bc0f09a0778516a28d7ab84",
-    ".claude/hooks/crew/crew.schema.json": "7f08447488f99475ab7d4e1af1ac73bc93661746cc66478c4c762a9750eda720",
+    ".claude/hooks/crew/crew.schema.json": "69325fbe19d9d143e4700a91cf85a82ba45cb21e65513b2f8b0635083bc449a5",
     ".claude/hooks/crew/guard-destructive.sh": "24b35c145051325cc2559fc7e0892e492c37259590031297a830c219855dc072",
     ".claude/hooks/crew/require-spec-first.sh": "05fb3eb0f360154e94085bf6db9cb092dbcb5d7145e47d78f6716aea1c1b582c",
     ".claude/skills/audit/SKILL.md": "af9661c5a86c4708a74798b9f747d76d2afa74fea36bd15bb2d2ddfe05e14274",
     ".claude/skills/crew-update/SKILL.md": "e1c63cffdd62d0479e37bcb6358deaa4628fe0ad8216c7472fbb7b037e5860e6",
     ".claude/skills/debug/SKILL.md": "4658c2014759359673a144bc1b1925fbda815aa50fa7ad76386ee5f214c845b5",
-    ".claude/skills/feature/SKILL.md": "6d2a4bb8ada9b6c47d7d96cdf87010ed4ffe8529af93115d1ac084f469431564",
+    ".claude/skills/feature/SKILL.md": "1709080ca56d954286fa5797f7025ef8d0e2fcae1d5e22761f6889b7d9d8604b",
     ".claude/skills/feature/backend.md": "1083e6ee510eece529755881dc28ea8ee814f6482e9bcde981332b8d41a9872b",
     ".claude/skills/feature/cloud.md": "0561e4f523dbbb2c1cf86bc37be75a66570d465a90f3517a557a459a6ccf2c16",
     ".claude/skills/feature/design.md": "aca546b200161d7587012e680ffdbaf2f06c8e25db6034470d072c707fca85c8",
@@ -23,7 +23,7 @@
     ".claude/skills/feature/pr.md": "730b1172da1210b8b5d461037655d89850f980cf38af1b69966b22895caee68a",
     ".claude/skills/feature/reader.md": "6d038ef224713687cf24aa87d6e8a70aed226fc073e4b40e66a97d829ed19a41",
     ".claude/skills/feature/risk.md": "86b22554f8b23dcaaf9753f0c6b3271b4759d8fe41eb51e7621d8741aa069d96",
-    ".claude/skills/feature/viewer.md": "a2d17a626bf0f34ac6e06981ab478c43f171402dfdcfd3685af437820c6167cd",
+    ".claude/skills/feature/viewer.md": "42f9938a2c744e89d7f81963815b5d0e23358dc2d0015673635dae5d71ae4076",
     ".claude/skills/research/SKILL.md": "3ccb9ddf8c927e20631ac26df80ade5b3aa8a1c86a9596cbee16a96770b5a5c2",
     ".claude/skills/review/SKILL.md": "365c98ac34542deea6b7b2d845f51165da5c0ae86eb26cfeb37fb210ce39a8dd",
     ".github/workflows/crew-update.yml": "bd7ba73f7b75e8639a72fac4fe28ff38f6ee4745ba4157b35bf79a018bcfaca4"

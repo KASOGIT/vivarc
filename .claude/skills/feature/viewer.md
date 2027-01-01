@@ -1,4 +1,10 @@
-# Browser review (step 7)
+# Diff review (step 7)
+
+## `desktop`
+
+The session runs in the Claude desktop app, which shows the branch's diff in its own Changes pane. Run no `hunk` command, and of the rest of this file follow only the section on the developer's comments. The report gets the line `Review: the app's Changes pane, set to all the branch's changes`, after the learnings and before any PR and its question.
+
+## Browser review
 
 On `ask` or `auto`, follow it after the final gate passes and before the report. On `off`, only the section on the developer's comments applies. The page shows the branch's own changes, from its merge base with the base branch, so commits that landed on the base branch since do not show as deletions. The developer comments on it in Hunk before the PR.
 
@@ -20,7 +26,7 @@ When step 5 ran, add its confirmed findings to the open review, fixed ones inclu
 
 ## The developer's comments
 
-When the developer asks to address their review comments, read them with `hunk session comment list --repo . --type user --json`. Fix them, commit with the step 6 types, re-run the final gate, and report per comment what was done, or why not. The open page reloads by itself: do not start another one.
+When the developer asks to address their review comments, read them with `hunk session comment list --repo . --type user --json`. In the Claude desktop app (`CLAUDE_CODE_ENTRYPOINT=claude-desktop`), whatever the mode, they are in the chat: the app hands you the ones left in its Changes pane, so run no `hunk` command. Fix them, commit with the step 6 types, re-run the final gate, and report per comment what was done, or why not. An open Hunk page reloads by itself: do not start another one.
 
 ## Limits
 
