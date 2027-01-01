@@ -537,6 +537,7 @@ class DesktopEntry(LinuxCase):
         vivarc.remove_update_app(os.path.join(self.tmp, "missing.desktop"))
 
 
+@posix_only
 class Reminder(LinuxCase):
     NEWER = "v99.0.0"
 
