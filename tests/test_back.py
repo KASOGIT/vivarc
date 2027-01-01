@@ -89,6 +89,7 @@ class Keys(unittest.TestCase):
     def test_defaults_per_platform(self):
         self.assertEqual(run_js("13-back.js", "back.backKeys(null, 'mac')"), ["left+meta"])
         self.assertEqual(run_js("13-back.js", "back.backKeys(undefined, 'win')"), ["alt+left", "ctrl+left"])
+        self.assertEqual(run_js("13-back.js", "back.backKeys(undefined, 'linux')"), ["alt+left", "ctrl+left"])
 
     def test_single_keys_are_left_out(self):
         self.assertEqual(run_js("13-back.js", "back.backKeys(['backspace', 'z', 'alt+left'], 'win')"), ["alt+left"])

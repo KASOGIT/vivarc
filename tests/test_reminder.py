@@ -18,9 +18,10 @@ class ReminderCase(unittest.TestCase):
     """The macOS reminder (a question, then the update script). The Windows silent re-apply is in test_windows.py."""
 
     def setUp(self):
-        p = mock.patch.object(vivarc, "IS_WIN", False)
-        p.start()
-        self.addCleanup(p.stop)
+        for name in ("IS_WIN", "IS_LINUX"):
+            p = mock.patch.object(vivarc, name, False)
+            p.start()
+            self.addCleanup(p.stop)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.app = os.path.join(self.tmp, "Vivaldi.app")

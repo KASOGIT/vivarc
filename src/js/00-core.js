@@ -10,7 +10,8 @@
   const config = { ...defaults, ...(window.__vmConfig || {}) };
 
   // The installer passes its platform's shortcut table (vivarc.py KEYS). These copies only cover a bundle built
-  // before the table existed. On Windows Ctrl stands in for Cmd: the OS keeps most Win-key chords for itself.
+  // before the table existed. On Windows Ctrl stands in for Cmd: the OS keeps most Win-key chords for itself. Linux has
+  // the Windows keys, except that GNOME keeps Ctrl+Alt(+Shift)+arrows for its own workspaces.
   const KEYMAPS = {
     mac: { commandBar: "meta+t", copyUrl: "shift+meta+c", toggleSidebar: "meta+s", profilePrev: "ctrl+meta+left",
       profileNext: "ctrl+meta+right", profileMods: "ctrl+meta", spacePrev: "alt+meta+left", spaceNext: "alt+meta+right",
@@ -18,10 +19,15 @@
     win: { commandBar: "ctrl+t", copyUrl: "ctrl+shift+c", toggleSidebar: "ctrl+s", profilePrev: "ctrl+alt+shift+left",
       profileNext: "ctrl+alt+shift+right", profileMods: "ctrl+alt+shift", spacePrev: "ctrl+alt+left",
       spaceNext: "ctrl+alt+right", spaceNew: "ctrl+alt+n", tabNext: "ctrl+tab", tabPrev: "ctrl+shift+tab", editAddress: "ctrl+l" },
+    linux: { commandBar: "ctrl+t", copyUrl: "ctrl+shift+c", toggleSidebar: "ctrl+s", profilePrev: "alt+shift+up",
+      profileNext: "alt+shift+down", profileMods: "alt+shift", spacePrev: "alt+shift+left", spaceNext: "alt+shift+right",
+      spaceNew: "ctrl+alt+n", tabNext: "ctrl+tab", tabPrev: "ctrl+shift+tab", editAddress: "ctrl+l" },
   };
   const LABELS = { mac: { meta: "Cmd", alt: "Option", ctrl: "Ctrl", shift: "Shift" },
-    win: { meta: "Win", alt: "Alt", ctrl: "Ctrl", shift: "Shift" } };
-  const detected = /win/i.test(navigator.userAgentData?.platform || navigator.platform || "") ? "win" : "mac";
+    win: { meta: "Win", alt: "Alt", ctrl: "Ctrl", shift: "Shift" },
+    linux: { meta: "Super", alt: "Alt", ctrl: "Ctrl", shift: "Shift" } };
+  const system = navigator.userAgentData?.platform || navigator.platform || "";
+  const detected = /win/i.test(system) ? "win" : /linux/i.test(system) ? "linux" : "mac";
   const platform = KEYMAPS[config.platform] ? config.platform : detected;
   const keys = { ...KEYMAPS[platform], ...(config.keys || {}) };
   const labels = { ...LABELS[platform], ...(config.keyLabels || {}) };

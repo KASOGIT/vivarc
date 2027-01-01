@@ -1,4 +1,4 @@
-"""Test helpers for running the suite on macOS and Windows."""
+"""Test helpers for running the suite on macOS, Windows and Linux."""
 import os
 import sys
 import unittest
@@ -8,6 +8,7 @@ import vivarc  # noqa: E402
 
 MAC = sys.platform == "darwin"
 WIN = os.name == "nt"
+LINUX = sys.platform.startswith("linux")
 
 mac_only = unittest.skipUnless(MAC, "needs macOS (osacompile, launchd, bash)")
 posix_only = unittest.skipIf(WIN, "POSIX file permissions and users")
@@ -27,6 +28,9 @@ def fake_app(root):
     if WIN:
         app = os.path.join(root, "Vivaldi", "Application")
         resources = os.path.join(app, FAKE_WIN_VERSION, "resources", "vivaldi")
+    elif LINUX:
+        app = os.path.join(root, "vivaldi")
+        resources = os.path.join(app, "resources", "vivaldi")
     else:
         app = os.path.join(root, "Vivaldi.app")
         resources = os.path.join(app, vivarc.RESOURCES)

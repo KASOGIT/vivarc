@@ -55,9 +55,10 @@ class Preflight(unittest.TestCase):
     """The macOS App Management flow (pure logic, so it runs everywhere)."""
 
     def setUp(self):
-        p = mock.patch.object(vivarc, "IS_WIN", False)
-        p.start()
-        self.addCleanup(p.stop)
+        for name in ("IS_WIN", "IS_LINUX"):
+            p = mock.patch.object(vivarc, name, False)
+            p.start()
+            self.addCleanup(p.stop)
 
     def run_preflight(self, writes, answers):
         out, err = io.StringIO(), io.StringIO()

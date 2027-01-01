@@ -142,6 +142,32 @@ class WindowsProfileKeys(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
+class LinuxProfileKeys(unittest.TestCase):
+    """On Linux spaces and profiles share Alt+Shift: Left and Right are the spaces', Up and Down the profiles'."""
+    PROFILES = [profile("C", "/p/3"), profile("A", "/p/1"), profile("B", "/p/2", active=True)]
+
+    def spaces(self, expr, **data):
+        import vivarc
+        return run_js("06-spaces.js", expr, _vm={"keys": vivarc.KEYS["linux"], "platform": "linux"}, **data)
+
+    def path(self, combo):
+        return self.spaces("spaces.pathForShortcut(profiles, combo, open)", profiles=self.PROFILES, combo=combo, open=["/p/1", "/p/2", "/p/3"])
+
+    def test_alt_shift_up_and_down_go_to_the_previous_and_next_profile(self):
+        self.assertEqual(self.path("alt+shift+down"), "/p/3")
+        self.assertEqual(self.path("Shift+Alt+Up"), "/p/1")
+
+    def test_alt_shift_left_and_right_never_change_the_profile(self):
+        self.assertIsNone(self.path("alt+shift+left"))
+        self.assertIsNone(self.path("alt+shift+right"))
+        self.assertEqual(self.spaces("['alt+shift+left', 'alt+shift+right', 'alt+shift+up', 'alt+shift+down'].map(spaces.stepOf)"), [0, 0, -1, 1])
+
+    def test_alt_shift_and_a_number_opens_that_profile(self):
+        self.assertEqual(self.path("alt+shift+3"), "/p/3")
+        self.assertIsNone(self.path("alt+shift+2"))
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class AccountButton(unittest.TestCase):
     def test_the_button_is_wanted_only_when_there_are_no_chips_to_replace_it(self):
         two = [profile("A", "/p/1", active=True), profile("B", "/p/2")]

@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-24.04]  # the newest Ubuntu image that still has Python 3.9
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

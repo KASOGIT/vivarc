@@ -9,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import vivarc  # noqa: E402
-from platforms import WIN, fake_app, mac_only, windows_only  # noqa: E402
+from platforms import LINUX, WIN, fake_app, mac_only, windows_only  # noqa: E402
 
 FAKE_DEFS = {"vivaldi": {"actions": {"default_mac": [{
     "COMMAND_NEW_TAB": {"shortcuts": ["meta+t"]},
@@ -19,8 +19,9 @@ FAKE_DEFS = {"vivaldi": {"actions": {"default_mac": [{
     "COMMAND_NEW_TAB": {"shortcuts": ["ctrl+t"]},
     "COMMAND_SHOW_QUICK_COMMANDS": {"shortcuts": ["ctrl+e", "f2"]},
     "COMMAND_COPY_SELECTION_TO_NOTE": {"shortcuts": ["ctrl+shift+c"]},
-}], "default_linux": [{}]}}}
-NATIVE_DEFS = FAKE_DEFS["vivaldi"]["actions"]["default" if WIN else "default_mac"]
+}]}}}
+FAKE_DEFS["vivaldi"]["actions"]["default_linux"] = FAKE_DEFS["vivaldi"]["actions"]["default"]
+NATIVE_DEFS = FAKE_DEFS["vivaldi"]["actions"]["default" if WIN else "default_linux" if LINUX else "default_mac"]
 LAUNCHER = ".cmd" if WIN else ".command"
 
 
@@ -62,6 +63,11 @@ class InstallFlow(unittest.TestCase):
             mock.patch.object(vivarc, "ask", return_value=None),
             # never open the real System Settings pane from a test
             mock.patch.object(vivarc, "open_settings"),
+            # Linux: no real systemd timer, desktop database or sudo prompt from the tests
+            mock.patch.object(vivarc, "REMINDER_UNITS", os.path.join(self.tmp, "systemd")),
+            mock.patch.object(vivarc, "systemctl", return_value=True),
+            mock.patch.object(vivarc, "refresh_desktop_entries"),
+            mock.patch.object(vivarc, "root_write", return_value=False),
         ]
         for p in patches:
             p.start()
@@ -243,13 +249,13 @@ class InstallFlow(unittest.TestCase):
         self.run_cli("apply")
         self.assertTrue(os.path.exists(os.path.join(self.home, "start", "index.html")))
 
-    def test_install_changes_nothing_when_macos_refuses_write_access(self):
+    def test_install_changes_nothing_when_the_system_refuses_write_access(self):
         before = self.prefs("Default")
         with mock.patch.object(vivarc, "can_write", return_value=False):
             with self.assertRaises(SystemExit):
                 self.run_cli("install", "--no-peek")
-        # Windows refuses with an administrator hint instead of opening System Settings.
-        self.assertEqual(vivarc.open_settings.call_count, 0 if vivarc.IS_WIN else 1)
+        # Only macOS has a settings page to open: Windows gives an administrator hint, Linux asks for the sudo password.
+        self.assertEqual(vivarc.open_settings.call_count, 0 if WIN or LINUX else 1)
         self.assertEqual(self.prefs("Default"), before)
         self.assertFalse(os.path.exists(os.path.join(self.home, "state.json")))
         self.assertFalse(os.path.exists(os.path.join(self.home, "peek")))

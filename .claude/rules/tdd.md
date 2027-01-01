@@ -35,6 +35,8 @@ Run from the repo root with `discover -s tests`: there is no `tests/__init__.py`
 
 - Always mock `open_settings`, `launchctl`, `ask` and `vivaldi_running`, and point every path constant (`HOME_DIR`, `REMINDER_PLIST`, app and command paths) into a temporary directory. Never touch the real Vivaldi profile, `~/.vivarc`, LaunchAgents or scheduled tasks.
 - Behavior that only exists in Vivaldi's UI (DOM, drag and drop, toolbars) cannot be unit tested: extract the decision into a pure function on `window.__vm` and test that, then check the rest in a throwaway Vivaldi profile after `./vivarc.py apply`.
-- Tests must pass on macOS and Windows: gate OS-specific tests with `mac_only`, `windows_only` or `posix_only` from `tests/platforms.py`.
+- Tests must pass on macOS, Windows and Linux: gate OS-specific tests with `mac_only`, `windows_only` or `posix_only` from `tests/platforms.py`.
+- A test that sets `IS_LINUX` or `IS_WIN` on another system still reaches the macOS code when the branch it expects is missing (the RED run above all), and that code quits the real Vivaldi or removes the real LaunchAgent. Patch `launchctl`, `REMINDER_PLIST`, `LSREGISTER` and `subprocess.run` too, as `LinuxCase` in `tests/test_linux.py` does, and do the RED run in a container.
+- To try Linux for real, use a throwaway Debian container with Vivaldi's `.deb`, Xvfb and a window manager with no key bindings: openbox's own take Alt+Shift+arrows before Vivaldi sees them.
 - A hook blocking exempt work is not a reason to touch an unrelated test. Ask the user.
 - Command bar node tests: the default search row is selected first, so a test reaches an action row with ArrowDown before Enter (`arrowTo` in `tests/command_bar_tab.test.cjs`). Quick actions keep only the first 3 matches: an action built from user data (folder names) must match narrowly, or it pushes built-in actions out.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Vivarc: one-line install, update and repair for macOS.
+# Vivarc: one-line install, update and repair for macOS and Linux.
 #
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.sh)"
 #
@@ -13,17 +13,18 @@ DEST="$HOME/.vivarc/app"
 say() { printf '%s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-[ "$(uname)" = "Darwin" ] || fail "Vivarc is for macOS."
-[ "$(id -u)" != "0" ] || fail "Do not use sudo. Run this command as yourself; if macOS blocks it, the installer will guide you."
+SYSTEM="$(uname)"
+case "$SYSTEM" in Darwin|Linux) ;; *) fail "This installer is for macOS and Linux. On Windows, use install.ps1." ;; esac
+[ "$(id -u)" != "0" ] || fail "Do not use sudo. Run this command as yourself; the installer guides you when it needs a permission."
 
-if ! xcode-select -p >/dev/null 2>&1; then
+if [ "$SYSTEM" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then
   say "Vivarc needs Python, which comes with Apple's free command line developer tools."
   say "A window is about to appear: click Install, wait for it to finish (a few minutes), then run this command again."
   xcode-select --install >/dev/null 2>&1 || true
   exit 1
 fi
 PYTHON=/usr/bin/python3
-[ -x "$PYTHON" ] || fail "python3 was not found at $PYTHON."
+[ -x "$PYTHON" ] || fail "python3 was not found at $PYTHON. Install it, then run this command again."
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

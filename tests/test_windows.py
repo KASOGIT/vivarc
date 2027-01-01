@@ -30,9 +30,10 @@ class WinCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        p = mock.patch.object(vivarc, "IS_WIN", True)
-        p.start()
-        self.addCleanup(p.stop)
+        for name, on in (("IS_WIN", True), ("IS_LINUX", False)):
+            p = mock.patch.object(vivarc, name, on)
+            p.start()
+            self.addCleanup(p.stop)
 
     def version(self, app, name, ui=True):
         res = os.path.join(app, name, "resources", "vivaldi")

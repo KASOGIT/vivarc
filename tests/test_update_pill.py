@@ -106,6 +106,9 @@ class UpdateLink(unittest.TestCase):
     def test_windows_opens_the_link_in_front_so_vivaldis_question_shows(self):
         self.assertEqual(self.tab("win"), {"url": "vivarc://update", "active": True})
 
+    def test_linux_opens_the_link_in_front_too(self):
+        self.assertEqual(self.tab("linux"), {"url": "vivarc://update", "active": True})
+
     def test_macos_keeps_the_page_in_front(self):
         self.assertEqual(self.tab("mac"), {"url": "vivarc://update", "active": False})
 

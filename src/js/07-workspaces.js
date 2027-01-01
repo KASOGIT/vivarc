@@ -114,8 +114,9 @@
   // mod dispatches never reach Vivaldi's shortcut handler. So the install binds "Create New Workspace" to this chord,
   // and the + tile and the command bar tell the user to press it.
   const CREATE_KEY = window.__vm.keys?.spaceNew || "ctrl+meta+n";
-  const KEY_NAMES = window.__vm.platform === "win" ? { ctrl: "Ctrl", meta: "Win", alt: "Alt", shift: "Shift" }
-    : { ctrl: "Ctrl", meta: "Cmd", alt: "Option", shift: "Shift" };
+  const KEY_NAMES = { win: { ctrl: "Ctrl", meta: "Win", alt: "Alt", shift: "Shift" },
+    linux: { ctrl: "Ctrl", meta: "Super", alt: "Alt", shift: "Shift" } }[window.__vm.platform]
+    || { ctrl: "Ctrl", meta: "Cmd", alt: "Option", shift: "Shift" };
   const chordLabel = (combo) => window.__vm.keyLabel?.(combo) || combo.split("+").map((k) => KEY_NAMES[k] || k.toUpperCase()).join("+");
   const CREATE_LABEL = chordLabel(CREATE_KEY);
   const CREATE_HINT = `Press ${CREATE_LABEL} to create a space`;

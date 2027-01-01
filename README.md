@@ -6,12 +6,12 @@
 
 <p align="center">
   <b>Arc lives on in Vivaldi.</b><br>
-  Favorites, pinned folders and open tabs in one panel. A Cmd+T (Ctrl+T on Windows) command bar with quick actions. A theme editor. One command to install, one to remove.
+  Favorites, pinned folders and open tabs in one panel. A Cmd+T (Ctrl+T on Windows and Linux) command bar with quick actions. A theme editor. One command to install, one to remove.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <img alt="macOS and Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey">
+  <img alt="macOS, Windows and Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey">
   <img alt="Vivaldi 8" src="https://img.shields.io/badge/Vivaldi-8.x-ef3939">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
   <a href="https://www.reddit.com/r/vivarc/"><img alt="r/vivarc on Reddit" src="https://img.shields.io/badge/reddit-r%2Fvivarc-ff4500"></a>
@@ -104,17 +104,34 @@ Requires Windows 10 or 11 and Vivaldi 8.x installed the default way (for your us
 
 Every Vivaldi update on Windows installs into a new folder, which leaves Vivarc behind. The installer adds a small scheduled task (`Vivarc\Reapply`, every 30 minutes while you are logged in) that puts Vivarc back by itself and tells you to restart Vivaldi. Turn it off with `python ~\.vivarc\app\vivarc.py reminder off`.
 
+### Linux
+
+1. Open a terminal, paste this line and press Enter:
+
+   ```sh
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/KASOGIT/vivarc/main/install.sh)"
+   ```
+
+2. Follow what it says. It offers to close Vivaldi for you, and asks for your password: Vivaldi's folder belongs to root, so `sudo` writes the two files Vivarc puts there (`window.html` and `vivarc.js`). Everything else runs as you. Do not run the line itself with `sudo`.
+3. Open Vivaldi.
+
+Requires Python 3.9 or later, `curl`, `sudo` and Vivaldi 8.x from its own package (`.deb`, `.rpm` or your distribution's, stable or snapshot). The Flatpak and Snap versions are read-only, so Vivarc cannot be added to them. With both stable and snapshot, Vivarc works with one at a time: uninstall it to move it to the other. On Linux the shortcuts use **Ctrl** where macOS uses Cmd (see [Shortcuts](#shortcuts)).
+
+A Vivaldi update removes Vivarc. Open **Update Vivarc** from the app menu to bring it back; the installer offers a reminder that tells you when.
+
 ### Troubleshooting
 
 <details>
 <summary><b>Troubleshooting</b></summary>
 
-- **"Operation not permitted" or "macOS blocked writing into Vivaldi.app":** switch on Terminal under System Settings > Privacy & Security > App Management, then paste the line again. **Do not use `sudo`**: it does not help and can leave files only root can change.
+- **"Operation not permitted" or "macOS blocked writing into Vivaldi.app":** switch on Terminal under System Settings > Privacy & Security > App Management, then paste the line again. **Do not use `sudo`** on macOS: it does not help and can leave files only root can change.
 - **Already used `sudo`?** Run `sudo chown -R "$(whoami)" ~/.vivarc` once, then paste the install line again (without `sudo`).
-- **"Vivaldi not found":** Vivarc looks in `/Applications/Vivaldi.app` (Windows: `%LOCALAPPDATA%\Vivaldi\Application`, then `Program Files`). If yours is elsewhere, use the developer install below with `--app` (on Windows, the folder that contains `vivaldi.exe`, or `vivaldi.exe` itself; a portable copy without version folders works too). The Update and Uninstall launchers remember the `--app` and `--data-dir` you installed with.
+- **"Vivaldi not found":** Vivarc looks in `/Applications/Vivaldi.app` (Windows: `%LOCALAPPDATA%\Vivaldi\Application`, then `Program Files`; Linux: `/opt/vivaldi`, then `/opt/vivaldi-snapshot`). If yours is elsewhere, use the developer install below with `--app` (on Windows, the folder that contains `vivaldi.exe`, or `vivaldi.exe` itself; a portable copy without version folders works too). The Update and Uninstall launchers remember the `--app` and `--data-dir` you installed with.
 - **Windows: "Cannot write into ... Vivaldi" or "Python was not found":** Vivaldi installed for all users lives under Program Files, which needs an administrator terminal; reinstalling Vivaldi for your user only avoids that. "Python was not found" means only the Microsoft Store shortcut is there: install Python as in step 1.
+- **Linux: Alt+Shift+arrows do nothing in Vivaldi:** your window manager uses them. Openbox (LXDE, LXQt) sends windows to another desktop with them: remove the `S-A-Left`, `S-A-Right`, `S-A-Up` and `S-A-Down` bindings from its `rc.xml`. A keyboard layout switch on Alt+Shift can get in the way too.
+- **Linux: space icons show as empty boxes:** no emoji font is installed. Install Noto Color Emoji (`fonts-noto-color-emoji` on Debian and Ubuntu) and restart Vivaldi.
 - **Claude in Chrome does not work in Vivaldi:** it keeps its tabs in a tab group, and Vivaldi 8.3 takes them out of the group as soon as the extension makes it, so every command after the first is refused. This happens without Vivarc too. Use it in Chrome until Vivaldi fixes this.
-- **A browser agent makes tabs vanish or switches your space:** its tabs belong to the space they open in, so they leave the sidebar when you switch space, and each time the agent brings one to the front, Vivarc follows it back to that space. Give the agent its own Vivaldi window (Cmd+N, Ctrl+N on Windows) and start it there: spaces are per window, so its tabs never move yours.
+- **A browser agent makes tabs vanish or switches your space:** its tabs belong to the space they open in, so they leave the sidebar when you switch space, and each time the agent brings one to the front, Vivarc follows it back to that space. Give the agent its own Vivaldi window (Cmd+N, Ctrl+N on Windows and Linux) and start it there: spaces are per window, so its tabs never move yours.
 
 </details>
 
@@ -166,6 +183,8 @@ The installer offers it. When a Vivaldi update removes Vivarc, a small dialog as
 </details>
 
 **On Windows**, **Update Vivarc** and **Uninstall Vivarc** are in the Start Menu (type their name). They work as above. From PowerShell: `python ~\.vivarc\app\vivarc.py update` (or `uninstall`, `status`). After a Vivaldi update you normally do nothing: the scheduled task re-applies Vivarc and asks you to restart Vivaldi. When a new Vivarc release is out, an **Update Vivarc** button shows in the sidebar (see above).
+
+**On Linux**, **Update Vivarc** and **Uninstall Vivarc** are in the app menu. They open a terminal, where `sudo` may ask for your password. The commands under **From Terminal instead** work too. The optional reminder is a notification, and needs systemd and `notify-send`.
 
 <a id="what-you-get"></a>
 
@@ -242,13 +261,13 @@ Cmd+T, type `vivarc settings` (or right-click the sidebar, *Vivarc Settings…*)
 
 ### Link preview (Peek)
 
-A link to another site, clicked in a pinned tab, opens in a floating window over the page; so does a link clicked with Option held (Alt on Windows) or held down with the middle mouse button. Esc or a click outside closes it, and the buttons on its right open it in a tab or in split view. Cmd+click (Ctrl+click) always opens a new tab. If links open in a small window and you did not want that, turn off **Link preview (Peek)** in **Vivarc Settings**, or change its shortcut there. `--no-peek` at install leaves it out entirely.
+A link to another site, clicked in a pinned tab, opens in a floating window over the page; so does a link clicked with Option held (Alt on Windows and Linux) or held down with the middle mouse button. Esc or a click outside closes it, and the buttons on its right open it in a tab or in split view. Cmd+click (Ctrl+click) always opens a new tab. If links open in a small window and you did not want that, turn off **Link preview (Peek)** in **Vivarc Settings**, or change its shortcut there. `--no-peek` at install leaves it out entirely.
 
 Peek is VividPeek, by [PaRr0tBoY](https://github.com/PaRr0tBoY/Awesome-Vivaldi), downloaded from upstream and verified at install.
 
 ### Shortcuts
 
-| macOS | Windows | Does |
+| macOS | Windows and Linux | Does |
 |---|---|---|
 | Cmd+T | Ctrl+T | Command bar |
 | Ctrl+Tab, Ctrl+Shift+Tab | Ctrl+Tab, Ctrl+Shift+Tab | Tab switcher: the five latest tabs with thumbnails. Hold Ctrl and press Tab to move (hold Tab to speed up), let go of Ctrl to switch. A quick press goes to the previous tab. |
@@ -256,11 +275,11 @@ Peek is VividPeek, by [PaRr0tBoY](https://github.com/PaRr0tBoY/Awesome-Vivaldi),
 | Cmd+Shift+C | Ctrl+Shift+C | Copy the page URL (with a toast) |
 | Cmd+L | Ctrl+L | Edit the address |
 | Cmd+E | Ctrl+E | Vivaldi's own Quick Commands |
-| Cmd+Option+Left/Right | Ctrl+Alt+Left/Right | Previous/next space |
+| Cmd+Option+Left/Right | Ctrl+Alt+Left/Right (Linux: Alt+Shift+Left/Right) | Previous/next space |
 | Ctrl+Cmd+N | Ctrl+Alt+N | New space |
-| Ctrl+Cmd+Left/Right, 1..9 | Ctrl+Alt+Shift+Left/Right, 1..9 | Previous/next open profile, nth profile |
+| Ctrl+Cmd+Left/Right, 1..9 | Ctrl+Alt+Shift+Left/Right, 1..9 (Linux: Alt+Shift+Up/Down, 1..9) | Previous/next open profile, nth profile |
 
-On Windows, Win+Ctrl+arrows belong to virtual desktops, so the profile keys add Shift instead. Ctrl+T, Ctrl+S and Ctrl+Shift+C take over New Tab, Save Page and Copy to Note (the command bar opens a new tab; Save Page stays in Vivaldi's menu).
+On Windows, Win+Ctrl+arrows belong to virtual desktops, so the profile keys add Shift instead. On Linux, GNOME switches workspaces with Ctrl+Alt+arrows, so the space and profile keys use Alt+Shift. Ctrl+T, Ctrl+S and Ctrl+Shift+C take over New Tab, Save Page and Copy to Note (the command bar opens a new tab; Save Page stays in Vivaldi's menu).
 
 ## Coming from Arc or Chrome
 
@@ -271,9 +290,10 @@ On Windows, Win+Ctrl+arrows belong to virtual desktops, so the profile keys add 
 ```sh
 ./vivarc.py import-arc     # reads Arc's data (read only) and puts your spaces and site icons into Vivarc
 # Windows: python vivarc.py import-arc  (close Arc first; pass --arc-dir if Arc's data is not found)
+# Linux: Arc does not run there, so pass --arc-dir with a copy of Arc's data folder
 ```
 
-Restart Vivaldi if it was open, then in the profile that should get your spaces, type `import` in the command bar and run **Import from Arc**. Every Arc space, from every Arc profile, becomes an `Arc - <space>` folder with Favorites, Pinned (folders and split views kept as subfolders) and Unpinned (today). A Vivaldi workspace with the same name picks a folder up as that space's pinned links, and takes the Arc space's colour until you pick a theme for it (Reset space theme then turns the colour off). Running it again only adds spaces that are not there yet; delete an `Arc - <space>` folder to import it again. The imported titles and URLs stay in Vivarc's bundle, which every Vivaldi profile on the Mac or PC can read, until you import again or run `./vivarc.py uninstall --purge`.
+Restart Vivaldi if it was open, then in the profile that should get your spaces, type `import` in the command bar and run **Import from Arc**. Every Arc space, from every Arc profile, becomes an `Arc - <space>` folder with Favorites, Pinned (folders and split views kept as subfolders) and Unpinned (today). A Vivaldi workspace with the same name picks a folder up as that space's pinned links, and takes the Arc space's colour until you pick a theme for it (Reset space theme then turns the colour off). Running it again only adds spaces that are not there yet; delete an `Arc - <space>` folder to import it again. The imported titles and URLs stay in Vivarc's bundle, which every Vivaldi profile on the computer can read, until you import again or run `./vivarc.py uninstall --purge`.
 
 ### Where Vivaldi differs from Arc
 
