@@ -695,6 +695,20 @@ def save_state(state):
         json.dump(state, f, indent=1)
 
 
+def linux_install():
+    """The app and data folder Vivarc was installed on, or (None, None)."""
+    return tuple(load_state().get("installed_on", (None, None)))
+
+
+def check_same_vivaldi(app, data):
+    """Linux has stable and snapshot side by side, both with a "Default" profile, and the saved originals are kept by
+    profile folder: using them on the other channel would give it the wrong settings back."""
+    installed_app, installed_data = linux_install()
+    if installed_app and (installed_app, installed_data) != (app, data):
+        die(f"Vivarc is installed on {installed_app} (profiles in {installed_data}), and works with one Vivaldi at a time. "
+            f"Nothing was changed. To move it, run this first: python3 {os.path.join(HERE, 'vivarc.py')} uninstall")
+
+
 def load_config():
     path = os.path.join(HOME_DIR, "config.json")
     return read_json(path) if os.path.exists(path) else {}
@@ -1087,6 +1101,7 @@ def _unit_quote(path):
 
 
 def enable_linux_reminder(app):
+    was_on = reminder_enabled()
     os.makedirs(REMINDER_UNITS, exist_ok=True)
     write_atomic(reminder_unit("service"),
                  f"{UPDATE_MARK}\n[Unit]\nDescription=Tell when a Vivaldi update removed Vivarc\n\n[Service]\nType=oneshot\n"
@@ -1095,6 +1110,8 @@ def enable_linux_reminder(app):
                  f"{UPDATE_MARK}\n[Unit]\nDescription=Check Vivarc every hour\n\n[Timer]\nOnStartupSec=2min\nOnUnitActiveSec=1h\n\n"
                  "[Install]\nWantedBy=timers.target\n")
     if not (systemctl("daemon-reload") and systemctl("enable", "--now", f"{REMINDER_UNIT}.timer")):
+        if was_on:  # no user session here (su, ssh without one): systemd reads the files again at the next login
+            return
         for kind in ("service", "timer"):
             os.remove(reminder_unit(kind))
         say("The reminder needs systemd user timers, which do not work here, so it stays off.")
@@ -1229,6 +1246,8 @@ def cmd_install(args):
             "Install the .deb or .rpm from https://vivaldi.com/download/ (or your distribution's package), then run this again.")
     if not os.path.isdir(resources):
         die(f"Vivaldi not found at {app} (use --app)")
+    if IS_LINUX:
+        check_same_vivaldi(app, data)
     if not args.dry_run:
         check_owner(HOME_DIR)
         ensure_vivaldi_closed()
@@ -1254,6 +1273,7 @@ def cmd_install(args):
             warn(f"Peek skipped: {error}")
 
     actions = default_actions(resources)
+    configured = []
     for directory, name in profiles:
         prefs_path = os.path.join(data, directory, "Preferences")
         if not os.path.exists(prefs_path):
@@ -1263,16 +1283,20 @@ def cmd_install(args):
         prefs = read_json(prefs_path)
         new, snap = patch_preferences(prefs, actions, reapply=directory in state["profiles"])
         keep_new_keys(state["profiles"].setdefault(directory, snap), snap)
-        write_json(prefs_path, new)
-        say(f"  {name}: configured")
+        configured.append((name, prefs_path, new))
 
-    state["version"] = VERSION
-    save_state(state)
-
+    # Vivaldi's folder first: it is the write that can still be refused, and the profiles must then stay as they were.
     try:
         apply_js(app, resources, not args.no_peek)
     except PermissionError as error:
         permission_hint(error)
+    state["version"] = VERSION
+    if IS_LINUX:
+        state["installed_on"] = [app, data]
+    save_state(state)
+    for name, prefs_path, new in configured:
+        write_json(prefs_path, new)
+        say(f"  {name}: configured")
     write_update_command(UPDATE_COMMAND, app, data)
     write_update_app(UPDATE_APP, UPDATE_COMMAND, scheme=UPDATE_SCHEME)
     write_uninstall_command(UNINSTALL_COMMAND, app, data)
@@ -1302,6 +1326,8 @@ def cmd_install(args):
 def cmd_apply(args):
     resources = resources_dir(args.app)
     check_owner(HOME_DIR)
+    if IS_LINUX:
+        check_same_vivaldi(args.app, args.data_dir)
     preflight(resources)
     sync_guide()
     snapshot_new_keys(args.data_dir)
@@ -1419,8 +1445,18 @@ def cmd_reminder(args):
 
 def cmd_uninstall(args):
     resources = resources_dir(args.app)
+    if IS_LINUX:
+        check_same_vivaldi(args.app, args.data_dir)
     ensure_vivaldi_closed()
     preflight(resources)
+    # Vivaldi's folder first, as in cmd_install. It is gone when Vivaldi was removed before Vivarc.
+    html_path = os.path.join(resources, "window.html")
+    try:
+        clean = [("window.html", remove_window_html(read_text(html_path)))] if os.path.exists(html_path) else []
+        if os.path.isdir(resources):
+            change_ui(resources, [*clean, ("vivarc.js", None)])
+    except PermissionError as error:
+        permission_hint(error)
     state = load_state()
     for directory, snap in state["profiles"].items():
         prefs_path = os.path.join(args.data_dir, directory, "Preferences")
@@ -1438,18 +1474,15 @@ def cmd_uninstall(args):
             if looks_configured(prefs):
                 write_json(prefs_path, restore_preferences(prefs, blank))  # set up by the JS later: defaults were the original
                 say(f"  {directory}: reset to Vivaldi defaults (configured by Vivarc at runtime)")
-    html_path = os.path.join(resources, "window.html")
-    try:
-        clean = [("window.html", remove_window_html(read_text(html_path)))] if os.path.exists(html_path) else []
-        change_ui(resources, [*clean, ("vivarc.js", None)])
-    except PermissionError as error:
-        permission_hint(error)
     remove_update_command(UPDATE_COMMAND)
     remove_update_command(LEGACY_UPDATE_COMMAND)
     remove_update_app(UPDATE_APP, scheme=UPDATE_SCHEME)
     remove_update_command(UNINSTALL_COMMAND)
     remove_update_app(UNINSTALL_APP)
     disable_reminder()
+    state_path = os.path.join(HOME_DIR, "state.json")
+    if IS_LINUX and os.path.exists(state_path):
+        os.remove(state_path)  # the next install may be on the other channel (check_same_vivaldi)
     if args.purge:
         shutil.rmtree(HOME_DIR, ignore_errors=True)
     say("Vivarc removed. Your bookmarks (including the Vivarc folder) were left alone.")
@@ -1495,7 +1528,7 @@ def main(argv=None):
     global warned
     warned = False
     parser = argparse.ArgumentParser(prog="vivarc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--app", default=DEFAULT_APP)
+    parser.add_argument("--app", default=None if IS_LINUX else DEFAULT_APP)
     parser.add_argument("--data-dir", default=None if IS_LINUX else DEFAULT_DATA)
     sub = parser.add_subparsers(dest="command", required=True)
     install = sub.add_parser("install")
@@ -1517,8 +1550,9 @@ def main(argv=None):
     if IS_WIN:
         args.app = win_app_dir(args.app)
     if IS_LINUX:
-        args.app = linux_app_dir(args.app)
-        args.data_dir = args.data_dir or linux_data_dir(args.app)
+        installed_app, installed_data = linux_install()
+        args.app = linux_app_dir(args.app or os.environ.get("VIVARC_APP") or installed_app or DEFAULT_APP)
+        args.data_dir = args.data_dir or (installed_data if args.app == installed_app else linux_data_dir(args.app))
     if platform.system() not in ("Darwin", "Windows", "Linux"):
         die("Vivarc supports macOS, Windows and Linux only")
     check_not_root()

@@ -115,7 +115,7 @@ Every Vivaldi update on Windows installs into a new folder, which leaves Vivarc 
 2. Follow what it says. It offers to close Vivaldi for you, and asks for your password: Vivaldi's folder belongs to root, so `sudo` writes the two files Vivarc puts there (`window.html` and `vivarc.js`). Everything else runs as you. Do not run the line itself with `sudo`.
 3. Open Vivaldi.
 
-Requires Python 3.9 or later, `curl`, `sudo` and Vivaldi 8.x from its own package (`.deb`, `.rpm` or your distribution's, stable or snapshot). The Flatpak and Snap versions are read-only, so Vivarc cannot be added to them. On Linux the shortcuts use **Ctrl** where macOS uses Cmd (see [Shortcuts](#shortcuts)).
+Requires Python 3.9 or later, `curl`, `sudo` and Vivaldi 8.x from its own package (`.deb`, `.rpm` or your distribution's, stable or snapshot). The Flatpak and Snap versions are read-only, so Vivarc cannot be added to them. With both stable and snapshot, Vivarc works with one at a time: uninstall it to move it to the other. On Linux the shortcuts use **Ctrl** where macOS uses Cmd (see [Shortcuts](#shortcuts)).
 
 A Vivaldi update removes Vivarc. Open **Update Vivarc** from the app menu to bring it back; the installer offers a reminder that tells you when.
 
