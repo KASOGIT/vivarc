@@ -15,10 +15,10 @@
   const state = { space: null, defaultSpace: null, folders: [], favs: null, pinned: null, trash: null, tabs: [], allTabs: [], bound: new Map(),
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
-  // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, the most
-  // recent page still awake in its space is activated first, so Vivaldi neither wakes a sleeping one nor shows another
-  // space in between (workspaces.successor). With no page awake, the space's blank landing tab, or a new one, takes the
-  // focus and the command bar opens on it (workspaces.landing).
+  // Every tab the sidebar or the command bar closes goes through here, and the one Cmd+W closes (workspaces.onClose):
+  // when the active tab is among them, the most recent page still awake in its space is activated first, so Vivaldi
+  // neither wakes a sleeping one nor shows another space in between (workspaces.successor). With no page awake, the
+  // space's blank landing tab, or a new one, takes the focus and the command bar opens on it (workspaces.landing).
   const closeTabs = async (ids) => {
     const list = [].concat(ids);
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
@@ -2083,6 +2083,8 @@
       toldSpace = space;
       activate(window.vivaldiWindowId, space);
     });
+    const unhookClose = spacesOf.onClose(chrome.extension.getBackgroundPage?.()?.webpackChunkgapp_browser_react, window.vivaldiWindowId, closeTabs);
+    if (unhookClose) window.addEventListener("pagehide", unhookClose);
     // Closing the active tab (or moving it to another window) can make Vivaldi activate a tab of another space;
     // stay in the space instead, on its most recent tab, or in it empty (#75). The removals of one action (closing
     // several tabs) are gathered first.

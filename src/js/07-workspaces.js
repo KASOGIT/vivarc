@@ -167,28 +167,60 @@
   const removalLabel = (name, tabCount) =>
     `Delete \u201c${name}\u201d${tabCount ? ` and close its ${tabCount} ${tabCount === 1 ? "tab" : "tabs"}` : ""}`;
 
-  // Vivaldi's own "activate workspace" action, the one its Workspaces menu uses, found the same way as the remover.
-  // Activating a tab of another workspace switches only when the space has a tab; an empty space has none, and on
-  // Vivaldi 8.3 a tab created with a workspaceId in vivExtData lands in the current space (the id is ignored).
-  // Returns (windowId, id) => Promise, or null when Vivaldi no longer looks like this.
-  const findSwitcher = (chunks) => {
+  // Vivaldi's own tab actions, found the same way as the remover: the object its menus and shortcuts call. Returns null
+  // when Vivaldi no longer looks like this.
+  const findActions = (chunks, method) => {
     try {
       let load;
-      chunks.push([[Symbol("vivarc-switch")], {}, (require) => { load = require; }]);
+      chunks.push([[Symbol("vivarc-actions")], {}, (require) => { load = require; }]);
       for (const [id, factory] of Object.entries(load?.m || {})) {
         if (!String(factory).includes("setActiveWorkspace:")) continue;
         let exported;
         try { exported = load(id); } catch (_) { continue; }
         for (const key of Object.keys(exported || {})) {
-          const actions = exported[key];
-          if (typeof actions?.setActiveWorkspace === "function") return (windowId, workspaceId) => actions.setActiveWorkspace(windowId, workspaceId || undefined);
+          if (typeof exported[key]?.[method] === "function") return exported[key];
         }
       }
     } catch (_) {}
     return null;
   };
 
-  const onClose = () => null;
+  // Vivaldi's own "activate workspace" action, the one its Workspaces menu uses.
+  // Activating a tab of another workspace switches only when the space has a tab; an empty space has none, and on
+  // Vivaldi 8.3 a tab created with a workspaceId in vivExtData lands in the current space (the id is ignored).
+  // Returns (windowId, id) => Promise, or null without Vivaldi's actions.
+  const findSwitcher = (chunks) => {
+    const actions = findActions(chunks, "setActiveWorkspace");
+    return actions && ((windowId, workspaceId) => actions.setActiveWorkspace(windowId, workspaceId || undefined));
+  };
+
+  // Vivaldi's own close (Cmd+W, its menu, a gesture, whatever key it is on) picks the next tab itself, asleep or not,
+  // and wakes it before a mod hears of the close. So its closePage hands the tab on screen in this window to
+  // close(tabId), and does the rest itself: several tabs, a tab in the background, one pinned in Vivaldi (its setting
+  // says whether that closes), and a close with options, a step of something else Vivaldi does (it goes to another tab
+  // next). All windows share closePage and each adds a hook. Vivaldi runs no other close, in any window, until the one
+  // before settles, and a window that is gone settles nothing: taking the hook away settles what it had started.
+  // Returns what takes the hook away, or null without Vivaldi's actions (its close then stays as it is).
+  const onClose = (chunks, windowId, close) => {
+    const actions = findActions(chunks, "closePage");
+    if (!actions) return null;
+    let leave;
+    const left = new Promise((done) => { leave = done; });
+    const hook = (pages, options) => {
+      const page = pages?.size === 1 ? pages.first() : pages;
+      if (options || !page?.active || page.pinned || page.windowId !== windowId) return hook.under(pages, options);
+      return Promise.race([close(page.id), left]);
+    };
+    hook.under = actions.closePage;
+    actions.closePage = hook;
+    return () => {
+      leave();
+      if (actions.closePage === hook) { actions.closePage = hook.under; return; }
+      let above = actions.closePage;
+      while (above && above.under !== hook) above = above.under;
+      if (above) above.under = hook.under;
+    };
+  };
 
   // The space an archived tab goes back to: its own if it still exists (the default space 0 always does), else the one on screen.
   const resolve = (space, list, active) => (space === 0 || (list || []).some((w) => w.id === space) ? space : active);
