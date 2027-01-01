@@ -41,26 +41,27 @@
       ((t.lastAccessed ?? 0) === (best.lastAccessed ?? 0) && t.index > best.index) ? t : best));
   };
 
-  // Before the active tab closes from the sidebar or the command bar: the most recent page of its space to activate
-  // first, as Vivaldi's own Cmd+W does. Closing it outright lets Vivaldi activate the next tab of its strip, often in
-  // another space, which it shows until stayIn brings the space back (a visible switch and return). null when the
-  // active tab stays open or its space has no page left (landing then says where to go).
+  // Before the active tab closes from the sidebar or the command bar: the most recent page of its space that is still
+  // awake, to activate first. A sleeping page is never woken by a close. Closing the tab outright lets Vivaldi activate
+  // the next tab of its strip, asleep or not and often in another space, which it shows until stayIn brings the space
+  // back (a visible switch and return). null when the active tab stays open or its space has no page awake (landing
+  // then says where to go).
   const successor = (tabs, closingIds) => {
     const closing = new Set(closingIds);
     const active = tabs.find((t) => t.active);
     if (!active || !closing.has(active.id)) return null;
-    const pages = tabs.filter((t) => !closing.has(t.id) && !BLANK.test(t.pendingUrl || t.url || ""));
+    const pages = tabs.filter((t) => !closing.has(t.id) && !t.discarded && !BLANK.test(t.pendingUrl || t.url || ""));
     return recentTab(pages, of(active));
   };
 
-  // Before the active tab closes as the last page of its space: the blank landing tab the space keeps, or
-  // { create: true } when no tab of the space stays open, so the space is never without a tab for Vivaldi to leave
-  // it. null when the active tab stays open or a page of its space does (successor).
+  // Before the active tab closes as the last page awake in its space: the blank landing tab the space keeps, or
+  // { create: true } when it has none, so Vivaldi neither wakes a sleeping page nor leaves the space. null when the
+  // active tab stays open or a page of its space is awake (successor).
   const landing = (tabs, closingIds) => {
     const closing = new Set(closingIds);
     const active = tabs.find((t) => t.active);
     if (!active || !closing.has(active.id) || successor(tabs, closingIds)) return null;
-    const tab = recentTab(tabs.filter((t) => !closing.has(t.id)), of(active));
+    const tab = recentTab(tabs.filter((t) => !closing.has(t.id) && BLANK.test(t.pendingUrl || t.url || "")), of(active));
     return tab ? { tab } : { create: true };
   };
 
