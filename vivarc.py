@@ -916,8 +916,12 @@ def refresh_desktop_entries():
 
 
 def _desktop_quote(path):
-    """A path in a .desktop file's Exec: quoted as an argument, then escaped again as a desktop file string."""
-    return '"' + re.sub(r'(["`$\\])', r"\\\1", path).replace("\\", "\\\\").replace("%", "%%") + '"'
+    """A path in a .desktop file's Exec: quoted as an argument, then escaped again as a desktop file string. Quoted only
+    when it has to be: without a desktop, xdg-open looks for a command of that name with the quotes in it."""
+    path = path.replace("%", "%%")
+    if not re.search(r"""[\s"'\\><~|&;$*?#()`]""", path):
+        return path
+    return '"' + re.sub(r'(["`$\\])', r"\\\1", path).replace("\\", "\\\\") + '"'
 
 
 def write_desktop_entry(path, command, scheme):

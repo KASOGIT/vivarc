@@ -430,7 +430,8 @@ class DesktopEntry(LinuxCase):
         entry = self.entry()
         self.assertEqual(entry["Type"], "Application")
         self.assertEqual(entry["Name"], "Update Vivarc")
-        self.assertEqual(entry["Exec"], '"/home/me/.vivarc/update-vivarc.sh" %u')
+        # no quotes: xdg-open without a desktop looks for a command of that name, quotes included
+        self.assertEqual(entry["Exec"], "/home/me/.vivarc/update-vivarc.sh %u")
         self.assertEqual(entry["MimeType"], "x-scheme-handler/vivarc;")
         self.refresh.assert_called()
 
@@ -438,7 +439,7 @@ class DesktopEntry(LinuxCase):
         self.path = self.path.replace("update", "uninstall")
         vivarc.write_update_app(self.path, "/home/me/.vivarc/uninstall-vivarc.sh")
         self.assertEqual(self.entry()["Name"], "Uninstall Vivarc")
-        self.assertEqual(self.entry()["Exec"], '"/home/me/.vivarc/uninstall-vivarc.sh"')
+        self.assertEqual(self.entry()["Exec"], "/home/me/.vivarc/uninstall-vivarc.sh")
         self.assertNotIn("MimeType", self.entry())
 
     def test_special_characters_in_the_home_folder_are_escaped(self):
