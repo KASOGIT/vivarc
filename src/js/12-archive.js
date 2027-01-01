@@ -36,9 +36,11 @@
     const fresh = entries(tabs, Date.now(), workspaces.of);
     if (fresh.length) await store.update(KEY, (listed) => add(listed, fresh, Date.now()), []);
   };
+  // Recorded once closed: the page can ask "Leave site?" and the user stay on it.
   const archiveTab = async (tab) => {
-    await record([tab]);
-    return window.__vm.closeTabs(tab.id);
+    const closed = await window.__vm.closeTabs(tab.id);
+    if (closed) await record([tab]);
+    return closed;
   };
   const restore = async (entry) => {
     await window.__vm.reopenInSpace(entry.url, entry.space);

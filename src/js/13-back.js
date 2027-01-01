@@ -78,12 +78,10 @@
     if (!shouldClose({ tab, source, noHistory: history, kept: kept(tab) })) return;
     if (check && !(await check(tab))) return;
     closing.add(tabId);
-    // The page is asleep: a close never wakes one, so it goes where any other close does.
-    if (source.discarded) { window.__vm.closeTabs(tabId).finally(() => closing.delete(tabId)); return; }
-    chrome.tabs.update(source.id, { active: true }, () => {
-      void chrome.runtime.lastError;
-      chrome.tabs.remove(tabId, () => { void chrome.runtime.lastError; closing.delete(tabId); });
-    });
+    // A source that is asleep is not activated: a close never wakes a page, so it goes where any other close does.
+    if (!source.discarded) await chrome.tabs.update(source.id, { active: true }).catch(() => {});
+    // Also ends when the page asks "Leave site?" and the user stays, so the next Back closes the tab.
+    window.__vm.closeTabs(tabId).catch(() => {}).finally(() => closing.delete(tabId));
   };
   const activeTab = () => new Promise((resolve) => chrome.tabs.query({ active: true, currentWindow: true }, ([t]) => resolve(t)));
   // Every opened tab's history is read before the first await, for the reason given at noHistory.
