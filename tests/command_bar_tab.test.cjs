@@ -245,3 +245,33 @@ test('Tab then Enter without awaiting Tab on an arrowed search row still searche
   await unawaitedTabEnter(b);
   assert.deepEqual(b.calls.navigation, [{ url: 'https://chosen.test/?q=stripe' }]);
 });
+
+test('an action waits until the blank tab of the bar is gone, so Close Tab cannot land on it', async () => {
+  const page = { id: 7, title: 'Page', url: 'https://page.test/', active: true, windowId: 1 };
+  const blank = { id: 9, title: '', url: 'chrome://newtab/', windowId: 1 };
+  const env = setup();
+  env.reply.templateUrls = [];
+  await loadBar(env.context, false, false);
+  env.context.Date = { now: () => Date.now() + 6000 }; // past the bar's start-up pause
+  const log = [];
+  Object.assign(env.context.chrome.tabs, {
+    query: async () => [page, blank], get: async () => blank,
+    remove: async (id) => { await flush(); log.push(`removed ${id}`); },
+  });
+  env.context.window.__vm.closeTabs = async (id) => { log.push(`close ${id}`); };
+  await env.calls.onCreated(blank);
+  await flush();
+  const field = env.context.nodes.find(n => n.tag === 'input');
+  const list = env.context.nodes.find(n => n.className === 'vm-cmd-list');
+  const press = async (key) => { await field.events.keydown({ key, preventDefault() {} }); await flush(); };
+  const highlighted = () => list.children.find(c => /\bsel\b/.test(c.className))?.children.find(c => c.className === 'vm-cmd-title').textContent;
+  await press('b');
+  field.value = 'close tab';
+  await field.events.input();
+  await flush();
+  for (let i = 0; i < 10 && highlighted() !== 'Close Tab'; i += 1) await press('ArrowDown');
+  assert.equal(highlighted(), 'Close Tab');
+  await press('Enter');
+  for (let i = 0; i < 6; i += 1) await flush();
+  assert.deepEqual(log, ['removed 9', 'close 7']);
+});

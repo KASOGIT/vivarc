@@ -312,7 +312,9 @@
 
     return {
       source: (node, payload) => node.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0 || !e.isPrimary || drag || e.target.closest(".vm-act, .vm-sound, input")) return;
+        if (e.button !== 0 || !e.isPrimary || drag) return;
+        // The icon of a pin that left its page is a button too, and the row still lifts by it like any other.
+        if (e.target.closest(".vm-act, .vm-sound, input") && !e.target.closest(".vm-home")) return;
         press = { node, payload, id: e.pointerId, startX: e.clientX, startY: e.clientY };
       }),
       // options: onDrop(zone, payload); accept(payload); into: a header that is dropped into; grid: a tile, tiles: the

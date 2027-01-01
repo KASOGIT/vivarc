@@ -292,7 +292,8 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #vm-panel .vm-scroll:not(:has(> .vm-zone-tabs > .vm-tab.active:not(.vm-lifted))) > .vm-tab-indicator { display: none; }
 /* Only an active change between two top-level rows slides (10-sidebar.js adds the class); other moves follow at once. */
 #vm-panel .vm-tab-indicator.vm-sliding { transition: top var(--vm-dur-3) var(--vm-ease-spring), height var(--vm-dur-3) var(--vm-ease-spring); }
-#vm-panel .vm-row.discarded { opacity: 0.6; }
+/* Its button stays as clear as on any row. */
+#vm-panel .vm-row.discarded > :not(.vm-act) { opacity: 0.6; }
 #vm-panel .vm-glyph { display: flex; flex: none; opacity: 0.8; }
 #vm-panel .vm-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 /* The sidebar shows stacks itself: Vivaldi's own second strip for the stack you are in would cover it. */
@@ -383,10 +384,10 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   flex: none;
   align-items: center;
   justify-content: center;
+  position: relative;
   width: 0;
-  height: 20px;
+  height: 22px;
   margin-left: -10px;
-  overflow: hidden;
   pointer-events: none;
   border-radius: var(--vm-r-1);
   font-size: 15px;
@@ -394,8 +395,17 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
   opacity: 0;
   transition: width var(--vm-dur-1) var(--vm-ease-out), margin-left var(--vm-dur-1) var(--vm-ease-out), opacity var(--vm-dur-1) var(--vm-ease-out);
 }
-#vm-panel .vm-row:is(:hover, :focus-within) .vm-act { width: 20px; margin-left: 0; opacity: 0.75; pointer-events: auto; }
+#vm-panel .vm-row:is(:hover, :focus-within) .vm-act { width: 22px; margin-left: 0; opacity: 0.75; pointer-events: auto; }
 #vm-panel .vm-row .vm-act:hover { opacity: 1; background-color: color-mix(in srgb, var(--colorFg) 18%, transparent); }
+#vm-panel .vm-act svg { flex: none; width: 12px; height: 12px; }
+/* The button answers from the row's edge and its full height, not only on its square. */
+#vm-panel .vm-row > .vm-act::before { content: ""; position: absolute; inset: -8px -6px -8px -4px; }
+/* A pinned tab that left its page: its icon turns into the way back under the pointer, over the icon itself. */
+#vm-panel .vm-home { position: relative; overflow: visible; }
+#vm-panel .vm-ico.vm-home > .vm-act.vm-act { position: absolute; inset: -2px; width: auto; height: auto; margin: 0; opacity: 0; pointer-events: auto; transition: opacity var(--vm-dur-1) var(--vm-ease-out); }
+#vm-panel .vm-ico.vm-home:hover > .vm-act.vm-act { opacity: 1; }
+#vm-panel .vm-home > .vm-ico { transition: opacity var(--vm-dur-1) var(--vm-ease-out); }
+#vm-panel .vm-home:hover > .vm-ico { opacity: 0; }
 /* Rows rebuilt under the cursor show their button at once (render adds .vm-settling for a moment); the id and !important beat the reduce-motion rule. */
 #browser #vm-panel .vm-scroll.vm-settling .vm-act { transition: none !important; }
 

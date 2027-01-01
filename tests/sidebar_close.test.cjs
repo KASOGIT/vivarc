@@ -1,0 +1,197 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const src = (name) => fs.readFileSync(path.join(__dirname, '../src/js', name), 'utf8');
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+// A stand-in for what the sidebar touches but these tests do not care about, as in sidebar_drop.test.cjs.
+function loose(overrides = {}) {
+  const cache = new Map();
+  return new Proxy(function () {}, {
+    get(_, key) {
+      if (key in overrides) return overrides[key];
+      if (key === 'then') return undefined;
+      if (key === Symbol.iterator) return function* () {};
+      if (key === Symbol.toPrimitive) return () => 0;
+      if (!cache.has(key)) cache.set(key, loose());
+      return cache.get(key);
+    },
+    set(_, key, value) { overrides[key] = value; return true; },
+    has: (_, key) => key in overrides,
+    apply: () => loose(),
+  });
+}
+
+const PINNED = { id: '3', parentId: '2', index: 0, title: 'Docs', url: 'https://docs.example/' };
+
+// The sidebar over a small browser. open: its tabs, {id, accessed, active, asleep, pin, url}; pin: the tab is the one of
+// the pinned link. Closing the active tab gives the focus to its neighbour, as Chromium does, and a tab that gets the
+// focus wakes up.
+async function sidebar(open, { spaces = [] } = {}) {
+  const nodes = [], timers = [], events = [], woken = [];
+  const element = () => {
+    const own = {
+      className: '', textContent: '', title: '', children: [], listeners: {}, dataset: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      append(...added) { own.children.push(...added); },
+      replaceChildren(...added) { own.children = added; },
+      insertBefore(node, before) { own.children.splice(before ? own.children.indexOf(before) : own.children.length, 0, node); return node; },
+      get firstChild() { return own.children[0] ?? null; },
+      addEventListener(type, fn) { (own.listeners[type] ||= []).push(fn); },
+      querySelector: () => null, querySelectorAll: () => [], matches: () => false, contains: () => false,
+    };
+    const node = loose(own);
+    nodes.push(node);
+    return node;
+  };
+  let tabs = [];
+  const focus = (id) => {
+    for (const t of tabs) t.active = t.id === id;
+    const tab = tabs.find((t) => t.id === id);
+    if (tab?.discarded) { tab.discarded = false; woken.push(id); }
+  };
+  const chrome = loose({
+    tabs: loose({
+      query: async () => plain(tabs), get: async (id) => plain(tabs.find((t) => t.id === id)),
+      update: async (id, change) => { if (change.url) tabs.find((t) => t.id === id).url = change.url; if (change.active) focus(id); },
+      create: async () => {
+        const id = 'new';
+        tabs.push({ id, index: tabs.length, windowId: 1, url: 'chrome://newtab/', title: '', vivExtData: tabs.find((t) => t.active).vivExtData });
+        focus(id);
+        return { id };
+      },
+      remove: async (ids) => {
+        const gone = [].concat(ids), at = tabs.findIndex((t) => t.active), wasActive = gone.includes(tabs[at]?.id);
+        const next = tabs.slice(at + 1).find((t) => !gone.includes(t.id)) ?? tabs.slice(0, at).findLast((t) => !gone.includes(t.id));
+        tabs = tabs.filter((t) => !gone.includes(t.id));
+        if (wasActive && next) focus(next.id);
+      },
+    }),
+    windows: loose({ getCurrent: async () => ({ id: 1 }) }),
+    bookmarks: loose({ getTree: async () => [{ id: '0', title: '', children: [{ id: '1', title: 'Vivarc', children: [{ id: '2', title: 'Pinned', children: [PINNED] }] }] }] }),
+  });
+  const vivaldi = loose({ prefs: loose({ get: async () => ({ value: plain(spaces) }) }) });
+  const strip = element(), container = element();
+  strip.parentElement = container;
+  container.children = [strip];
+  container.querySelector = () => strip;
+  const window = loose({ addEventListener() {}, dispatchEvent: (event) => events.push(event.type), innerHeight: 800 });
+  window.__vm = loose({
+    config: { spaceFolderTitle: 'Vivarc' }, ready: Promise.resolve(true),
+    store: { get: async (_key, fallback) => fallback, set: async () => {} },
+    settings: loose({ get: (key) => key === 'closeAwayPin' }), peek: loose({ withoutPeekTabs: (list) => list }), tilingOf: () => null,
+    dragEngine: () => loose({ active: () => false }),
+  });
+  const context = vm.createContext({
+    window, chrome, vivaldi, URL, console: { log() {}, warn: (...args) => { throw new Error(args.join(' ')); } },
+    document: loose({ createElement: element, querySelector: (s) => (s.startsWith('#tabs-container') ? container : null), readyState: 'complete', body: element() }),
+    setTimeout: (fn) => timers.push(fn), clearTimeout: (id) => { delete timers[id - 1]; }, setInterval() {}, requestAnimationFrame() {},
+    MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} }, BroadcastChannel: class { postMessage() {} },
+    CustomEvent: class { constructor(type) { this.type = type; } },
+  });
+  for (const name of ['07-workspaces.js', '08-pins.js', '09-drag.js', '09-keyed.js', '09-stacks.js']) vm.runInContext(src(name), context);
+  const { PIN, HOME } = window.__vm.pins;
+  tabs = open.map(({ id, accessed = 0, active = false, asleep = false, pin = false, space, url = `https://${id}.example/` }, index) => ({
+    id, index, windowId: 1, url, title: String(id), status: 'complete', active, discarded: asleep, lastAccessed: accessed,
+    vivExtData: JSON.stringify({ ...(space ? { workspaceId: space } : {}), ...(pin ? { [PIN]: PINNED.id, [HOME]: PINNED.url } : {}) }),
+  }));
+  vm.runInContext(src('10-sidebar.js'), context);
+  const has = (node, name) => node.className.split(' ').includes(name);
+  const shown = () => nodes.filter((n) => has(n, 'vm-tab') || has(n, 'vm-link'));
+  for (let i = 0; i < 50 && !shown().length; i += 1) { timers.splice(0).forEach((fn) => fn?.()); await flush(); }
+  assert.ok(shown().length, 'the sidebar was rendered');
+  const row = (id) => shown().findLast((n) => (id === 'pin' ? n.dataset.nodeId === PINNED.id : n.dataset.tabId === String(id)));
+  const click = async (button) => {
+    for (const fn of button.listeners.click) fn({ target: button, stopPropagation() {}, preventDefault() {} });
+    for (let i = 0; i < 10; i += 1) await flush();
+  };
+  const buttons = (node) => node.children.filter((n) => has(n, 'vm-act'));
+  return {
+    row, click, buttons, woken,
+    close: (id) => click(buttons(row(id)).at(-1)),
+    active: () => tabs.find((t) => t.active)?.id,
+    left: () => tabs.map((t) => t.id),
+    url: (id) => tabs.find((t) => t.id === id)?.url,
+    barOpened: () => events.filter((type) => type === 'vm-open-command-bar').length,
+  };
+}
+
+const SPACES = [{ id: 5, name: 'Work', emoji: '' }];
+for (const [what, options, space] of [['without spaces', {}, undefined], ['in a space', { spaces: SPACES }, 5]]) {
+  const here = (tabs) => tabs.map((t) => ({ ...t, space }));
+
+  test(`${what}: closing the active tab goes to the most recent tab still awake`, async () => {
+    const ui = await sidebar(here([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, asleep: true }, { id: 3, accessed: 40, active: true }, { id: 4, accessed: 10 }]), options);
+    await ui.close(3);
+    assert.equal(ui.active(), 1);
+    assert.deepEqual(ui.left(), [1, 2, 4]);
+    assert.deepEqual(ui.woken, []);
+    assert.equal(ui.barOpened(), 0);
+  });
+
+  test(`${what}: closing the last awake tab opens a new tab with the command bar and wakes nothing`, async () => {
+    const ui = await sidebar(here([{ id: 1, accessed: 20, asleep: true }, { id: 2, accessed: 30, active: true }, { id: 3, accessed: 10, asleep: true }]), options);
+    await ui.close(2);
+    assert.equal(ui.active(), 'new');
+    assert.deepEqual(ui.left(), [1, 3, 'new']);
+    assert.deepEqual(ui.woken, []);
+    assert.equal(ui.barOpened(), 1);
+  });
+
+  test(`${what}: closing the only tab opens a new tab with the command bar`, async () => {
+    const ui = await sidebar(here([{ id: 1, active: true }]), options);
+    await ui.close(1);
+    assert.deepEqual([ui.active(), ui.left(), ui.barOpened()], ['new', ['new'], 1]);
+  });
+
+  test(`${what}: closing a tab you are not on leaves the focus where it is`, async () => {
+    const ui = await sidebar(here([{ id: 1, active: true, accessed: 40 }, { id: 2, accessed: 30 }, { id: 3, accessed: 20 }]), options);
+    await ui.close(2);
+    assert.deepEqual([ui.active(), ui.left(), ui.barOpened()], [1, [1, 3], 0]);
+  });
+}
+
+test('an awake pin is as good a place to go as a tab', async () => {
+  const ui = await sidebar([{ id: 2, accessed: 30, pin: true, url: PINNED.url }, { id: 1, accessed: 10 }, { id: 3, accessed: 40, active: true }]);
+  await ui.close(3);
+  assert.equal(ui.active(), 2);
+});
+
+test('the button of a pin closes its tab on its own page and deep in another one', async () => {
+  for (const url of [PINNED.url, 'https://elsewhere.example/a/b/c?d=1']) {
+    const ui = await sidebar([{ id: 1, accessed: 10 }, { id: 2, accessed: 40, active: true, pin: true, url }]);
+    assert.equal(ui.buttons(ui.row('pin')).length, 1, `one button at the end of the row on ${url}`);
+    assert.equal(ui.buttons(ui.row('pin'))[0].title, 'Close tab');
+    await ui.close('pin');
+    assert.deepEqual([ui.active(), ui.left()], [1, [1]], url);
+  }
+});
+
+test('with no space known, a tab that still names one counts like the others', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20, space: 5 }, { id: 2, accessed: 30, space: 5, asleep: true }, { id: 3, accessed: 40, active: true }]);
+  await ui.close(3);
+  assert.deepEqual([ui.active(), ui.left(), ui.woken, ui.barOpened()], [1, [1, 2], [], 0]);
+});
+
+test('a cross closes a tab or removes a closed pin, a dash closes the tab of a pin', async () => {
+  const icon = (ui, id) => ui.buttons(ui.row(id))[0].innerHTML;
+  const open = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: PINNED.url }]);
+  const closed = await sidebar([{ id: 1, active: true }]);
+  assert.match(icon(open, 1), /^<svg/);
+  assert.match(icon(open, 'pin'), /^<svg/);
+  assert.notEqual(icon(open, 'pin'), icon(open, 1));
+  assert.equal(icon(closed, 'pin'), icon(closed, 1));
+});
+
+test('the icon of a pin that left its page takes it back, and only then', async () => {
+  const backOf = (row) => row.children[0].children.find((n) => n.title === 'Back to pinned page');
+  const away = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: 'https://elsewhere.example/a' }]);
+  await away.click(backOf(away.row('pin')));
+  assert.equal(away.url(2), PINNED.url);
+  assert.deepEqual(away.left(), [1, 2]);
+  const home = await sidebar([{ id: 1, active: true }, { id: 2, pin: true, url: PINNED.url }]);
+  assert.equal(backOf(home.row('pin')), undefined);
+});

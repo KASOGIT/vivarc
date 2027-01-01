@@ -43,7 +43,7 @@
       default: true },
     { key: "closeAwayPin", section: "Tabs", group: "Closing", label: "Close navigated pinned tabs",
       hint: "The – button on a pinned tab that navigated away closes the tab instead of separating it. The pin stays, and Separate stays in the right-click menu.",
-      default: false },
+      default: true },
     { key: "peek", section: "Link preview", group: "Peek", label: "Link preview (Peek)", hint: "Open some links in a floating window over the page. Esc closes it.",
       default: true, requires: "peekInstalled" },
     { key: "peekPinned", section: "Link preview", group: "Peek", label: "From pinned tabs", hint: "A link to another site opens in the preview, like Arc.",

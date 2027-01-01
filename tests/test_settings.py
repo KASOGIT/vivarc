@@ -16,7 +16,7 @@ def resolve(config=None, saved=None):
 class Resolve(unittest.TestCase):
     def test_without_anything_saved_the_defaults_apply(self):
         self.assertEqual(resolve(), {"glass": False, "glassOpacity": 55, "spaceGradient": True, "density": "default", "corners": "default", "motion": "full", "urlBar": False, "sidebarSlide": True, "hideDelay": 150, "commandBarAddress": False, "spaceBar": True, "compactBottomBar": True, "searchSuggestions": True,
-                                    "archive": False, "archiveHours": 12, "backCloses": True, "closeAwayPin": False, "updateCheck": True, "releaseNotes": True,
+                                    "archive": False, "archiveHours": 12, "backCloses": True, "closeAwayPin": True, "updateCheck": True, "releaseNotes": True,
                                     "peek": True, "peekPinned": True, "peekShortcut": "alt", "peekDim": True})
 
     def test_the_install_config_sets_the_starting_point(self):
@@ -312,9 +312,9 @@ class Search(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")
 class CloseAwayPinSetting(unittest.TestCase):
-    def test_the_setting_is_a_tabs_toggle_off_by_default(self):
+    def test_the_setting_is_a_tabs_toggle_on_by_default(self):
         out = js("settings.SCHEMA.filter((s) => s.key === 'closeAwayPin').map((s) => [s.section, s.label, s.default])")
-        self.assertEqual(out, [["Tabs", "Close navigated pinned tabs", False]])
+        self.assertEqual(out, [["Tabs", "Close navigated pinned tabs", True]])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the sidebar's JavaScript")

@@ -15,21 +15,19 @@
   const state = { space: null, defaultSpace: null, folders: [], favs: null, pinned: null, trash: null, tabs: [], allTabs: [], bound: new Map(),
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
-  // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, a page of
-  // its space is activated first, so Vivaldi never shows another space in between (workspaces.successor). With no
-  // page left, the space's blank landing tab, or a new one, takes the focus and the command bar opens on it
-  // (workspaces.landing).
+  // Every tab the sidebar or the command bar closes goes through here: when the active tab is among them, the most
+  // recent page still awake in its space is activated first, so Vivaldi neither wakes a sleeping one nor shows another
+  // space in between (workspaces.successor). With no page awake, the space's blank landing tab, or a new one, takes the
+  // focus and the command bar opens on it (workspaces.landing).
   const closeTabs = async (ids) => {
     const list = [].concat(ids);
-    let landing = null;
-    if (state.workspaces?.length) {
-      const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
-      const next = spacesOf.successor(tabs, list);
-      landing = spacesOf.landing(tabs, list);
-      if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
-      else if (landing?.tab) await chrome.tabs.update(landing.tab.id, { active: true }).catch(() => {});
-      else if (landing) await chrome.tabs.create({}).catch(() => {});
-    }
+    const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
+    const oneSpace = !state.workspaces?.length;
+    const next = spacesOf.successor(tabs, list, oneSpace);
+    const landing = spacesOf.landing(tabs, list, oneSpace);
+    if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
+    else if (landing?.tab) await chrome.tabs.update(landing.tab.id, { active: true }).catch(() => {});
+    else if (landing) await chrome.tabs.create({}).catch(() => {});
     await chrome.tabs.remove(list);
     if (landing) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
   };
@@ -720,8 +718,13 @@
   };
 
   // ---- rows ----
-  const actionButton = (symbol, title, onClick) => {
-    const b = el("span", "vm-act", symbol);
+  const actIcon = (path) => `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+  const ICON_CLOSE = actIcon("M1.5 1.5l9 9M10.5 1.5l-9 9");
+  const ICON_MINUS = actIcon("M1.5 6h9");
+  const ICON_BACK = actIcon("M4.5 1.5 1.5 4.5l3 3M1.5 4.5H8a2.75 2.75 0 0 1 0 5.5H5.5");
+  const actionButton = (icon, title, onClick) => {
+    const b = el("span", "vm-act");
+    b.innerHTML = icon;
     b.title = title;
     b.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
     return b;
@@ -802,15 +805,21 @@
     row.title = away ? `${node.title || node.url}\n${tab.url}` : node.url;
     if (tab?.active) row.classList.add("active");
     if (away) row.classList.add("away");
-    row.append(iconEl(node.url, away ? undefined : tab?.favIconUrl));
+    // Away, the icon is also the way back: it turns into an arrow under the pointer, so the end of the row keeps one button.
+    let icon = iconEl(node.url, away ? undefined : tab?.favIconUrl);
+    if (away) {
+      const home = el("span", "vm-ico vm-home");
+      home.append(icon, actionButton(ICON_BACK, "Back to pinned page", () => backToPin(tab, node)));
+      icon = home;
+    }
+    row.append(icon);
     if (away) row.append(el("span", "vm-away-mark", "/"));
     const title = el("span", "vm-title", away ? (tab.title || tab.url) : (node.title || node.url));
     row.append(title, ...soundButton(tab));
-    if (away) row.append(actionButton("↩", "Back to pinned page", () => backToPin(tab, node)));
     const trailing = pinLinks.minusAction(!!tab, away, window.__vm.settings.get("closeAwayPin"));
-    if (trailing === "remove") row.append(actionButton("×", "Remove from Pinned", () => discard(node)));
-    else if (trailing === "separate") row.append(actionButton("–", "Separate From Pinned Tab", () => separate(tab, node)));
-    else row.append(actionButton("–", "Close tab", () => closeTabs(tab.id)));
+    if (trailing === "remove") row.append(actionButton(ICON_CLOSE, "Remove from Pinned", () => discard(node)));
+    else if (trailing === "separate") row.append(actionButton(ICON_MINUS, "Separate From Pinned Tab", () => separate(tab, node)));
+    else row.append(actionButton(ICON_MINUS, "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", () => focusOrOpen(node));
     row.addEventListener("contextmenu", bookmarkMenu(node, false));
     dragging.source(row, { type: "bm", node, url: node.url });
@@ -835,7 +844,7 @@
     if (look.icon && !ICONS[look.icon]) glyph.textContent = look.icon; // an emoji
     else glyph.innerHTML = ICONS[look.icon] ?? STACK_ICON;
     if (COLORS.some(([key]) => key === look.color)) wrap.dataset.color = glyph.dataset.color = look.color; // the glyph too: a drag shows the header alone
-    head.append(glyph, el("span", "vm-title", title), el("span", "vm-stack-count", count ? String(count) : ""), ...(close ? [actionButton("×", ...close)] : []));
+    head.append(glyph, el("span", "vm-title", title), el("span", "vm-stack-count", count ? String(count) : ""), ...(close ? [actionButton(ICON_CLOSE, ...close)] : []));
     const content = el("div", "vm-stack-content");
     content.append(...rows(() => head));
     dragging.source(head, payload);
@@ -1143,7 +1152,7 @@
     row.title = tab.url;
     row.append(iconEl(tab.url, tab.favIconUrl), el("span", "vm-title", tab.title || tab.url), ...soundButton(tab));
     if (window.__vm.tilingOf(tab)) row.append(el("span", "vm-split-mark", "◫"));
-    row.append(actionButton("×", "Close tab", () => closeTabs(tab.id)));
+    row.append(actionButton(ICON_CLOSE, "Close tab", () => closeTabs(tab.id)));
     row.addEventListener("click", (e) => {
       if (picks(e) || e.shiftKey) { e.preventDefault(); selectWith(e, tab); return; }
       clearSelection();
@@ -1581,7 +1590,7 @@
       pill.classList.toggle("vm-shown", !!side);
       if (!side) return;
       pill.dataset.side = side; // kept while it fades out
-      if (rendered || !shown) pill.replaceChildren(arrow, ...[".vm-ico", ".vm-title"].map((part) => row.querySelector(part).cloneNode(true)));
+      if (rendered || !shown) pill.replaceChildren(arrow, ...[".vm-ico:not(.vm-home)", ".vm-title"].map((part) => row.querySelector(part).cloneNode(true)));
     };
     // What moves the row besides a render: scrolling, a fold, the list's height, and the end of a drag (the row was hidden).
     const sizes = new ResizeObserver(() => update());

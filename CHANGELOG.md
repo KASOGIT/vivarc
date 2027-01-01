@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Closing a tab no longer wakes a sleeping one.** From the sidebar or the command bar, closing the tab you are on goes back to the last tab, pin or favorite you used that is still awake. When none is, you get a new tab with the command bar open. The same with or without spaces.
+- **One clear button to close, on every row.** `×` and `–` are drawn sharper and larger, and answer from the edge of the row. On a pinned tab, `–` now closes the tab and keeps the pin even when you browsed far from its page. It used to move the page to a regular tab: **Vivarc Settings** > **Tabs** > **Close navigated pinned tabs** brings that back, and **Separate From Pinned Tab** stays in the right-click menu.
+- **The way back to a pinned page is on its icon.** Point at the icon of a pinned tab that left its page: it turns into an arrow, and a click loads the pinned page again.
+
 ## 0.1.50 - 2026-12-31
 - **A tab dragged to the pins and back stays where it was.** With a single open tab or stack, letting it go anywhere below the pins pinned it at the bottom; with several, it could land one row off. The same goes for a pin dragged to the open tabs and back, which came out as a tab (#290).
 - **The command bar works with input methods** (Chinese, Japanese and others). Enter confirms the characters you are composing and searches only when you press it again, the arrows and Escape go to the input method, and the address completion no longer rewrites text you are still composing (#294, #296, thanks @enjoywriting for the report).
