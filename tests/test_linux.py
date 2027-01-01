@@ -203,8 +203,10 @@ class Flow(LinuxCase):
         self.entries = os.path.join(self.tmp, "home", "applications")
         self.units = os.path.join(self.tmp, "home", "systemd")
         self.sudo_log, self.deny = os.path.join(self.tmp, "sudo.log"), os.path.join(self.tmp, "deny")
+        self.deny_next = os.path.join(self.tmp, "deny-next")  # lets one command through, then refuses
         sudo = write(os.path.join(self.tmp, "bin", "sudo"),
                      f"#!/bin/bash\necho \"$*\" >> '{self.sudo_log}'\n[ ! -e '{self.deny}' ] || exit 1\n"
+                     f"[ ! -e '{self.deny_next}' ] || mv '{self.deny_next}' '{self.deny}'\n"
                      f"chmod 755 '{self.res}'\n\"$@\"\nstatus=$?\nchmod 555 '{self.res}'\nexit $status\n", 0o755)
         p = mock.patch.dict(os.environ, {"PATH": os.path.dirname(sudo) + os.pathsep + os.environ["PATH"]})
         p.start()
@@ -223,14 +225,17 @@ class Flow(LinuxCase):
         self.systemctl = self.patch("systemctl", return_value=True)
         self.patch("refresh_desktop_entries")
         os.chmod(self.res, 0o555)
-        self.addCleanup(os.chmod, self.res, 0o755)
+        self.addCleanup(lambda: os.path.exists(self.res) and os.chmod(self.res, 0o755))
 
     def cli(self, *args):
+        return self.main("--app", self.app, "--data-dir", self.data, *args)
+
+    def main(self, *args):
         out, err = io.StringIO(), io.StringIO()
         code = 0
         with redirect_stdout(out), redirect_stderr(err):
             try:
-                vivarc.main(["--app", self.app, "--data-dir", self.data, *args])
+                vivarc.main(list(args))
             except SystemExit as stop:
                 code = stop.code
         return code, out.getvalue() + err.getvalue()
@@ -278,6 +283,82 @@ class Flow(LinuxCase):
         code, out = self.cli("uninstall")
         self.assertEqual(code, 1)
         self.assertEqual(self.snapshot(), installed)
+
+    # sudo can be set to ask every time, so the second command can be refused after the first went through
+    def test_a_second_password_refused_at_install_changes_nothing(self):
+        before = self.snapshot()
+        write(self.deny_next, "")
+        code, _ = self.cli("install", "--no-peek")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_a_second_password_refused_at_uninstall_keeps_vivarc_whole(self):
+        self.cli("install", "--no-peek")
+        installed = self.snapshot()
+        write(self.deny_next, "")
+        code, _ = self.cli("uninstall")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.snapshot(), installed)
+        self.assertTrue(os.path.exists(vivarc.UNINSTALL_COMMAND))
+
+    def test_uninstall_works_after_vivaldi_itself_was_removed(self):
+        prefs = os.path.join(self.data, "Default", "Preferences")
+        before = read(prefs)
+        self.cli("install", "--no-peek")
+        os.chmod(self.res, 0o755)
+        shutil.rmtree(self.app)
+        code, out = self.cli("uninstall", "--purge")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(prefs), before)
+        self.assertEqual(os.listdir(self.entries), [])
+        self.assertFalse(os.path.exists(self.home))
+
+    def second_vivaldi(self):
+        """The snapshot channel next to the stable one: you own its folder, and its profile has another width."""
+        app = self.install_vivaldi("vivaldi-snapshot")
+        shutil.copy(os.path.join(self.res, "prefs_definitions.json"), os.path.join(app, "resources", "vivaldi"))
+        data = os.path.join(self.tmp, "config", "vivaldi-snapshot")
+        prefs = write(os.path.join(data, "Default", "Preferences"), '{"vivaldi":{"tabs":{"bar":{"width":400}}}}')
+        shutil.copy(os.path.join(self.data, "Local State"), data)
+        return app, data, prefs
+
+    def test_vivarc_is_on_one_vivaldi_at_a_time(self):
+        app, data, prefs = self.second_vivaldi()
+        self.cli("install", "--no-peek")
+        installed = self.snapshot()
+        for command in (["install", "--no-peek"], ["apply"], ["uninstall"]):
+            with self.subTest(command[0]):
+                code, out = self.main("--app", app, "--data-dir", data, *command)
+                self.assertEqual(code, 1)
+                self.assertIn(self.app, out)  # where it is
+                self.assertIn("uninstall", out)  # and how to move it
+                self.assertEqual(read(prefs), '{"vivaldi":{"tabs":{"bar":{"width":400}}}}')
+                self.assertEqual(self.snapshot(), installed)
+
+    def test_moving_to_the_other_vivaldi_gives_each_its_own_settings_back(self):
+        before = self.snapshot()
+        app, data, prefs = self.second_vivaldi()
+        self.cli("install", "--no-peek")
+        self.cli("uninstall")
+        code, out = self.main("--app", app, "--data-dir", data, "install", "--no-peek")
+        self.assertEqual(code, 0, out)
+        self.assertNotEqual(read(prefs), '{"vivaldi":{"tabs":{"bar":{"width":400}}}}')
+        code, out = self.main("--app", app, "--data-dir", data, "uninstall")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(prefs), '{"vivaldi":{"tabs":{"bar":{"width":400}}}}')
+        self.assertEqual({k: v for k, v in self.snapshot().items() if k in before}, before)
+
+    def test_without_app_it_acts_on_the_vivaldi_it_is_installed_on(self):
+        app, data, prefs = self.second_vivaldi()
+        self.patch("DEFAULT_APP", self.app)  # the stable one is found first
+        before = self.snapshot()
+        self.main("--app", app, "--data-dir", data, "install", "--no-peek")
+        self.assertIn(app, read(vivarc.UPDATE_COMMAND))
+        code, out = self.main("uninstall")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(prefs), '{"vivaldi":{"tabs":{"bar":{"width":400}}}}')
+        self.assertFalse(os.path.exists(os.path.join(app, "resources", "vivaldi", "vivarc.js")))
+        self.assertEqual(self.snapshot(), before)
 
     def test_without_sudo_on_the_system_it_says_so_and_changes_nothing(self):
         before = self.snapshot()
@@ -503,6 +584,12 @@ class Reminder(LinuxCase):
         self.assertNotIn("Reminder on", out)
         self.assertFalse(vivarc.reminder_enabled())
         self.assertEqual(os.listdir(self.units), [])
+
+    def test_systemd_not_answering_keeps_a_reminder_that_was_on(self):
+        self.turn("on")
+        self.systemctl.return_value = False  # an update run from a shell without a user session
+        self.turn("on")
+        self.assertEqual(sorted(os.listdir(self.units)), ["vivarc-reminder.service", "vivarc-reminder.timer"])
 
     def test_off_removes_the_timer(self):
         self.turn("on")
