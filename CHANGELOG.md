@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- **Closing a tab no longer wakes a sleeping one.** Closing the tab you are on, from the sidebar, the command bar or with Cmd+W (Ctrl+W on Windows), goes back to the last tab, pin or favorite you used that is still awake. When none is, you get a new tab with the command bar open, so Cmd+W on the last tab no longer closes the window or jumps to another space. Back on a tab a link opened does the same when the page it came from is asleep. The same with or without spaces.
+- **Closing a tab no longer wakes a sleeping one.** Closing the tab you are on, from the sidebar, the command bar or with Cmd+W (Ctrl+W on Windows), goes back to the last tab, pin or favorite you used that is still awake. When none is, you get a new tab with the command bar open, so Cmd+W on the last tab no longer closes the window or jumps to another space. If the page asks "Leave site?" and you stay, that new tab goes away again. Back on a tab a link opened does the same when the page it came from is asleep. The same with or without spaces.
 - **One clear button to close, on every row.** `×` and `–` are drawn sharper and larger, and answer from the edge of the row. On a pinned tab, `–` now closes the tab and keeps the pin even when you browsed far from its page. It used to move the page to a regular tab: **Vivarc Settings** > **Tabs** > **Close navigated pinned tabs** brings that back, and **Separate From Pinned Tab** stays in the right-click menu.
 - **The way back to a pinned page is on its icon.** Point at the icon of a pinned tab that left its page: it turns into an arrow, and a click loads the pinned page again.
 

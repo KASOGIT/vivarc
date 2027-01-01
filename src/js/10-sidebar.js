@@ -15,10 +15,26 @@
   const state = { space: null, defaultSpace: null, folders: [], favs: null, pinned: null, trash: null, tabs: [], allTabs: [], bound: new Map(),
     profiles: [], renameId: null, workspaces: [], active: 0 };
   const spacesOf = window.__vm.workspaces;
+  // Removes the tabs, and says whether the user chose to stay on one of them. On Vivaldi 8.3 the remove then never
+  // settles: only this event tells.
+  const staysAfterRemove = async (ids) => {
+    const answered = vivaldi.tabsPrivate.onBeforeUnloadDialogClosed;
+    let onAnswer;
+    const stays = new Promise((done) => {
+      onAnswer = (_windowId, tabId, leaves) => { if (!leaves && ids.includes(tabId)) done(true); };
+    });
+    answered?.addListener(onAnswer);
+    try {
+      return await Promise.race([chrome.tabs.remove(ids).then(() => false), stays]);
+    } finally {
+      answered?.removeListener(onAnswer);
+    }
+  };
   // Every tab the sidebar or the command bar closes goes through here, and the one Cmd+W closes (workspaces.onClose):
   // when the active tab is among them, the most recent page still awake in its space is activated first, so Vivaldi
   // neither wakes a sleeping one nor shows another space in between (workspaces.successor). With no page awake, the
   // space's blank landing tab, or a new one, takes the focus and the command bar opens on it (workspaces.landing).
+  // A page can ask "Leave site?". Staying on it takes back the new tab, unless it shows a page by then.
   const closeTabs = async (ids) => {
     const list = [].concat(ids);
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
@@ -27,8 +43,12 @@
     const landing = spacesOf.landing(tabs, list, oneSpace);
     if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
     else if (landing?.tab) await chrome.tabs.update(landing.tab.id, { active: true }).catch(() => {});
-    else if (landing) await chrome.tabs.create({}).catch(() => {});
-    await chrome.tabs.remove(list);
+    const made = landing?.create && await chrome.tabs.create({}).catch(() => null);
+    if (await staysAfterRemove(list)) {
+      const unused = made && await chrome.tabs.get(made.id).catch(() => null);
+      if (unused && BLANK.test(unused.pendingUrl || unused.url || "")) await chrome.tabs.remove(unused.id).catch(() => {});
+      return;
+    }
     if (landing) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
   };
   window.__vm.closeTabs = closeTabs;
