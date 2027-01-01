@@ -41,35 +41,43 @@ LIVE = r"""
 const fs = require("fs"), vm = require("vm");
 const log = [], on = {};
 const event = (name) => ({ addListener: (fn) => { on[name] = fn; } });
-const tabs = JSON.parse(process.argv[2]);
+const tabs = JSON.parse(process.argv[2]), stays = process.argv[3] === "stays";
 globalThis.window = { vivaldiWindowId: 1, __vm: { store: {}, settings: { get: () => true }, pins: { pinOf: () => undefined }, tilingOf: () => null,
-  platform: "mac", closeTabs: async (id) => { log.push(["closeTabs", id]); } } };
+  platform: "mac", closeTabs: async (id) => { log.push(["closeTabs", id]); return !stays; } } };
 globalThis.document = { activeElement: null, addEventListener() {}, querySelectorAll: () => [],
   querySelector: () => ({ canGoBack: () => false, executeScript: (_code, done) => done([false]) }) };
 globalThis.vivaldi = { prefs: { get: async () => ({}) }, tabsPrivate: { onKeyboardShortcut: event("key"), onMouseGesture: event("gesture") } };
 globalThis.chrome = { runtime: {}, windows: { getCurrent: (done) => done({ id: 1 }) }, webNavigation: { onCreatedNavigationTarget: event("opened") },
   tabs: { onRemoved: event("removed"), onReplaced: event("replaced"), get: (id, done) => done(tabs.find((t) => t.id === id)),
     query: (_what, done) => done(tabs.filter((t) => t.active)),
-    update: (id, change, done) => { log.push(["activate", id]); done(); }, remove: (id, done) => { log.push(["remove", id]); done(); } } };
+    update: async (id, change, done) => { log.push(["activate", id]); done?.(); },
+    remove: (id, done) => { log.push(["remove", id]); if (!stays) done(); } } };
 vm.runInThisContext(fs.readFileSync(process.argv[1], "utf8"));
 on.opened({ sourceTabId: 1, tabId: 2 });
 on.key(1, "Meta+Left", false, false);
-setTimeout(() => console.log(JSON.stringify(log)), 20);
+if (stays) setTimeout(() => on.key(1, "Meta+Left", false, false), 20);
+setTimeout(() => console.log(JSON.stringify(log)), 40);
 """
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
 class Leaving(unittest.TestCase):
-    def back(self, **source):
+    def back(self, answer="leaves", **source):
         tabs = [{**SOURCE, **source}, {**OPENED, "active": True}]
-        done = subprocess.run(["node", "-e", LIVE, os.path.join(JS_DIR, "13-back.js"), json.dumps(tabs)], capture_output=True, encoding="utf8", check=True)
+        done = subprocess.run(["node", "-e", LIVE, os.path.join(JS_DIR, "13-back.js"), json.dumps(tabs), answer], capture_output=True, encoding="utf8", check=True)
         return json.loads(done.stdout)
 
     def test_back_returns_to_the_tab_the_link_was_on(self):
-        self.assertEqual(self.back(), [["activate", 1], ["remove", 2]])
+        self.assertEqual(self.back(), [["activate", 1], ["closeTabs", 2]])
 
     def test_back_does_not_wake_the_tab_the_link_was_on(self):
         self.assertEqual(self.back(discarded=True), [["closeTabs", 2]])
+
+    # The page asks "Leave site?": staying on it must not turn Back off for that tab.
+    def test_back_closes_the_tab_when_pressed_again_after_staying_on_it(self):
+        for source in ({}, {"discarded": True}):
+            closes = [did for did in self.back("stays", **source) if did[0] != "activate"]
+            self.assertEqual(len(closes), 2, source)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")

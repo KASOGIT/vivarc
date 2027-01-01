@@ -1,7 +1,10 @@
+import json
+import os
 import shutil
+import subprocess
 import unittest
 
-from jsrun import run_js
+from jsrun import JS_DIR, run_js
 
 HOUR = 3600 * 1000
 NOW = 1_000 * HOUR
@@ -91,3 +94,33 @@ class ArchivedList(unittest.TestCase):
     def test_remove_of_a_missing_entry_changes_nothing(self):
         listed = [entry(NOW)]
         self.assertEqual(run_js("12-archive.js", "archive.remove(list, e)", list=listed, e=entry(NOW - 1)), listed)
+
+
+ARCHIVE_TAB = r"""
+const fs = require("fs"), vm = require("vm");
+const [, file, listed, closed] = process.argv;
+let list = JSON.parse(listed);
+globalThis.window = { __vm: { settings: { get: () => false }, pins: { pinOf: () => undefined }, tilingOf: () => null,
+  store: { get: async () => list, update: async (_key, change) => { list = change(list); } },
+  workspaces: { of: (tab) => tab.space }, ready: Promise.resolve(false), closeTabs: async () => JSON.parse(closed) } };
+vm.runInThisContext(fs.readFileSync(file, "utf8"));
+window.__vm.archive.archiveTab({ id: 2, url: "https://a.com/", title: "A", space: 3 })
+  .then((archived) => console.log(JSON.stringify({ archived, list })));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the tab archive's JavaScript")
+class ArchiveTab(unittest.TestCase):
+    def archive(self, closed, listed=()):
+        done = subprocess.run(["node", "-e", ARCHIVE_TAB, os.path.join(JS_DIR, "12-archive.js"), json.dumps(list(listed)), json.dumps(closed)],
+                              capture_output=True, encoding="utf8", check=True)
+        return json.loads(done.stdout)
+
+    def test_a_closed_tab_is_in_the_archive(self):
+        done = self.archive(closed=True)
+        self.assertEqual((done["archived"], [(e["url"], e["space"]) for e in done["list"]]), (True, [("https://a.com/", 3)]))
+
+    # The page asks "Leave site?" and the user stays: the entry from an earlier visit keeps its place and its time.
+    def test_a_tab_the_user_stayed_on_leaves_the_archive_as_it_was(self):
+        earlier = [entry(NOW, url="https://b.com/", space=3), entry(NOW - HOUR, space=3)]
+        self.assertEqual(self.archive(closed=False, listed=earlier), {"archived": False, "list": earlier})
