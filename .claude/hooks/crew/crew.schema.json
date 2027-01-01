@@ -65,7 +65,7 @@
       "default": "auto"
     },
     "reviewViewer": {
-      "description": "Whether the feature workflow opens the diff as a browser review once its final gate passes: off, ask or auto (case-insensitive, any other value behaves as off). auto opens it and puts the URL in the report, ask ends the report with the question, off does neither. Needs Hunk with --web (hunk diff <merge base> --web), and a developer in the session: a claude -p run and a cloud session (CLAUDE_CODE_REMOTE=true) are always off. The CREW_REVIEW_VIEWER environment variable wins when set and not empty.",
+      "description": "Whether the feature workflow opens the diff as a browser review once its final gate passes: off, ask or auto (case-insensitive, any other value behaves as off). auto opens it and puts the URL in the report, ask ends the report with the question, off does neither. Needs Hunk with --web (hunk diff <merge base> --web), and a developer in the session: a claude -p run and a cloud session (CLAUDE_CODE_REMOTE=true) are always off. In the Claude desktop app, auto and ask open nothing and the report points to the app's own Changes pane. The CREW_REVIEW_VIEWER environment variable wins when set and not empty.",
       "type": "string",
       "default": "off"
     },
