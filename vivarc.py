@@ -29,7 +29,7 @@ import sys
 import time
 import urllib.request
 
-VERSION = "0.1.51"
+VERSION = "0.1.52"
 IS_WIN = os.name == "nt"
 IS_LINUX = sys.platform.startswith("linux")
 HOME = os.path.expanduser("~")
