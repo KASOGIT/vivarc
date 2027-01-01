@@ -50,7 +50,7 @@ globalThis.vivaldi = { prefs: { get: async () => ({}) }, tabsPrivate: { onKeyboa
 globalThis.chrome = { runtime: {}, windows: { getCurrent: (done) => done({ id: 1 }) }, webNavigation: { onCreatedNavigationTarget: event("opened") },
   tabs: { onRemoved: event("removed"), onReplaced: event("replaced"), get: (id, done) => done(tabs.find((t) => t.id === id)),
     query: (_what, done) => done(tabs.filter((t) => t.active)),
-    update: async (id, change, done) => { log.push(["activate", id]); done?.(); },
+    update: async (id) => { await new Promise((done) => setTimeout(done, 2)); log.push(["activate", id]); },
     remove: (id, done) => { log.push(["remove", id]); if (!stays) done(); } } };
 vm.runInThisContext(fs.readFileSync(process.argv[1], "utf8"));
 on.opened({ sourceTabId: 1, tabId: 2 });
