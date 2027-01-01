@@ -73,12 +73,32 @@ async function sidebar(open, { spaces = [] } = {}) {
     windows: loose({ getCurrent: async () => ({ id: 1 }) }),
     bookmarks: loose({ getTree: async () => [{ id: '0', title: '', children: [{ id: '1', title: 'Vivarc', children: [{ id: '2', title: 'Pinned', children: [PINNED] }] }] }] }),
   });
+  // Vivaldi's own close, the one Cmd+W, its menu, a gesture or a remapped key run: it activates the most recent other tab,
+  // asleep or not, then removes the pages. It leaves its own pinned tabs alone. Its page list is Immutable's.
+  const vivaldiClosed = [];
+  const actions = {
+    setActiveWorkspace() {},
+    closePage: async (pages) => {
+      const ids = (pages.first ? [...pages] : [pages]).filter((p) => !p.pinned).map((p) => p.id);
+      vivaldiClosed.push(ids);
+      if (tabs.some((t) => t.active && ids.includes(t.id))) {
+        const next = tabs.filter((t) => !ids.includes(t.id)).sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+        if (next) focus(next.id);
+      }
+      tabs = tabs.filter((t) => !ids.includes(t.id));
+    },
+  };
+  const load = Object.assign(() => ({ ZP: actions }), { m: { 7: function () { return 'x={setActiveWorkspace:Pe}'; } } });
+  chrome.extension = { getBackgroundPage: () => ({ webpackChunkgapp_browser_react: { push: ([, , run]) => run(load) } }) };
+  const pageList = (pages) => ({ size: pages.length, first: () => pages[0], [Symbol.iterator]: () => pages[Symbol.iterator]() });
+  const page = (id) => { const { active, pinned, windowId } = tabs.find((t) => t.id === id); return { id, active, pinned, windowId }; };
   const vivaldi = loose({ prefs: loose({ get: async () => ({ value: plain(spaces) }) }) });
   const strip = element(), container = element();
   strip.parentElement = container;
   container.children = [strip];
   container.querySelector = () => strip;
-  const window = loose({ addEventListener() {}, dispatchEvent: (event) => events.push(event.type), innerHeight: 800 });
+  const leaving = [];
+  const window = loose({ addEventListener: (type, fn) => { if (type === 'pagehide') leaving.push(fn); }, dispatchEvent: (event) => events.push(event.type), innerHeight: 800, vivaldiWindowId: 1 });
   window.__vm = loose({
     config: { spaceFolderTitle: 'Vivarc' }, ready: Promise.resolve(true),
     store: { get: async (_key, fallback) => fallback, set: async () => {} },
@@ -94,8 +114,8 @@ async function sidebar(open, { spaces = [] } = {}) {
   });
   for (const name of ['07-workspaces.js', '08-pins.js', '09-drag.js', '09-keyed.js', '09-stacks.js']) vm.runInContext(src(name), context);
   const { PIN, HOME } = window.__vm.pins;
-  tabs = open.map(({ id, accessed = 0, active = false, asleep = false, pin = false, space, url = `https://${id}.example/` }, index) => ({
-    id, index, windowId: 1, url, title: String(id), status: 'complete', active, discarded: asleep, lastAccessed: accessed,
+  tabs = open.map(({ id, accessed = 0, active = false, asleep = false, pin = false, space, pinned = false, windowId = 1, url = `https://${id}.example/` }, index) => ({
+    id, index, windowId, pinned, url, title: String(id), status: 'complete', active, discarded: asleep, lastAccessed: accessed,
     vivExtData: JSON.stringify({ ...(space ? { workspaceId: space } : {}), ...(pin ? { [PIN]: PINNED.id, [HOME]: PINNED.url } : {}) }),
   }));
   vm.runInContext(src('10-sidebar.js'), context);
@@ -110,7 +130,10 @@ async function sidebar(open, { spaces = [] } = {}) {
   };
   const buttons = (node) => node.children.filter((n) => has(n, 'vm-act'));
   return {
-    row, click, buttons, woken,
+    row, click, buttons, woken, vivaldiClosed,
+    leave: () => leaving.forEach((fn) => fn()),
+    cmdW: async (...ids) => { await actions.closePage(pageList(ids.map(page))); for (let i = 0; i < 10; i += 1) await flush(); },
+    closeOne: async (id) => { await actions.closePage(page(id)); for (let i = 0; i < 10; i += 1) await flush(); },
     close: (id) => click(buttons(row(id)).at(-1)),
     active: () => tabs.find((t) => t.active)?.id,
     left: () => tabs.map((t) => t.id),
@@ -153,6 +176,52 @@ for (const [what, options, space] of [['without spaces', {}, undefined], ['in a 
     assert.deepEqual([ui.active(), ui.left(), ui.barOpened()], [1, [1, 3], 0]);
   });
 }
+
+for (const [what, options, space] of [['without spaces', {}, undefined], ['in a space', { spaces: SPACES }, 5]]) {
+  const here = (tabs) => tabs.map((t) => ({ ...t, space }));
+
+  test(`${what}: Cmd+W goes to the most recent tab still awake`, async () => {
+    for (const close of ['cmdW', 'closeOne']) {
+      const ui = await sidebar(here([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, asleep: true }, { id: 3, accessed: 40, active: true }]), options);
+      await ui[close](3);
+      assert.deepEqual([ui.active(), ui.left(), ui.woken, ui.barOpened()], [1, [1, 2], [], 0], close);
+    }
+  });
+
+  test(`${what}: Cmd+W on the last awake tab opens a new tab with the command bar and wakes nothing`, async () => {
+    const ui = await sidebar(here([{ id: 1, accessed: 20, asleep: true }, { id: 2, accessed: 30, active: true }]), options);
+    await ui.cmdW(2);
+    assert.deepEqual([ui.active(), ui.left(), ui.woken, ui.barOpened()], ['new', [1, 'new'], [], 1]);
+  });
+
+  test(`${what}: Cmd+W on the only tab opens a new tab with the command bar`, async () => {
+    const ui = await sidebar(here([{ id: 1, active: true }]), options);
+    await ui.cmdW(1);
+    assert.deepEqual([ui.active(), ui.left(), ui.barOpened()], ['new', ['new'], 1]);
+  });
+}
+
+test('Cmd+W on a tab pinned in Vivaldi is left to Vivaldi, which keeps it', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, active: true, pinned: true }]);
+  await ui.cmdW(2);
+  assert.deepEqual([ui.active(), ui.left(), ui.vivaldiClosed], [2, [1, 2], [[]]]);
+});
+
+test('Vivaldi closes by itself several tabs, a tab you are not on, and a tab of another window', async () => {
+  const open = [{ id: 1, accessed: 20 }, { id: 2, accessed: 30 }, { id: 3, accessed: 40, active: true }];
+  for (const [ids, other] of [[[2, 3], 1], [[2], 1], [[3], 9]]) {
+    const ui = await sidebar(open.map((t) => ({ ...t, windowId: other })));
+    await ui.cmdW(...ids);
+    assert.deepEqual([ui.vivaldiClosed, ui.left()], [[ids], [1, 2, 3].filter((id) => !ids.includes(id))], `${ids} in window ${other}`);
+  }
+});
+
+test('a window that closes gives the close back to Vivaldi', async () => {
+  const ui = await sidebar([{ id: 1, accessed: 20 }, { id: 2, accessed: 30, active: true }]);
+  ui.leave();
+  await ui.cmdW(2);
+  assert.deepEqual([ui.vivaldiClosed, ui.left()], [[[2]], [1]]);
+});
 
 test('an awake pin is as good a place to go as a tab', async () => {
   const ui = await sidebar([{ id: 2, accessed: 30, pin: true, url: PINNED.url }, { id: 1, accessed: 10 }, { id: 3, accessed: 40, active: true }]);

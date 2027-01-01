@@ -347,6 +347,43 @@ class DeleteSpace(unittest.TestCase):
         self.assertIsNone(js("workspaces.findSwitcher(undefined)"))
         self.assertIsNone(js("workspaces.findSwitcher({ push: () => { throw new Error('boom'); } })"))
 
+    def closes(self, body):
+        return js("""(async () => {
+          const log = [];
+          const actions = { setActiveWorkspace() {}, closePage(page, options) { log.push(["vivaldi", page.id, options]); return "vivaldi's promise"; } };
+          const require = Object.assign(() => ({ ZP: actions }), { m: { 2: function () { return "x={setActiveWorkspace:Pe}"; } } });
+          const chunks = { push: ([ids, extra, run]) => run(require) };
+          const hook = (windowId, done = "done") => workspaces.onClose(chunks, windowId, async (id) => { log.push(["vivarc", windowId, id]); return done; });
+          const close = (id, windowId, ...rest) => actions.closePage({ id, windowId, active: true, pinned: false }, ...rest);
+          const own = actions.closePage;
+          %s
+        })()""" % body)
+
+    def test_each_window_closes_its_own_tab_and_passes_the_others_on(self):
+        out = self.closes("hook(1); hook(2); return [await close(10, 1), await close(20, 2), await close(30, 3), log];")
+        self.assertEqual(out, ["done", "done", "vivaldi's promise", [["vivarc", 1, 10], ["vivarc", 2, 20], ["vivaldi", 30, None]]])
+
+    def test_a_close_with_options_is_a_step_of_something_vivaldi_does_and_stays_its_own(self):
+        out = self.closes("hook(1); return [await close(10, 1, { bypassConfirm: true }), log];")
+        self.assertEqual(out, ["vivaldi's promise", [["vivaldi", 10, {"bypassConfirm": True}]]])
+
+    def test_a_closed_window_takes_its_hook_away_whatever_the_order(self):
+        for first, second in ((0, 1), (1, 0)):
+            out = self.closes(f"""const off = [hook(1), hook(2)]; off[{first}]?.(); const left = {second} + 1;
+              const kept = await close(10, left), gone = await close(20, {first} + 1); off[{second}]?.(); return [kept, gone, actions.closePage === own];""")
+            self.assertEqual(out, ["done", "vivaldi's promise", True], (first, second))
+
+    def test_a_window_that_closes_in_the_middle_of_a_close_does_not_keep_vivaldi_waiting(self):
+        out = self.closes("""const off = hook(1, new Promise(() => {})); const pending = Promise.resolve(close(10, 1)).then(() => "settled");
+          off?.(); return [await Promise.race([pending, new Promise((done) => setTimeout(done, 50, "waiting"))]), log];""")
+        self.assertEqual(out, ["settled", [["vivarc", 1, 10]]])
+
+    def test_no_hook_when_vivaldi_has_no_such_close(self):
+        self.assertIsNone(js("workspaces.onClose(undefined, 1, () => {})"))
+        self.assertIsNone(js("workspaces.onClose({ push: () => { throw new Error('boom'); } }, 1, () => {})"))
+        self.assertIsNone(js("""workspaces.onClose({ push: ([a, b, run]) => run(Object.assign(() => ({ ZP: { setActiveWorkspace() {} } }),
+          { m: { 2: function () { return "x={setActiveWorkspace:Pe}"; } } })) }, 1, () => {})"""))
+
     def test_the_delete_button_names_the_space_and_counts_its_tabs(self):
         self.assertEqual(js("workspaces.removalLabel('Work', 5)"), "Delete \u201cWork\u201d and close its 5 tabs")
         self.assertEqual(js("workspaces.removalLabel('Work', 1)"), "Delete \u201cWork\u201d and close its 1 tab")
