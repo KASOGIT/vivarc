@@ -1,7 +1,10 @@
+import json
+import os
 import shutil
+import subprocess
 import unittest
 
-from jsrun import run_js
+from jsrun import JS_DIR, run_js
 
 
 def should_close(tab, source, no_history=True, kept=False):
@@ -32,6 +35,41 @@ class ShouldClose(unittest.TestCase):
     def test_pinned_and_kept_tabs_stay(self):
         self.assertFalse(should_close({**OPENED, "pinned": True}, SOURCE))
         self.assertFalse(should_close(OPENED, SOURCE, kept=True))
+
+
+LIVE = r"""
+const fs = require("fs"), vm = require("vm");
+const log = [], on = {};
+const event = (name) => ({ addListener: (fn) => { on[name] = fn; } });
+const tabs = JSON.parse(process.argv[2]);
+globalThis.window = { vivaldiWindowId: 1, __vm: { store: {}, settings: { get: () => true }, pins: { pinOf: () => undefined }, tilingOf: () => null,
+  platform: "mac", closeTabs: async (id) => { log.push(["closeTabs", id]); } } };
+globalThis.document = { activeElement: null, addEventListener() {}, querySelectorAll: () => [],
+  querySelector: () => ({ canGoBack: () => false, executeScript: (_code, done) => done([false]) }) };
+globalThis.vivaldi = { prefs: { get: async () => ({}) }, tabsPrivate: { onKeyboardShortcut: event("key"), onMouseGesture: event("gesture") } };
+globalThis.chrome = { runtime: {}, windows: { getCurrent: (done) => done({ id: 1 }) }, webNavigation: { onCreatedNavigationTarget: event("opened") },
+  tabs: { onRemoved: event("removed"), onReplaced: event("replaced"), get: (id, done) => done(tabs.find((t) => t.id === id)),
+    query: (_what, done) => done(tabs.filter((t) => t.active)),
+    update: (id, change, done) => { log.push(["activate", id]); done(); }, remove: (id, done) => { log.push(["remove", id]); done(); } } };
+vm.runInThisContext(fs.readFileSync(process.argv[1], "utf8"));
+on.opened({ sourceTabId: 1, tabId: 2 });
+on.key(1, "Meta+Left", false, false);
+setTimeout(() => console.log(JSON.stringify(log)), 20);
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
+class Leaving(unittest.TestCase):
+    def back(self, **source):
+        tabs = [{**SOURCE, **source}, {**OPENED, "active": True}]
+        done = subprocess.run(["node", "-e", LIVE, os.path.join(JS_DIR, "13-back.js"), json.dumps(tabs)], capture_output=True, encoding="utf8", check=True)
+        return json.loads(done.stdout)
+
+    def test_back_returns_to_the_tab_the_link_was_on(self):
+        self.assertEqual(self.back(), [["activate", 1], ["remove", 2]])
+
+    def test_back_does_not_wake_the_tab_the_link_was_on(self):
+        self.assertEqual(self.back(discarded=True), [["closeTabs", 2]])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to test the Back behaviour's JavaScript")
