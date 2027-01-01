@@ -35,6 +35,7 @@
   // neither wakes a sleeping one nor shows another space in between (workspaces.successor). With no page awake, the
   // space's blank landing tab, or a new one, takes the focus and the command bar opens on it (workspaces.landing).
   // A page can ask "Leave site?". Staying on it takes back the new tab, unless it shows a page by then.
+  // Resolves to false when the user stayed, true otherwise.
   const closeTabs = async (ids) => {
     const list = [].concat(ids);
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
@@ -47,9 +48,10 @@
     if (await staysAfterRemove(list)) {
       const unused = made && await chrome.tabs.get(made.id).catch(() => null);
       if (unused && BLANK.test(unused.pendingUrl || unused.url || "")) await chrome.tabs.remove(unused.id).catch(() => {});
-      return;
+      return false;
     }
     if (landing) window.dispatchEvent(new CustomEvent("vm-open-command-bar"));
+    return true;
   };
   window.__vm.closeTabs = closeTabs;
   let panel = null;
@@ -1550,11 +1552,9 @@
   };
 
   const isLoose = (t) => !BLANK.test(t.url || "") && ![...state.bound.values()].some((b) => b.id === t.id);
-  const clearTabs = async () => {
+  const clearTabs = () => {
     const loose = state.tabs.filter(isLoose);
-    if (!loose.length) return;
-    if (loose.length + state.tabs.filter((t) => BLANK.test(t.url || "")).length === state.tabs.length) await chrome.tabs.create({});
-    closeTabs(loose.map((t) => t.id));
+    if (loose.length) closeTabs(loose.map((t) => t.id));
   };
 
   const duplicates = (tabs) => window.__vm.duplicates.extras(tabs, [...state.bound.values()].map((t) => t.id));
@@ -1562,7 +1562,7 @@
     // Read again: the tabs may have changed since the last render, or while a menu was open.
     const all = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
     const extra = duplicates(spacesOf.scope(all, state.workspaces).tabs);
-    if (extra.length) await closeTabs(extra.map((t) => t.id));
+    if (extra.length && !(await closeTabs(extra.map((t) => t.id)))) return undefined;
     return extra.length;
   };
   window.__vm.closeDuplicateTabs = closeDuplicateTabs;

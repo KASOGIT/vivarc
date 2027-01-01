@@ -222,8 +222,7 @@
     { label: "Close Tab", words: "quit remove", tab: true, run: (tab) => (window.__vm.closeTabs ? window.__vm.closeTabs(tab.id) : chrome.tabs.remove(tab.id)) },
     { label: "Reopen Closed Tab", words: "restore undo", run: () => chrome.sessions.restore() },
     { label: "Archive Tab", words: "archive stash", tab: true, when: (tab) => !tab.incognito, run: async (tab) => {
-      await window.__vm.archive.archiveTab(tab);
-      toast("Archived Tab");
+      if (await window.__vm.archive.archiveTab(tab)) toast("Archived Tab");
     } },
     { label: "View Archived Tabs", words: "archived archive history restore", mode: ARCHIVED },
     { label: "Always Open This Site Here", words: "always route link rule site space", tab: true,
@@ -795,5 +794,7 @@
     close(false);
     chrome.tabs.update(tabId, { active: true }).catch(() => {});
   });
+  // That blank tab can also go by itself: the page it was to replace asked "Leave site?" and the user stayed.
+  chrome.tabs.onRemoved.addListener((tabId) => { if (bar && newTab === tabId) close(false); });
   console.log("[vivarc] command bar started");
 })();
