@@ -364,7 +364,7 @@
     rows = [];
     seq++;
     computedFor = null;
-    if (removeBlank && blank != null) removeBlankTab(blank);
+    return removeBlank && blank != null ? removeBlankTab(blank) : Promise.resolve();
   };
   // The blank tab the bar was opened for is closed, unless it is all its space has: closing it would leave the space
   // empty and Vivaldi would hand the window to another space's tab (an empty space opens the bar, #89).
@@ -410,8 +410,8 @@
     } else if (row.type === "action" && row.action.mode) {
       setMode(row.action.mode);
     } else if (row.type === "action") {
-      close(true);
-      Promise.resolve(row.action.run(row.tab)).catch((e) => console.warn("[vivarc] action:", e));
+      // Once the blank tab is gone: Close Tab would otherwise land on it just before it closes.
+      close(true).then(() => row.action.run(row.tab)).catch((e) => console.warn("[vivarc] action:", e));
     } else if (row.type === "route") {
       close(true);
       window.__vm.routes.removeRule(row.rule).then(() => toast(`Removed the link rule for ${row.rule.contains}`))

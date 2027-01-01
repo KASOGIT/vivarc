@@ -22,8 +22,9 @@
   const closeTabs = async (ids) => {
     const list = [].concat(ids);
     const tabs = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
-    const next = spacesOf.successor(tabs, list);
-    const landing = spacesOf.landing(tabs, list);
+    const oneSpace = !state.workspaces?.length;
+    const next = spacesOf.successor(tabs, list, oneSpace);
+    const landing = spacesOf.landing(tabs, list, oneSpace);
     if (next) await chrome.tabs.update(next.id, { active: true }).catch(() => {});
     else if (landing?.tab) await chrome.tabs.update(landing.tab.id, { active: true }).catch(() => {});
     else if (landing) await chrome.tabs.create({}).catch(() => {});
