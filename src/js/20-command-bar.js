@@ -112,7 +112,7 @@
     const others = previous
       ? (await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== fresh.id && window.__vm.tilingOf(t)?.id === previous.id)
       : [];
-    const created = await chrome.tabs.create({ active: true, index: fresh.index + 1 });
+    const created = await window.__vm.createBeside({ active: true, index: fresh.index + 1 });
     const id = crypto.randomUUID();
     const write = () => Promise.all([fresh, created].map((t, index) =>
       setExtData(t, { tiling: { id, layout, type: "selection", index } })));

@@ -61,20 +61,7 @@
   const tiled = (tab) => {
     try { return !!JSON.parse(tab.vivExtData || "{}").tiling; } catch (_) { return false; }
   };
-  // Tidy Tabs: loose web tabs grouped by site ("www." ignored), in tab order; a site with a single tab stays loose.
-  const tidyPlan = (tabs, isBound) => {
-    const bySite = new Map();
-    for (const t of tabs.slice().sort((a, b) => a.index - b.index)) {
-      if (t.pinned || groupOf(t) || tiled(t) || isBound(t)) continue;
-      let url;
-      try { url = new URL(t.url); } catch (_) { continue; }
-      if (!/^https?:$/.test(url.protocol)) continue;
-      const site = url.hostname.replace(/^www\./, "");
-      bySite.set(site, [...(bySite.get(site) || []), t.id]);
-    }
-    return [...bySite.values()].filter((ids) => ids.length > 1);
-  };
   // Tabs from top to bottom, as the sidebar lists them.
   const asShown = (tabs) => layout(tabs).flatMap((e) => e.tabs ?? [e.tab]);
-  window.__vm.stacks = { groupOf, nameOf, colorOf, layout, asShown, range, shownRows, clickHead, foldState, foldTree, tidyPlan };
+  window.__vm.stacks = { groupOf, nameOf, colorOf, layout, asShown, range, shownRows, clickHead, foldState, foldTree, tiled };
 })();

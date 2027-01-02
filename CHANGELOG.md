@@ -1,7 +1,9 @@
 # Changelog
 
 ## Unreleased
-- **Tidy, beside Clear.** When a site has two loose tabs or more in the space, a **Tidy** button shows on the line above your open tabs: it stacks them by site, like **Tidy Tabs** in the command bar.
+- **Tidy, beside Clear.** When the space has loose tabs to sort, a **Tidy** button shows on the line above your open tabs. It does the same as **Tidy Tabs** in the command bar.
+- **Tidy sorts by topic and names the stacks.** Tabs go together by a word they share (the owner of the GitHub pages, a city, "Stack Overflow"), or else by site, and that word names the stack. The biggest stack is on top, and tabs with no topic go to **Other**, last. Click it again later and it files the new tabs too. Stacks you made or renamed are left alone. It all happens in the browser, with no AI and nothing sent.
+- In a space you tidied, a new page opens loose at the top, not in the stack of the tab you were on. In a stack you made yourself, new pages still join it.
 
 ## 0.1.52 - 2027-01-01
 - **Vivarc runs on Linux.** The install line from the README works with Vivaldi's own packages, stable and snapshot (not the Flatpak or Snap, which are read-only). `sudo` asks for your password to write two files in Vivaldi's folder; everything else runs as you. **Update Vivarc** and **Uninstall Vivarc** are in the app menu, and an optional reminder tells you when a Vivaldi update removed Vivarc. The shortcuts are those of Windows, except for spaces (Alt+Shift+Left/Right) and profiles (Alt+Shift+Up/Down, Alt+Shift+1..9) (#307).
