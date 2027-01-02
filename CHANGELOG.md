@@ -2,7 +2,7 @@
 
 ## Unreleased
 - **Tidy, beside Clear.** The line above your open tabs has a **Tidy** button, which does the same as **Tidy Tabs** in the command bar. Both buttons are now icons, and their name opens when you point at them.
-- **Tidy sorts by topic and names the stacks.** Tabs go together by a word they share (the owner of the GitHub pages, a city, "Stack Overflow"), or else by site, and that word names the stack. The biggest stack is on top, and tabs with no topic go to **Other**, last. Click it again later and it files the new tabs too. Stacks you made or renamed are left alone. It all happens in the browser, with no AI and nothing sent.
+- **Tidy sorts by topic and names the stacks.** Tabs go together by a word they share (the owner of the GitHub pages, a city, "Stack Overflow"), or else by site, and that word names the stack. The biggest stack is on top, and tabs with no topic go to **Other**, last. Click it again later and it files the new tabs too. Stacks you made or renamed are left alone, and so are those an earlier version's Tidy Tabs made: unstack them to have them sorted. It all happens in the browser, with no AI and nothing sent.
 - In a space you tidied, a new page opens loose at the top, not in the stack of the tab you were on. In a stack you made yourself, new pages still join it.
 
 ## 0.1.52 - 2027-01-01

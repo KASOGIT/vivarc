@@ -452,7 +452,8 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #vm-panel .vm-divider .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
 #vm-panel .vm-tidy { z-index: 1; margin-right: -6px; }
 /* Clear opens over the place of Tidy, and it closes tabs: that place stays Tidy's, or a pointer that comes from the page
-   to click Tidy would click Clear. */
+   to click Tidy would click Clear. Its numbers follow .vm-clear: 26px is the 14px icon and twice 6px of padding, 28px
+   is Clear's 26px and the 2px between them. */
 #vm-panel .vm-tidy::after { content: ""; position: absolute; top: 0; bottom: 0; right: 28px; width: 26px; }
 #vm-panel .vm-newtab { opacity: 0.6; }
 #vm-panel .vm-plus { display: flex; justify-content: center; width: 18px; font-size: 18px; line-height: 1; }
