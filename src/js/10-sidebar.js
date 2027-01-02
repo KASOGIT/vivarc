@@ -1569,8 +1569,9 @@
   };
   window.__vm.closeDuplicateTabs = closeDuplicateTabs;
 
+  const tidyGroups = () => stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
   window.__vm.tidyTabs = async () => {
-    const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
+    const groups = tidyGroups();
     const byId = new Map(state.tabs.map((t) => [t.id, t]));
     const done = [];
     for (const ids of groups) {
@@ -1581,7 +1582,7 @@
 
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
   // and swaps the grid, update pill and space bar around the body. Detaching the body would reset its scroll.
-  // The divider and the New Tab row hold no data (they only call clearTabs, unpin and the command bar), so their
+  // The divider and the New Tab row hold no data (they only call tidyTabs, clearTabs, unpin and the command bar), so their
   // listeners are bound once here.
   let view = null;
   // The indicator only transitions while .vm-sliding is on (an active change between two top-level rows): any other
@@ -1641,7 +1642,16 @@
     const divider = el("div", "vm-divider");
     const clear = el("span", "vm-clear", "Clear");
     clear.addEventListener("click", clearTabs);
-    divider.append(clear);
+    // Shown while it has something to group (render). A second click waits for the first: it would stack the same tabs again.
+    const tidy = el("span", "vm-clear vm-tidy", "Tidy");
+    tidy.title = "Stack tabs of the same site";
+    let tidying = false;
+    tidy.addEventListener("click", async () => {
+      if (tidying) return;
+      tidying = true;
+      try { await window.__vm.commandBar.tidy(); } finally { tidying = false; }
+    });
+    divider.append(tidy, clear);
     dragging.target(divider, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const fresh = el("div", "vm-row vm-newtab");
     fresh.style.paddingLeft = "8px";
@@ -1652,7 +1662,7 @@
     indicator.setAttribute("aria-hidden", "true");
     indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });
     body.append(head, pinned, divider, fresh, tabs, indicator);
-    return { body, head, pinned, tabs, indicator, active: activePill(body), grid: null, pill: null, bar: null };
+    return { body, head, pinned, tabs, tidy, indicator, active: activePill(body), grid: null, pill: null, bar: null };
   };
   const swapNode = (old, next, place) => {
     if (old && next) old.replaceWith(next);
@@ -1778,6 +1788,7 @@
     for (const { dataset } of groupsUnder) inPlace(dataset.nodeId)?.parentNode.classList.add("vm-hovered"); // as for a stack, see syncTabs
     if (focused) inPlace(focused)?.focus({ preventScroll: true });
     paintPinned();
+    view.tidy.hidden = !tidyGroups().length;
     syncTabs(reset, ops, next, built);
     syncFolds(reset, entries.filter((entry) => entry.type === "stack"));
     view.grid = swapNode(view.grid, grid, (node) => panel.insertBefore(node, view.body));

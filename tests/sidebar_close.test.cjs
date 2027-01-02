@@ -147,7 +147,7 @@ async function sidebar(open, { spaces = [], asks, platform } = {}) {
     for (let i = 0; i < 10; i += 1) await flush();
   };
   const settle = async () => { for (let i = 0; i < 10; i += 1) { timers.splice(0).forEach((fn) => fn?.()); await flush(); } };
-  const tidy = () => nodes.filter((n) => has(n, 'vm-tidy') && !n.hidden).at(-1);
+  const tidy = () => [nodes.findLast((n) => has(n, 'vm-tidy'))].find((n) => n && !n.hidden); // each render makes the divider again here
   const buttons = (node) => node.children.filter((n) => has(n, 'vm-act'));
   return {
     row, click, buttons, woken, vivaldiClosed, settle, tidy, toasts, stacked,
