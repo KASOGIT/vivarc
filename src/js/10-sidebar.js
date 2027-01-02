@@ -579,13 +579,16 @@
   // A stack and a pinned folder are the same group, pinned or not. While one becomes the other the sidebar waits: a
   // render halfway would bind the tabs to the new links by their address, or list them twice.
   let regrouping = false;
+  let regrouped = Promise.resolve(); // settles when the last one is done
   const regroup = async (failed, change) => {
     if (regrouping) return; // the group still shows until it is done: a second click would open its tabs twice
     regrouping = true;
+    const { promise, resolve } = Promise.withResolvers();
+    regrouped = promise;
     try { await change(); } catch (e) {
       console.warn("[vivarc] group:", e);
       toast(failed);
-    } finally { regrouping = false; refresh(true); }
+    } finally { regrouping = false; resolve(); refresh(true); }
   };
   const pinStack = (stack, tabs, parentId, index) => regroup("Could not pin the stack.", async () => {
     const folder = await chrome.bookmarks.create({ parentId, ...(index == null ? {} : { index }), title: stackTitle(tabs) });
@@ -1077,18 +1080,25 @@
     const stack = stacksOf.groupOf(from);
     return made.size > 0 && (!stack || made.has(stack)); // a stack of the user's keeps its new pages
   };
-  const surface = async (tab) => {
+  const surface = async (id) => {
     await making;
-    if (regrouping || beside.has(tab.id)) return;
+    await regrouped;
+    if (beside.has(id)) return;
     try {
-      if (window.__vm.tidy.stray(tab, [...state.tabs.filter((t) => t.id !== tab.id), tab])) await ungroupTabs([tab.id]);
-      await chrome.tabs.move(tab.id, { index: -1 });
+      const tabs = await chrome.tabs.query({ currentWindow: true });
+      const tab = tabs.find((t) => t.id === id);
+      if (!tab) return;
+      if (stacksOf.groupOf(tab)) {
+        if (!window.__vm.tidy.stray(tab, tabs)) return; // Tidy, or the user, has put it there meanwhile
+        await ungroupTabs([id]);
+      }
+      await chrome.tabs.move(id, { index: -1 });
     } catch (_) {} // closed meanwhile
   };
   chrome.tabs.onUpdated.addListener((id, _change, tab) => {
     if (!landing.has(id) || !stacksOf.groupOf(tab)) return;
     landing.delete(id);
-    surface(tab);
+    surface(id);
   });
   // The new tab goes last. It is not listed while blank, like any other.
   const newTabInStack = async (tabs) => {
@@ -1602,6 +1612,27 @@
   window.__vm.closeDuplicateTabs = closeDuplicateTabs;
 
   const tidyPlan = (tabs) => window.__vm.tidy.plan(tabs, (t) => !isLoose(t));
+  // Puts those tabs in a stack of that name. One that is there already takes those it lacks: it keeps its look and fold.
+  // A new stack that cannot be named would pass for the user's, so it is undone. Returns the stack it kept, if any.
+  const stackAs = async (name, members) => {
+    const [kept, own] = [...Map.groupBy(members, stacksOf.groupOf)]
+      .find(([id, tabs]) => id && tabs.length > 1 && stacksOf.nameOf(tabs) === name) ?? [null, []];
+    const added = members.filter((t) => !own.includes(t));
+    const ids = added.map((t) => t.id);
+    if (kept && ids.length) {
+      const elsewhere = added.filter((t) => stacksOf.groupOf(t)).map((t) => t.id);
+      if (elsewhere.length) await ungroupTabs(elsewhere);
+      await regroupTabs({ tabIds: ids, target: own.at(-1).id, workspaceId: spacesOf.of(own[0]) || null, tweaks: ["below"], debug: "Vivarc.tidy" });
+    } else if (!kept) {
+      const { group } = await makeStack(members);
+      try { await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, groupTitle: name }); } catch (e) {
+        await ungroupTabs(ids);
+        throw e;
+      }
+    }
+    for (const id of ids) await writeExt(id, { [window.__vm.tidy.MARK]: name });
+    return kept;
+  };
   // Each group goes last in turn, the biggest at the end: the list shows the highest index first.
   window.__vm.tidyTabs = async () => {
     let done;
@@ -1609,21 +1640,25 @@
       const tabs = await readTabs();
       const byId = new Map(tabs.map((t) => [t.id, t]));
       const { groups, alone } = tidyPlan(tabs);
+      const sorted = new Set([...alone, ...groups.flatMap(({ ids }) => ids)]);
       const left = alone.filter((id) => stacksOf.groupOf(byId.get(id)));
       if (left.length) await ungroupTabs(left);
+      const filed = [];
+      let failed = null;
       for (const { name, ids } of groups.toReversed()) {
-        const members = ids.map((id) => byId.get(id));
-        const id = stacksOf.groupOf(members[0]);
-        const asIs = id && stacksOf.nameOf(members) === name && members.every((t) => stacksOf.groupOf(t) === id)
-          && tabs.filter((t) => stacksOf.groupOf(t) === id).length === ids.length;
-        if (!asIs) {
-          const { group } = await makeStack(members);
-          await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, groupTitle: name });
-          for (const tabId of ids) await writeExt(tabId, { [window.__vm.tidy.MARK]: name });
+        try {
+          const kept = await stackAs(name, ids.map((id) => byId.get(id)));
+          // A tab in a split view is not sorted, but its stack moves as a whole.
+          const whole = kept ? tabs.filter((t) => ids.includes(t.id) || (stacksOf.groupOf(t) === kept && !sorted.has(t.id))).map((t) => t.id) : ids;
+          await chrome.tabs.move(whole, { index: -1 });
+          filed.push(ids);
+        } catch (e) {
+          console.warn("[vivarc] tidy:", e);
+          failed = e;
         }
-        await chrome.tabs.move(ids, { index: -1 });
       }
-      done = { tabs: groups.flatMap(({ ids }) => ids).length, stacks: groups.length };
+      if (failed && !filed.length) throw failed;
+      done = { tabs: filed.flat().length, stacks: filed.length };
     });
     return done;
   };
@@ -2153,7 +2188,7 @@
       if (tab.windowId !== window.vivaldiWindowId || !opensOnTop(tab)) return;
       landing.add(tab.id);
       setTimeout(() => landing.delete(tab.id), 2000);
-      surface(tab);
+      surface(tab.id);
     });
     chrome.tabs.onActivated.addListener(async ({ tabId }) => {
       if (!state.workspaces?.length || window.__vm.switchingSpace) return;

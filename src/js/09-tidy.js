@@ -17,7 +17,8 @@
     www com org net html php http https web site page pages home homepage index main welcome login signin sign log app apps online official
     search recherche results query untitled accueil bienvenue connexion
     pull request requests issue issues commit commits actions runs blob tree watch wiki other`.split(/\s+/));
-  const SITES = { github: "GitHub", gitlab: "GitLab", youtube: "YouTube", linkedin: "LinkedIn", chatgpt: "ChatGPT", openai: "OpenAI" };
+  const SITES = new Map(["GitHub", "GitLab", "YouTube", "LinkedIn", "ChatGPT", "OpenAI"].map((name) => [name.toLowerCase(), name]));
+  const SUFFIX = new Set(["co", "com", "org", "net", "gov", "gouv", "edu", "ac", "ne", "or", "go"]); // co.uk, com.br
   const capital = (word) => (word === word.toLowerCase() ? word[0].toUpperCase() + word.slice(1) : word);
   const keyOf = (word) => word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const counts = (key) => key.length > 2 && /\p{L}/u.test(key) && !STOP.has(key);
@@ -27,7 +28,7 @@
   const siteOf = (url) => {
     if (!/^https?:$/.test(url?.protocol) || /^[\d.]+$|:/.test(url.hostname)) return "";
     const parts = url.hostname.replace(/^www\./, "").split(".");
-    const suffix = parts.length > 2 && parts.at(-1).length === 2 && parts.at(-2).length < 4 ? 2 : 1;
+    const suffix = parts.length > 2 && parts.at(-1).length === 2 && SUFFIX.has(parts.at(-2)) ? 2 : 1;
     return parts.at(-1 - suffix) ?? parts[0];
   };
   // What a tab says: its title as runs of words (cut at punctuation), the words of its path, its site.
@@ -83,7 +84,7 @@
     const made = madeStacks(tabs);
     const stacks = Map.groupBy(tabs, groupOf);
     const isLoose = (t) => !groupOf(t) || stacks.get(groupOf(t)).length < 2;
-    const pool = tabs.filter((t) => t.url && !t.pinned && !tiled(t) && !isBound(t) && (isLoose(t) || made.has(groupOf(t))))
+    const pool = tabs.filter((t) => t.url && t.url !== "about:blank" && !t.pinned && !tiled(t) && !isBound(t) && (isLoose(t) || made.has(groupOf(t))))
       .sort((a, b) => a.index - b.index);
     const loose = new Set(pool.filter(isLoose).map((t) => t.id));
     if (!loose.size) return none;
@@ -92,7 +93,7 @@
     let shared = sharers(rest);
     while (shared.length) {
       const { key, sharing, titled } = topic(shared);
-      const name = titled ? phrase(key, sharing) : SITES[key] ?? sharing.map((t) => t.words.get(key)).find(Boolean) ?? key;
+      const name = titled ? phrase(key, sharing) : SITES.get(key) ?? sharing.map((t) => t.words.get(key)).find(Boolean) ?? key;
       groups.push({ name: capital(name), ids: sharing.map((t) => t.id) });
       for (const t of sharing) rest.delete(t);
       shared = shared.map(([word, all]) => [word, all.filter((t) => rest.has(t))]).filter(([, all]) => all.length > 1);
