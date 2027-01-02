@@ -249,7 +249,7 @@
 
   // The page you are on moves to a regular tab and the pinned tab goes back to its pinned page.
   const separate = async (tab, node) => {
-    await chrome.tabs.create({ url: tab.url, index: tab.index + 1 });
+    await window.__vm.createBeside({ url: tab.url, index: tab.index + 1 });
     await backToPin(tab, node);
   };
 
@@ -566,7 +566,7 @@
     }
   };
   const openBehind = async (url) => {
-    const made = await chrome.tabs.create({ url, active: false });
+    const made = await window.__vm.createBeside({ url, active: false });
     const data = spacesOf.stamp(made, state.active, made.windowId); // now: the drop looks for it in this space
     return data ? chrome.tabs.update(made.id, { vivExtData: data }) : made;
   };
@@ -579,13 +579,16 @@
   // A stack and a pinned folder are the same group, pinned or not. While one becomes the other the sidebar waits: a
   // render halfway would bind the tabs to the new links by their address, or list them twice.
   let regrouping = false;
+  let regrouped = Promise.resolve(); // settles when the last one is done
   const regroup = async (failed, change) => {
     if (regrouping) return; // the group still shows until it is done: a second click would open its tabs twice
     regrouping = true;
+    const { promise, resolve } = Promise.withResolvers();
+    regrouped = promise;
     try { await change(); } catch (e) {
       console.warn("[vivarc] group:", e);
       toast(failed);
-    } finally { regrouping = false; refresh(true); }
+    } finally { regrouping = false; resolve(); refresh(true); }
   };
   const pinStack = (stack, tabs, parentId, index) => regroup("Could not pin the stack.", async () => {
     const folder = await chrome.bookmarks.create({ parentId, ...(index == null ? {} : { index }), title: stackTitle(tabs) });
@@ -746,6 +749,17 @@
   const ICON_CLOSE = actIcon("M1.5 1.5l9 9M10.5 1.5l-9 9");
   const ICON_MINUS = actIcon("M1.5 6h9");
   const ICON_BACK = actIcon("M4.5 1.5 1.5 4.5l3 3M1.5 4.5H8a2.75 2.75 0 0 1 0 5.5H5.5");
+  const ICON_TIDY = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 5.5 11.4 11l5.6 2-5.6 2-1.9 5.5L7.6 15 2 13l5.6-2zM18 2l1 2.9 3 1.1-3 1.1-1 2.9-1-2.9L14 6l3-1.1zM19 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2L16 18l2.2-.8z"/></svg>`;
+  const ICON_CLEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>`;
+  // An icon on the divider. Its name opens beside it under the pointer (CSS).
+  const dividerButton = (name, label, icon, onClick) => {
+    const b = el("span", name);
+    const ico = el("span");
+    ico.innerHTML = icon;
+    b.append(el("span", "vm-clear-label", label), ico);
+    b.addEventListener("click", onClick);
+    return b;
+  };
   const actionButton = (icon, title, onClick) => {
     const b = el("span", "vm-act");
     b.innerHTML = icon;
@@ -1061,10 +1075,46 @@
     ];
   };
 
+  // In a space Tidy sorted, a new page opens loose and on top: Vivaldi puts it beside the active tab, and in its stack a
+  // moment after it is created. A tab that has to stay beside another is made with createBeside.
+  const beside = new Set(), landing = new Set();
+  let making = Promise.resolve();
+  window.__vm.createBeside = (options) => {
+    const made = chrome.tabs.create(options).then((tab) => { beside.add(tab.id); return tab; });
+    making = made.catch(() => {});
+    return made;
+  };
+  const opensOnTop = (tab) => {
+    if (tab.url && tab.url !== "about:blank") return false; // reopened or duplicated: a new page has no address yet
+    const made = window.__vm.tidy.madeStacks(state.tabs);
+    const from = state.tabs.find((t) => t.id === tab.openerTabId) ?? state.tabs.find((t) => t.active);
+    const stack = stacksOf.groupOf(from);
+    return made.size > 0 && (!stack || made.has(stack)); // a stack of the user's keeps its new pages
+  };
+  const surface = async (id) => {
+    await making;
+    await regrouped;
+    if (beside.has(id)) return;
+    try {
+      const tabs = await chrome.tabs.query({ currentWindow: true });
+      const tab = tabs.find((t) => t.id === id);
+      if (!tab) return;
+      if (stacksOf.groupOf(tab)) {
+        if (!window.__vm.tidy.stray(tab, tabs)) return; // Tidy, or the user, has put it there meanwhile
+        await ungroupTabs([id]);
+      }
+      await chrome.tabs.move(id, { index: -1 });
+    } catch (_) {} // closed meanwhile
+  };
+  chrome.tabs.onUpdated.addListener((id, _change, tab) => {
+    if (!landing.has(id) || !stacksOf.groupOf(tab)) return;
+    landing.delete(id);
+    surface(id);
+  });
   // The new tab goes last. It is not listed while blank, like any other.
   const newTabInStack = async (tabs) => {
     const last = liveTab(tabs.at(-1));
-    const made = await chrome.tabs.create({ active: true });
+    const made = await window.__vm.createBeside({ active: true });
     await vivaldi.tabsPrivate.move({ tabIds: [made.id], target: last.id, workspaceId: spacesOf.of(last) || null,
       tweaks: ["below"], debug: "Vivarc.newTabInStack" });
     refresh(false);
@@ -1560,28 +1610,73 @@
   };
 
   const duplicates = (tabs) => window.__vm.duplicates.extras(tabs, [...state.bound.values()].map((t) => t.id));
-  const closeDuplicateTabs = async () => {
-    // Read again: the tabs may have changed since the last render, or while a menu was open.
+  // Read again: the tabs may have changed since the last render, or while a menu was open.
+  const readTabs = async () => {
     const all = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
-    const extra = duplicates(spacesOf.scope(all, state.workspaces).tabs);
+    return spacesOf.scope(all, state.workspaces).tabs;
+  };
+  const closeDuplicateTabs = async () => {
+    const extra = duplicates(await readTabs());
     if (extra.length && !(await closeTabs(extra.map((t) => t.id)))) return undefined;
     return extra.length;
   };
   window.__vm.closeDuplicateTabs = closeDuplicateTabs;
 
-  window.__vm.tidyTabs = async () => {
-    const groups = stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
-    const byId = new Map(state.tabs.map((t) => [t.id, t]));
-    const done = [];
-    for (const ids of groups) {
-      try { await stackTabs(ids.map((id) => byId.get(id))); done.push(ids); } catch (e) { console.warn("Vivarc: tidy", e); }
+  // Puts those tabs in a stack of that name. One that is there already takes those it lacks: it keeps its look and fold.
+  // A new stack that cannot be named would pass for the user's, so it is undone. made: the tabs that stay in the stacks
+  // Tidy made, by stack. Returns the ids of the whole stack.
+  const stackAs = async (name, members, made) => {
+    const [kept, own] = [...made].find(([, tabs]) => tabs.length > 1 && stacksOf.nameOf(tabs) === name) ?? [null, []];
+    const added = members.filter((t) => !own.includes(t));
+    const ids = added.map((t) => t.id);
+    if (kept && ids.length) {
+      const elsewhere = added.filter((t) => stacksOf.groupOf(t)).map((t) => t.id);
+      if (elsewhere.length) await ungroupTabs(elsewhere);
+      await regroupTabs({ tabIds: ids, target: own.at(-1).id, workspaceId: spacesOf.of(own[0]) || null, tweaks: ["below"], debug: "Vivarc.tidy" });
+    } else if (!kept) {
+      const { group } = await makeStack(members);
+      try { await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: group, groupTitle: name }); } catch (e) {
+        await ungroupTabs(ids);
+        throw e;
+      }
     }
-    return { tabs: done.flat().length, stacks: done.length };
+    for (const id of ids) await writeExt(id, { [window.__vm.tidy.MARK]: name });
+    return [...own.map((t) => t.id), ...ids];
+  };
+  // Each group goes last in turn, the biggest at the end: the list shows the highest index first.
+  window.__vm.tidyTabs = async () => {
+    let done;
+    await regroup("Could not tidy the tabs.", async () => {
+      const tabs = await readTabs();
+      const byId = new Map(tabs.map((t) => [t.id, t]));
+      const { groups, alone } = window.__vm.tidy.plan(tabs, (t) => !isLoose(t));
+      const sorted = new Set([...alone, ...groups.flatMap(({ ids }) => ids)]);
+      const left = alone.filter((id) => stacksOf.groupOf(byId.get(id)));
+      if (left.length) await ungroupTabs(left);
+      const madeStacks = window.__vm.tidy.madeStacks(tabs);
+      const filed = [];
+      let failed = null;
+      for (const { name, ids } of groups.toReversed()) {
+        try {
+          // A tab that is not sorted, in a split view for example, stays in its stack.
+          const staying = tabs.filter((t) => madeStacks.has(stacksOf.groupOf(t)) && (ids.includes(t.id) || !sorted.has(t.id)));
+          const whole = await stackAs(name, ids.map((id) => byId.get(id)), Map.groupBy(staying, stacksOf.groupOf));
+          await chrome.tabs.move(whole, { index: -1 });
+          filed.push(ids);
+        } catch (e) {
+          console.warn("[vivarc] tidy:", e);
+          failed = e;
+        }
+      }
+      if (failed && !filed.length) throw failed;
+      done = { tabs: filed.flat().length, stacks: filed.length };
+    });
+    return done;
   };
 
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
   // and swaps the grid, update pill and space bar around the body. Detaching the body would reset its scroll.
-  // The divider and the New Tab row hold no data (they only call clearTabs, unpin and the command bar), so their
+  // The divider and the New Tab row hold no data (they only call tidyTabs, clearTabs, unpin and the command bar), so their
   // listeners are bound once here.
   let view = null;
   // The indicator only transitions while .vm-sliding is on (an active change between two top-level rows): any other
@@ -1639,9 +1734,11 @@
     const head = zone(), pinned = zone(), tabs = zone();
     tabs.classList.add("vm-zone-tabs");
     const divider = el("div", "vm-divider");
-    const clear = el("span", "vm-clear", "Clear");
-    clear.addEventListener("click", clearTabs);
-    divider.append(clear);
+    const clear = dividerButton("vm-clear", "Clear", ICON_CLEAR, clearTabs);
+    const tidy = dividerButton("vm-clear vm-tidy", "Tidy", ICON_TIDY, (e) => {
+      if (e.detail < 2) window.__vm.commandBar.tidy(); // the second click of a double click would say "Nothing to tidy"
+    });
+    divider.append(tidy, clear);
     dragging.target(divider, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const fresh = el("div", "vm-row vm-newtab");
     fresh.style.paddingLeft = "8px";
@@ -2093,6 +2190,10 @@
         const data = spacesOf.stamp(tab, active, win.id);
         if (data) chrome.tabs.update(tab.id, { vivExtData: data });
       }).catch(() => {});
+      if (tab.windowId !== window.vivaldiWindowId || !opensOnTop(tab)) return;
+      landing.add(tab.id);
+      setTimeout(() => landing.delete(tab.id), 2000);
+      surface(tab.id);
     });
     chrome.tabs.onActivated.addListener(async ({ tabId }) => {
       if (!state.workspaces?.length || window.__vm.switchingSpace) return;

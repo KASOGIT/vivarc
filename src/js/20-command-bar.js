@@ -72,6 +72,11 @@
 
   const toast = (message) => window.dispatchEvent(new CustomEvent("vm-toast", { detail: message }));
   const openPage = (url) => chrome.tabs.create({ url });
+  const tidy = async () => {
+    const done = await window.__vm.tidyTabs?.();
+    if (!done) return;
+    toast(done.stacks ? `Tidied ${done.tabs} tabs into ${done.stacks} ${done.stacks === 1 ? "stack" : "stacks"}` : "Nothing to tidy");
+  };
   const press = (node) => {
     for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
       const Ctor = type.startsWith("pointer") ? PointerEvent : MouseEvent;
@@ -107,7 +112,7 @@
     const others = previous
       ? (await chrome.tabs.query({ currentWindow: true })).filter((t) => t.id !== fresh.id && window.__vm.tilingOf(t)?.id === previous.id)
       : [];
-    const created = await chrome.tabs.create({ active: true, index: fresh.index + 1 });
+    const created = await window.__vm.createBeside({ active: true, index: fresh.index + 1 });
     const id = crypto.randomUUID();
     const write = () => Promise.all([fresh, created].map((t, index) =>
       setExtData(t, { tiling: { id, layout, type: "selection", index } })));
@@ -257,11 +262,7 @@
         ? "Imported 1 Arc space. A workspace with the same name shows it."
         : `Imported ${spaces} Arc spaces. A workspace with the same name shows each one.`);
     } },
-    { label: "Tidy Tabs", words: "tidy organize organise group stack domain", run: async () => {
-      const done = await window.__vm.tidyTabs?.();
-      if (!done) return;
-      toast(done.stacks ? `Tidied ${done.tabs} tabs into ${done.stacks} ${done.stacks === 1 ? "stack" : "stacks"}` : "Nothing to tidy");
-    } },
+    { label: "Tidy Tabs", words: "tidy organize organise group stack domain", run: tidy },
     { label: "Close Duplicate Tabs", words: "duplicates dedupe same twice", run: async () => {
       const closed = await window.__vm.closeDuplicateTabs?.();
       if (closed === undefined) return;
@@ -750,7 +751,7 @@
     return true;
   };
 
-  window.__vm.commandBar = { highlight, footerHints, suggestionRow, splitView, closeSplitView, activeSplitLayout, splitDropSide, splitDropPlan, splitDrop };
+  window.__vm.commandBar = { tidy, highlight, footerHints, suggestionRow, splitView, closeSplitView, activeSplitLayout, splitDropSide, splitDropPlan, splitDrop };
   if (!window.addEventListener || !window.__vm?.onShortcut) return;
 
   window.addEventListener("vm-open-command-bar", () => open(null));

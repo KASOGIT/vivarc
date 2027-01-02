@@ -410,6 +410,7 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #browser #vm-panel .vm-scroll.vm-settling .vm-act { transition: none !important; }
 
 #vm-panel .vm-divider {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -425,15 +426,35 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 }
 #vm-panel .vm-clear {
   order: 2;
-  padding: 2px 8px;
-  border-radius: var(--vm-r-1);
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
   font-weight: 600;
   cursor: pointer;
   opacity: 0.5;
-  transition: opacity var(--vm-dur-1);
+  transition: opacity var(--vm-dur-1), background-color var(--vm-dur-1), padding var(--vm-dur-2) var(--vm-ease-out);
 }
+#vm-panel .vm-clear svg { display: block; width: 14px; height: 14px; }
+/* The name opens to the left, so the icon stays under the pointer. */
+#vm-panel .vm-clear-label {
+  interpolate-size: allow-keywords;
+  width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: width var(--vm-dur-2) var(--vm-ease-out), margin-right var(--vm-dur-2) var(--vm-ease-out), opacity var(--vm-dur-1);
+}
+#vm-panel .vm-clear:hover { padding-left: 10px; }
+#vm-panel .vm-clear:hover .vm-clear-label { width: auto; margin-right: 6px; opacity: 1; }
 #vm-panel .vm-divider:hover .vm-clear { opacity: 0.7; }
-#vm-panel .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
+#vm-panel .vm-divider .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
+#vm-panel .vm-tidy { z-index: 1; margin-right: -6px; }
+/* Clear opens over the place of Tidy, and it closes tabs: that place stays Tidy's, or a pointer that comes from the page
+   to click Tidy would click Clear. Its numbers follow .vm-clear: 26px is the 14px icon and twice 6px of padding, 28px
+   is Clear's 26px and the 2px between them. */
+#vm-panel .vm-tidy::after { content: ""; position: absolute; top: 0; bottom: 0; right: 28px; width: 26px; }
 #vm-panel .vm-newtab { opacity: 0.6; }
 #vm-panel .vm-plus { display: flex; justify-content: center; width: 18px; font-size: 18px; line-height: 1; }
 
