@@ -425,13 +425,28 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 }
 #vm-panel .vm-clear {
   order: 2;
-  padding: 2px 8px;
-  border-radius: var(--vm-r-1);
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
   font-weight: 600;
   cursor: pointer;
   opacity: 0.5;
-  transition: opacity var(--vm-dur-1);
+  transition: opacity var(--vm-dur-1), background-color var(--vm-dur-1), padding var(--vm-dur-2) var(--vm-ease-out);
 }
+#vm-panel .vm-clear svg { display: block; width: 14px; height: 14px; }
+/* The name opens to the left, so the icon stays under the pointer. */
+#vm-panel .vm-clear-label {
+  interpolate-size: allow-keywords;
+  width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: width var(--vm-dur-2) var(--vm-ease-out), margin-right var(--vm-dur-2) var(--vm-ease-out), opacity var(--vm-dur-1);
+}
+#vm-panel .vm-clear:hover { padding-left: 10px; }
+#vm-panel .vm-clear:hover .vm-clear-label { width: auto; margin-right: 6px; opacity: 1; }
 #vm-panel .vm-divider:hover .vm-clear { opacity: 0.7; }
 #vm-panel .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
 #vm-panel .vm-tidy { margin-right: -6px; }

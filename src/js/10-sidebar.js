@@ -749,6 +749,17 @@
   const ICON_CLOSE = actIcon("M1.5 1.5l9 9M10.5 1.5l-9 9");
   const ICON_MINUS = actIcon("M1.5 6h9");
   const ICON_BACK = actIcon("M4.5 1.5 1.5 4.5l3 3M1.5 4.5H8a2.75 2.75 0 0 1 0 5.5H5.5");
+  const ICON_TIDY = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 5.5 11.4 11l5.6 2-5.6 2-1.9 5.5L7.6 15 2 13l5.6-2zM18 2l1 2.9 3 1.1-3 1.1-1 2.9-1-2.9L14 6l3-1.1zM19 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2L16 18l2.2-.8z"/></svg>`;
+  const ICON_CLEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></svg>`;
+  // An icon on the divider. Its name opens beside it under the pointer (CSS).
+  const dividerButton = (name, label, icon, onClick) => {
+    const b = el("span", name);
+    const ico = el("span", "vm-clear-ico");
+    ico.innerHTML = icon;
+    b.append(el("span", "vm-clear-label", label), ico);
+    b.addEventListener("click", onClick);
+    return b;
+  };
   const actionButton = (icon, title, onClick) => {
     const b = el("span", "vm-act");
     b.innerHTML = icon;
@@ -1724,14 +1735,9 @@
     const head = zone(), pinned = zone(), tabs = zone();
     tabs.classList.add("vm-zone-tabs");
     const divider = el("div", "vm-divider");
-    const clear = el("span", "vm-clear", "Clear");
-    clear.addEventListener("click", clearTabs);
-    // Shown while it has something to group (render).
-    const tidy = el("span", "vm-clear vm-tidy", "Tidy");
-    tidy.title = "Stack tabs by topic";
-    tidy.addEventListener("click", async () => {
-      tidy.hidden = true; // at once, or the second click of a double click would say "Nothing to tidy"
-      await window.__vm.commandBar.tidy();
+    const clear = dividerButton("vm-clear", "Clear", ICON_CLEAR, clearTabs);
+    const tidy = dividerButton("vm-clear vm-tidy", "Tidy", ICON_TIDY, (e) => {
+      if (e.detail < 2) window.__vm.commandBar.tidy(); // the second click of a double click would say "Nothing to tidy"
     });
     divider.append(tidy, clear);
     dragging.target(divider, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
@@ -1744,7 +1750,7 @@
     indicator.setAttribute("aria-hidden", "true");
     indicator.addEventListener("transitionend", (e) => { if (e.propertyName === "top") stopSliding(); });
     body.append(head, pinned, divider, fresh, tabs, indicator);
-    return { body, head, pinned, tabs, tidy, indicator, active: activePill(body), grid: null, pill: null, bar: null };
+    return { body, head, pinned, tabs, indicator, active: activePill(body), grid: null, pill: null, bar: null };
   };
   const swapNode = (old, next, place) => {
     if (old && next) old.replaceWith(next);
@@ -1870,7 +1876,6 @@
     for (const { dataset } of groupsUnder) inPlace(dataset.nodeId)?.parentNode.classList.add("vm-hovered"); // as for a stack, see syncTabs
     if (focused) inPlace(focused)?.focus({ preventScroll: true });
     paintPinned();
-    view.tidy.hidden = !tidyPlan(state.tabs).groups.length;
     syncTabs(reset, ops, next, built);
     syncFolds(reset, entries.filter((entry) => entry.type === "stack"));
     view.grid = swapNode(view.grid, grid, (node) => panel.insertBefore(node, view.body));
