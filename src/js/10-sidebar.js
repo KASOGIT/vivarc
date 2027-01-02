@@ -754,7 +754,7 @@
   // An icon on the divider. Its name opens beside it under the pointer (CSS).
   const dividerButton = (name, label, icon, onClick) => {
     const b = el("span", name);
-    const ico = el("span", "vm-clear-ico");
+    const ico = el("span");
     ico.innerHTML = icon;
     b.append(el("span", "vm-clear-label", label), ico);
     b.addEventListener("click", onClick);
@@ -1622,7 +1622,6 @@
   };
   window.__vm.closeDuplicateTabs = closeDuplicateTabs;
 
-  const tidyPlan = (tabs) => window.__vm.tidy.plan(tabs, (t) => !isLoose(t));
   // Puts those tabs in a stack of that name. One that is there already takes those it lacks: it keeps its look and fold.
   // A new stack that cannot be named would pass for the user's, so it is undone. made: the tabs that stay in the stacks
   // Tidy made, by stack. Returns the ids of the whole stack.
@@ -1650,7 +1649,7 @@
     await regroup("Could not tidy the tabs.", async () => {
       const tabs = await readTabs();
       const byId = new Map(tabs.map((t) => [t.id, t]));
-      const { groups, alone } = tidyPlan(tabs);
+      const { groups, alone } = window.__vm.tidy.plan(tabs, (t) => !isLoose(t));
       const sorted = new Set([...alone, ...groups.flatMap(({ ids }) => ids)]);
       const left = alone.filter((id) => stacksOf.groupOf(byId.get(id)));
       if (left.length) await ungroupTabs(left);

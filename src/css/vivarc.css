@@ -410,6 +410,7 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #browser #vm-panel .vm-scroll.vm-settling .vm-act { transition: none !important; }
 
 #vm-panel .vm-divider {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -449,7 +450,10 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #vm-panel .vm-clear:hover .vm-clear-label { width: auto; margin-right: 6px; opacity: 1; }
 #vm-panel .vm-divider:hover .vm-clear { opacity: 0.7; }
 #vm-panel .vm-divider .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
-#vm-panel .vm-tidy { margin-right: -6px; }
+#vm-panel .vm-tidy { z-index: 1; margin-right: -6px; }
+/* Clear opens over the place of Tidy, and it closes tabs: that place stays Tidy's, or a pointer that comes from the page
+   to click Tidy would click Clear. */
+#vm-panel .vm-tidy::after { content: ""; position: absolute; top: 0; bottom: 0; right: 28px; width: 26px; }
 #vm-panel .vm-newtab { opacity: 0.6; }
 #vm-panel .vm-plus { display: flex; justify-content: center; width: 18px; font-size: 18px; line-height: 1; }
 
