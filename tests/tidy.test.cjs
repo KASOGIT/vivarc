@@ -83,6 +83,11 @@ test('pins, pinned tabs, split views and stacks of yours are left alone', () => 
     a('Fox', mine), a('Gnu', mine), a('Hen'), a('Ibis')), [9]), [['Wikipedia', [1, 8]]]);
 });
 
+test('a tab with no address yet is not put in Other', () => {
+  assert.deepEqual(groups(tabsOf(['Cats - Wikipedia', 'https://en.wikipedia.org/wiki/Cats'], ['Dogs - Wikipedia', 'https://en.wikipedia.org/wiki/Dogs'],
+    ['', ''], ['Xylophone', 'https://x.example/'])), [['Wikipedia', [1, 2]]]);
+});
+
 test('the tabs are listed in index order, whatever the order they come in', () => {
   const tabs = tabsOf(['Cats - Wikipedia', 'https://en.wikipedia.org/wiki/Cats'], ['Dogs - Wikipedia', 'https://en.wikipedia.org/wiki/Dogs'], ['Cows - Wikipedia', 'https://en.wikipedia.org/wiki/Cows']);
   assert.deepEqual(groups([tabs[2], tabs[0], tabs[1]]), [['Wikipedia', [1, 2, 3]]]);

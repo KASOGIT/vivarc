@@ -51,6 +51,7 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
   let leave = null;
   const answers = new Set();
   const updated = new Set(), created = new Set();
+  let made = 0;
   const ext = (id, change) => { const t = tabs.find((x) => x.id === id); t.vivExtData = JSON.stringify({ ...JSON.parse(t.vivExtData), ...change }); };
   const insert = (id, url, where) => {
     tabs.splice(where, 0, { id, windowId: 1, url, title: String(id), vivExtData: '{}' });
@@ -121,7 +122,7 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
       if (refuses) return { success: false, message: 'refused' };
       if (tweaks.includes('ungroup')) { tabIds.forEach((id) => ext(id, { group: undefined, fixedGroupTitle: undefined })); return { success: true }; }
       stacked.push(plain(tabIds));
-      const group = `made${stacked.length}`;
+      const group = `made${made += 1}`;
       await flush();
       tabIds.forEach((id) => ext(id, { group, fixedGroupTitle: undefined }));
       return { success: true, group };
@@ -137,7 +138,7 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
     config: { spaceFolderTitle: 'Vivarc' }, ready: Promise.resolve(true),
     store: { get: async (_key, fallback) => fallback, set: async () => {} },
     settings: loose({ get: (key) => key === 'closeAwayPin' }), peek: loose({ withoutPeekTabs: (list) => list, creatingTab: () => false, isPeekTab: () => false }), routes: loose({ external: () => false }), tilingOf: () => null,
-    dragEngine: () => loose({ active: () => false }),
+    dragEngine: () => loose({ active: () => false }), switchingSpace: false,
     ...(platform ? { platform } : {}),
   });
   const context = vm.createContext({
@@ -184,12 +185,13 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
     closeTabs: (ids) => window.__vm.closeTabs(ids),
     closeDuplicates: () => window.__vm.closeDuplicateTabs(),
     // Vivaldi opens a page beside the active tab, and says a moment later that it is in the same stack.
-    openPage: async (id, url) => {
-      const at = tabs.findIndex((t) => t.active), { group } = JSON.parse(tabs[at].vivExtData);
+    // A tab that is reopened or duplicated has its address from the start, a new page does not.
+    openPage: async (id, url, { reopened } = {}) => {
+      const at = tabs.findIndex((t) => t.active), { group, fixedGroupTitle } = JSON.parse(tabs[at].vivExtData);
       insert(id, url, at + 1);
-      for (const fn of [...created]) fn(plain(tabs[at + 1]));
+      for (const fn of [...created]) fn({ ...plain(tabs[at + 1]), ...(!reopened && { url: '', pendingUrl: url }) });
       await Promise.resolve();
-      if (group) ext(id, { group });
+      if (group) ext(id, { group, fixedGroupTitle });
       for (const fn of [...updated]) fn(id, {}, plain(tabs.find((t) => t.id === id)));
       for (let i = 0; i < 20; i += 1) await flush();
       await settle();
@@ -533,10 +535,24 @@ test('in a tidied space a new page opens on top, out of the stacks', async () =>
   assert.equal(ui.topToBottom()[0], 10);
 });
 
+test('a tab you reopen or duplicate stays where Vivaldi puts it', async () => {
+  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example')]);
+  await ui.click(ui.tidy());
+  await ui.settle();
+  await ui.openPage(9, 'https://a.example/9', { reopened: true });
+  assert.deepEqual(ui.stacks(), { A: [1, 9, 2] });
+});
+
 test('a new page stays in a stack you made, or beside its tab when nothing is tidied', async () => {
   const stacked = await sidebar([at(1, 'a.example', { active: true, group: 'g' }), at(2, 'b.example', { group: 'g' }), at(3, 'c.example')]);
   await stacked.openPage(9, 'https://new.test/');
   assert.deepEqual(stacked.stacks(), { '': [1, 9, 2] });
+  const both = await sidebar([at(1, 'a.example', { active: true, group: 'g' }), at(2, 'b.example', { group: 'g' }), at(3, 'c.example'), at(4, 'c.example')]);
+  await both.click(both.tidy());
+  await both.settle();
+  await both.openPage(9, 'https://new.test/');
+  assert.deepEqual(both.stacks(), { '': [1, 9, 2], C: [3, 4] });
+  assert.deepEqual(both.left(), [1, 9, 2, 3, 4]);
   const bare = await sidebar([at(1, 'a.example', { active: true }), at(2, 'b.example')]);
   await bare.openPage(9, 'https://new.test/');
   assert.deepEqual(bare.left(), [1, 9, 2]);
