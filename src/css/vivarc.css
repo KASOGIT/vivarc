@@ -448,7 +448,7 @@ html:not(.vm-dragging) #vm-panel .vm-active-pill.vm-shown { opacity: 1; pointer-
 #vm-panel .vm-clear:hover { padding-left: 10px; }
 #vm-panel .vm-clear:hover .vm-clear-label { width: auto; margin-right: 6px; opacity: 1; }
 #vm-panel .vm-divider:hover .vm-clear { opacity: 0.7; }
-#vm-panel .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
+#vm-panel .vm-divider .vm-clear:hover { opacity: 1; background-color: var(--vm-fill-2); }
 #vm-panel .vm-tidy { margin-right: -6px; }
 #vm-panel .vm-newtab { opacity: 0.6; }
 #vm-panel .vm-plus { display: flex; justify-content: center; width: 18px; font-size: 18px; line-height: 1; }
