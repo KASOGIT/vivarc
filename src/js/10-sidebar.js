@@ -1613,10 +1613,10 @@
 
   const tidyPlan = (tabs) => window.__vm.tidy.plan(tabs, (t) => !isLoose(t));
   // Puts those tabs in a stack of that name. One that is there already takes those it lacks: it keeps its look and fold.
-  // A new stack that cannot be named would pass for the user's, so it is undone. Returns the stack it kept, if any.
-  const stackAs = async (name, members) => {
-    const [kept, own] = [...Map.groupBy(members, stacksOf.groupOf)]
-      .find(([id, tabs]) => id && tabs.length > 1 && stacksOf.nameOf(tabs) === name) ?? [null, []];
+  // A new stack that cannot be named would pass for the user's, so it is undone. made: the tabs that stay in the stacks
+  // Tidy made, by stack. Returns the ids of the whole stack.
+  const stackAs = async (name, members, made) => {
+    const [kept, own] = [...made].find(([, tabs]) => tabs.length > 1 && stacksOf.nameOf(tabs) === name) ?? [null, []];
     const added = members.filter((t) => !own.includes(t));
     const ids = added.map((t) => t.id);
     if (kept && ids.length) {
@@ -1631,7 +1631,7 @@
       }
     }
     for (const id of ids) await writeExt(id, { [window.__vm.tidy.MARK]: name });
-    return kept;
+    return [...own.map((t) => t.id), ...ids];
   };
   // Each group goes last in turn, the biggest at the end: the list shows the highest index first.
   window.__vm.tidyTabs = async () => {
@@ -1643,13 +1643,14 @@
       const sorted = new Set([...alone, ...groups.flatMap(({ ids }) => ids)]);
       const left = alone.filter((id) => stacksOf.groupOf(byId.get(id)));
       if (left.length) await ungroupTabs(left);
+      const madeStacks = window.__vm.tidy.madeStacks(tabs);
       const filed = [];
       let failed = null;
       for (const { name, ids } of groups.toReversed()) {
         try {
-          const kept = await stackAs(name, ids.map((id) => byId.get(id)));
-          // A tab in a split view is not sorted, but its stack moves as a whole.
-          const whole = kept ? tabs.filter((t) => ids.includes(t.id) || (stacksOf.groupOf(t) === kept && !sorted.has(t.id))).map((t) => t.id) : ids;
+          // A tab that is not sorted, in a split view for example, stays in its stack.
+          const staying = tabs.filter((t) => madeStacks.has(stacksOf.groupOf(t)) && (ids.includes(t.id) || !sorted.has(t.id)));
+          const whole = await stackAs(name, ids.map((id) => byId.get(id)), Map.groupBy(staying, stacksOf.groupOf));
           await chrome.tabs.move(whole, { index: -1 });
           filed.push(ids);
         } catch (e) {
