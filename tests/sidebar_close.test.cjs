@@ -172,15 +172,16 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false, ref
   for (let i = 0; i < 50 && !shown().length; i += 1) { timers.splice(0).forEach((fn) => fn?.()); await flush(); }
   assert.ok(shown().length, 'the sidebar was rendered');
   const row = (id) => shown().findLast((n) => (id === 'pin' ? n.dataset.nodeId === PINNED.id : n.dataset.tabId === String(id)));
-  const click = async (button) => {
-    for (const fn of button.listeners.click) fn({ target: button, stopPropagation() {}, preventDefault() {} });
+  const click = async (button, { detail = 1 } = {}) => {
+    for (const fn of button.listeners.click) fn({ target: button, detail, stopPropagation() {}, preventDefault() {} });
     for (let i = 0; i < 10; i += 1) await flush();
   };
   const settle = async () => { for (let i = 0; i < 10; i += 1) { timers.splice(0).forEach((fn) => fn?.()); await flush(); } };
   const tidy = () => nodes.find((n) => has(n, 'vm-tidy') && !n.hidden);
+  const clear = () => nodes.find((n) => has(n, 'vm-clear') && !has(n, 'vm-tidy'));
   const buttons = (node) => node.children.filter((n) => has(n, 'vm-act'));
   return {
-    row, click, buttons, woken, vivaldiClosed, settle, tidy, toasts, stacked,
+    row, click, buttons, woken, vivaldiClosed, settle, tidy, clear, toasts, stacked,
     answer: async (id, leaves) => {
       for (const fn of [...answers]) fn(1, id, leaves);
       if (leaves) leave();
@@ -447,7 +448,7 @@ for (const [platform, key, other] of [['mac', 'metaKey', 'ctrlKey'], ['win', 'ct
   });
 }
 
-// "Tidy" beside "Clear": shown only while a site has two loose tabs or more in the space.
+// "Tidy" beside "Clear": always there, like it. A click with nothing to sort says so.
 const at = (id, host, more) => ({ id, url: `https://${host}/${id}`, ...more });
 for (const [what, open, options] of [
   ['one tab', [at(1, 'a.example')]],
@@ -458,25 +459,34 @@ for (const [what, open, options] of [
     { spaces: [{ id: 5, name: 'Work', emoji: '' }, { id: 6, name: 'Home', emoji: '' }] }],
   ['two pages that are not on the web', [{ id: 1, url: 'vivaldi://settings/' }, { id: 2, url: 'vivaldi://settings/tabs' }]],
 ]) {
-  test(`no Tidy button with ${what}`, async () => {
-    assert.equal((await sidebar(open, options)).tidy(), undefined);
+  test(`Tidy has nothing to do with ${what}, and says so`, async () => {
+    const ui = await sidebar(open, options);
+    await ui.click(ui.tidy());
+    await ui.settle();
+    assert.deepEqual(ui.stacked, []);
+    assert.deepEqual(ui.toasts, ['Nothing to tidy']);
+    assert.ok(ui.tidy(), 'the button is still there');
   });
 }
 
-test('two loose tabs of a site, whatever the subdomain, bring the Tidy button', async () => {
-  const ui = await sidebar([at(1, 'a.example'), at(2, 'b.example'), at(3, 'www.a.example')]);
-  assert.equal(ui.tidy()?.textContent, 'Tidy');
+test('Tidy and Clear are icons with their name beside them', async () => {
+  const ui = await sidebar([at(1, 'a.example')]);
+  for (const [button, name] of [[ui.tidy(), 'Tidy'], [ui.clear(), 'Clear']]) {
+    const [label, icon] = button.children;
+    assert.equal(label.textContent, name);
+    assert.match(icon.innerHTML, /^<svg /);
+  }
 });
 
-test('the Tidy button stacks the tabs with their names, the biggest on top, says so and goes away', async () => {
+test('the Tidy button stacks the tabs with their names, the biggest on top, says so and stays there', async () => {
   const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'b.example'), at(3, 'a.example'), at(4, 'c.example'), at(5, 'b.example'), at(6, 'a.example')]);
-  assert.ok(ui.tidy(), 'the button is shown');
-  await ui.click(ui.tidy());
+  const button = ui.tidy();
+  await ui.click(button);
   await ui.settle();
   assert.deepEqual(ui.stacks(), { A: [1, 3, 6], B: [2, 5] });
   assert.deepEqual(ui.topToBottom(), [6, 3, 1, 5, 2, 4]);
   assert.deepEqual(ui.toasts, ['Tidied 5 tabs into 2 stacks']);
-  assert.equal(ui.tidy(), undefined);
+  assert.equal(ui.tidy(), button);
   assert.equal(ui.active(), 1);
 });
 
@@ -484,7 +494,9 @@ test('a double click on Tidy tidies once', async () => {
   const ui = await sidebar([at(1, 'a.example'), at(2, 'a.example'), at(3, 'b.example'), at(4, 'b.example')]);
   const button = ui.tidy();
   assert.ok(button, 'the button is shown');
-  await Promise.all([ui.click(button), ui.click(button)]);
+  await ui.click(button);
+  await ui.settle();
+  await ui.click(button, { detail: 2 }); // the second click of a double click
   await ui.settle();
   assert.deepEqual(ui.stacked, [[3, 4], [1, 2]]);
   assert.deepEqual(ui.toasts, ['Tidied 4 tabs into 2 stacks']);
@@ -499,14 +511,14 @@ test('a second click before the sidebar has read the tabs again stacks nothing t
   assert.deepEqual(ui.stacked, [[3, 4], [1, 2]]);
 });
 
-test('the Tidy button goes as soon as it is clicked, and comes back when Vivaldi refuses the stack', async () => {
+test('the Tidy button is there during its run, and after Vivaldi refuses the stack', async () => {
   for (const refuses of [false, true]) {
     const ui = await sidebar([at(1, 'a.example'), at(2, 'a.example')], { refuses });
     const clicked = ui.click(ui.tidy());
-    assert.equal(ui.tidy(), undefined);
+    assert.ok(ui.tidy());
     await clicked;
     await ui.settle();
-    assert.equal(!!ui.tidy(), refuses);
+    assert.ok(ui.tidy());
     assert.deepEqual(ui.toasts, [refuses ? 'Could not tidy the tabs.' : 'Tidied 2 tabs into 1 stack']);
   }
 });
@@ -517,16 +529,6 @@ test('Tidy Tabs in the command bar waits for the button\'s run', async () => {
   await ui.settle();
   assert.deepEqual(ui.stacked, [[3, 4], [1, 2]]);
   assert.deepEqual(ui.toasts, ['Tidied 4 tabs into 2 stacks']);
-});
-
-test('the Tidy button goes when a tab leaves the site, and comes back with it', async () => {
-  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example')]);
-  const button = ui.tidy();
-  assert.ok(button, 'the button is shown');
-  await ui.browse(2, 'https://c.example/');
-  assert.equal(ui.tidy(), undefined);
-  await ui.browse(2, 'https://a.example/again');
-  assert.equal(ui.tidy(), button, 'the same button is back');
 });
 
 test('a new tab is filed by the next Tidy in the stack that is there, which keeps its look and fold', async () => {
