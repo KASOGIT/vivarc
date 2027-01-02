@@ -478,6 +478,13 @@ test('Tidy and Clear are icons with their name beside them', async () => {
   }
 });
 
+test('the Clear button closes the open tabs and keeps the one of a pin', async () => {
+  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'b.example'), { id: 8, pin: true, url: PINNED.url }]);
+  await ui.click(ui.clear());
+  await ui.settle();
+  assert.deepEqual(ui.left(), [8]);
+});
+
 test('the Tidy button stacks the tabs with their names, the biggest on top, says so and stays there', async () => {
   const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'b.example'), at(3, 'a.example'), at(4, 'c.example'), at(5, 'b.example'), at(6, 'a.example')]);
   const button = ui.tidy();
