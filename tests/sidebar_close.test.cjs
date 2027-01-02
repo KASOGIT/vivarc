@@ -622,3 +622,15 @@ test('in a tidied space a tab made beside another stays there: split view, New T
   await pin.menu(pin.row('pin'), 'Separate From Pinned Tab');
   assert.equal(pin.left().indexOf('new'), pin.left().indexOf(8) + 1);
 });
+
+test('a stack with a split view in it takes the new tabs, rather than a second one of that name', async () => {
+  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example')]);
+  await ui.click(ui.tidy());
+  await ui.split(1);
+  await ui.openPage(8, 'https://a.example/8');
+  await ui.openPage(9, 'https://a.example/9');
+  await ui.click(ui.tidy());
+  await ui.settle();
+  assert.deepEqual(ui.stacks(), { A: [1, 'new', 2, 8, 9] });
+  assert.equal(new Set([1, 2, 8, 9].map(ui.groupOf)).size, 1);
+});
