@@ -1560,24 +1560,33 @@
   };
 
   const duplicates = (tabs) => window.__vm.duplicates.extras(tabs, [...state.bound.values()].map((t) => t.id));
-  const closeDuplicateTabs = async () => {
-    // Read again: the tabs may have changed since the last render, or while a menu was open.
+  // Read again: the tabs may have changed since the last render, or while a menu was open.
+  const readTabs = async () => {
     const all = window.__vm.peek.withoutPeekTabs(await chrome.tabs.query({ currentWindow: true }));
-    const extra = duplicates(spacesOf.scope(all, state.workspaces).tabs);
+    return spacesOf.scope(all, state.workspaces).tabs;
+  };
+  const closeDuplicateTabs = async () => {
+    const extra = duplicates(await readTabs());
     if (extra.length && !(await closeTabs(extra.map((t) => t.id)))) return undefined;
     return extra.length;
   };
   window.__vm.closeDuplicateTabs = closeDuplicateTabs;
 
-  const tidyGroups = () => stacksOf.tidyPlan(state.tabs, (t) => !isLoose(t));
+  const tidyGroups = (tabs) => stacksOf.tidyPlan(tabs, (t) => !isLoose(t));
+  // One run at a time: a second one would stack the same tabs again.
+  let tidying = false;
   window.__vm.tidyTabs = async () => {
-    const groups = tidyGroups();
-    const byId = new Map(state.tabs.map((t) => [t.id, t]));
-    const done = [];
-    for (const ids of groups) {
-      try { await stackTabs(ids.map((id) => byId.get(id))); done.push(ids); } catch (e) { console.warn("Vivarc: tidy", e); }
-    }
-    return { tabs: done.flat().length, stacks: done.length };
+    if (tidying) return undefined;
+    tidying = true;
+    try {
+      const tabs = await readTabs();
+      const byId = new Map(tabs.map((t) => [t.id, t]));
+      const done = [];
+      for (const ids of tidyGroups(tabs)) {
+        try { await stackTabs(ids.map((id) => byId.get(id))); done.push(ids); } catch (e) { console.warn("Vivarc: tidy", e); }
+      }
+      return { tabs: done.flat().length, stacks: done.length };
+    } finally { tidying = false; }
   };
 
   // The scroll body and its zones are built once and kept: a render only refills the head, pinned and tabs zones
@@ -1642,15 +1651,10 @@
     const divider = el("div", "vm-divider");
     const clear = el("span", "vm-clear", "Clear");
     clear.addEventListener("click", clearTabs);
-    // Shown while it has something to group (render). A second click waits for the first: it would stack the same tabs again.
+    // Shown while it has something to group (render).
     const tidy = el("span", "vm-clear vm-tidy", "Tidy");
     tidy.title = "Stack tabs of the same site";
-    let tidying = false;
-    tidy.addEventListener("click", async () => {
-      if (tidying) return;
-      tidying = true;
-      try { await window.__vm.commandBar.tidy(); } finally { tidying = false; }
-    });
+    tidy.addEventListener("click", () => window.__vm.commandBar.tidy());
     divider.append(tidy, clear);
     dragging.target(divider, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const fresh = el("div", "vm-row vm-newtab");
@@ -1788,7 +1792,7 @@
     for (const { dataset } of groupsUnder) inPlace(dataset.nodeId)?.parentNode.classList.add("vm-hovered"); // as for a stack, see syncTabs
     if (focused) inPlace(focused)?.focus({ preventScroll: true });
     paintPinned();
-    view.tidy.hidden = !tidyGroups().length;
+    view.tidy.hidden = !tidyGroups(state.tabs).length;
     syncTabs(reset, ops, next, built);
     syncFolds(reset, entries.filter((entry) => entry.type === "stack"));
     view.grid = swapNode(view.grid, grid, (node) => panel.insertBefore(node, view.body));
