@@ -50,6 +50,14 @@ test('with no word in common the site gives the name', () => {
   assert.deepEqual(groups(tabsOf(['Cats', 'https://news.example.co.uk/1'], ['Dogs', 'https://example.co.uk/2'])), [['Example', [1, 2]]]);
 });
 
+test('the site is the name before the suffix, not the subdomain', () => {
+  const two = (a, b) => groups(tabsOf(['Cats', `https://${a}/1`], ['Dogs', `https://${b}/2`]));
+  assert.deepEqual(two('app.hey.co', 'app.cal.co'), []);
+  assert.deepEqual(two('docs.x.ai', 'docs.z.ai'), []);
+  assert.deepEqual(two('mail.sfr.fr', 'www.sfr.fr'), [['Sfr', [1, 2]]]);
+  assert.deepEqual(two('constructor.com', 'docs.constructor.com'), [['Constructor', [1, 2]]]);
+});
+
 test('a repository owner splits a site, the rest of it stays together', () => {
   assert.deepEqual(groups(tabsOf(
     pr('KASOGIT', 'vivarc', 1, 'One'), pr('KASOGIT', 'vivarc', 2, 'Two'), pr('KASOGIT', 'vivarc', 3, 'Three'),
@@ -85,7 +93,7 @@ test('pins, pinned tabs, split views and stacks of yours are left alone', () => 
 
 test('a tab with no address yet is not put in Other', () => {
   assert.deepEqual(groups(tabsOf(['Cats - Wikipedia', 'https://en.wikipedia.org/wiki/Cats'], ['Dogs - Wikipedia', 'https://en.wikipedia.org/wiki/Dogs'],
-    ['', ''], ['Xylophone', 'https://x.example/'])), [['Wikipedia', [1, 2]]]);
+    ['', ''], ['about:blank', 'about:blank'], ['Xylophone', 'https://x.example/'])), [['Wikipedia', [1, 2]]]);
 });
 
 test('the tabs are listed in index order, whatever the order they come in', () => {

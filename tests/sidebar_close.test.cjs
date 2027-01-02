@@ -30,7 +30,8 @@ const PINNED = { id: '3', parentId: '2', index: 0, title: 'Docs', url: 'https://
 // The sidebar over a small browser. open: its tabs, {id, accessed, active, asleep, pin, url}; pin: the tab is the one of
 // the pinned link. Closing the active tab gives the focus to its neighbour, as Chromium does, and a tab that gets the
 // focus wakes up. group: the id of the stack the tab is in.
-async function sidebar(open, { spaces = [], asks, platform, refuses = false } = {}) {
+async function sidebar(open, { spaces = [], asks, platform, refuses = false, refusesName } = {}) {
+  const named = !!refusesName;
   const nodes = [], timers = [], events = [], toasts = [], stacked = [], woken = [];
   const element = () => {
     const own = {
@@ -74,10 +75,15 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
       onUpdated: { addListener: (fn) => updated.add(fn), removeListener: (fn) => updated.delete(fn) },
       query: async () => plain(tabs), get: async (id) => plain(tabs.find((t) => t.id === id)),
       update: async (id, change) => { if (change.vivExtData) ext(id, JSON.parse(change.vivExtData)); if (change.url) tabs.find((t) => t.id === id).url = change.url; if (change.active) focus(id); },
-      create: async () => {
-        const id = 'new';
-        tabs.push({ id, index: tabs.length, windowId: 1, url: 'chrome://newtab/', title: '', vivExtData: tabs.find((t) => t.active).vivExtData });
-        focus(id);
+      create: async ({ url = 'chrome://newtab/', active = true, index } = {}) => {
+        await Promise.resolve(); // no event comes before create has returned
+        const id = 'new', { workspaceId, group, fixedGroupTitle } = JSON.parse(tabs.find((t) => t.active).vivExtData);
+        insert(id, url, index ?? (group ? tabs.findIndex((t) => t.active) + 1 : tabs.length));
+        if (active) focus(id);
+        for (const fn of [...created]) fn({ ...plain(tabs.find((t) => t.id === id)), url: '', pendingUrl: url });
+        await Promise.resolve();
+        ext(id, { workspaceId, group, fixedGroupTitle });
+        for (const fn of [...updated]) fn(id, {}, plain(tabs.find((t) => t.id === id)));
         return { id };
       },
       remove: async (ids) => {
@@ -117,10 +123,16 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
   const page = (id) => { const { active, pinned, windowId } = tabs.find((t) => t.id === id); return { id, active, pinned, windowId }; };
   const vivaldi = loose({ prefs: loose({ get: async () => ({ value: plain(spaces) }) }),
     tabsPrivate: loose({ setGroupProperties: async ({ groupExtId, groupTitle }) => {
+      if (groupTitle === refusesName) { refusesName = undefined; throw new Error('refused'); }
       for (const t of tabs) if (JSON.parse(t.vivExtData).group === groupExtId) ext(t.id, { fixedGroupTitle: groupTitle });
-    }, move: async ({ tabIds, tweaks }) => {
+    }, move: async ({ tabIds, target, tweaks }) => {
       if (refuses) return { success: false, message: 'refused' };
       if (tweaks.includes('ungroup')) { tabIds.forEach((id) => ext(id, { group: undefined, fixedGroupTitle: undefined })); return { success: true }; }
+      if (!tweaks.includes('create-new-group')) {
+        const { group, fixedGroupTitle } = JSON.parse(tabs.find((t) => t.id === target).vivExtData);
+        tabIds.forEach((id) => ext(id, { group, fixedGroupTitle }));
+        return { success: true };
+      }
       stacked.push(plain(tabIds));
       const group = `made${made += 1}`;
       await flush();
@@ -142,7 +154,7 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
     ...(platform ? { platform } : {}),
   });
   const context = vm.createContext({
-    window, chrome, vivaldi, URL, console: { log() {}, warn: (...args) => { if (!refuses) throw new Error(args.join(' ')); } },
+    window, chrome, vivaldi, URL, crypto, console: { log() {}, warn: (...args) => { if (!refuses && !named) throw new Error(args.join(' ')); } },
     document: loose({ createElement: element, querySelector: (s) => (s.startsWith('#tabs-container') ? container : null), readyState: 'complete', body: element() }),
     setTimeout: (fn) => timers.push(fn), clearTimeout: (id) => { delete timers[id - 1]; }, setInterval() {}, requestAnimationFrame() {},
     MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} }, BroadcastChannel: class { postMessage() {} },
@@ -196,6 +208,14 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false } = 
       for (let i = 0; i < 20; i += 1) await flush();
       await settle();
     },
+    split: async (id) => { await window.__vm.commandBar.splitView(tabs.find((t) => t.id === id)); await settle(); },
+    menu: async (node, label) => {
+      for (const fn of node.listeners.contextmenu) fn({ target: node, stopPropagation() {}, preventDefault() {} });
+      await click(nodes.findLast((n) => n.textContent === label));
+      await settle();
+    },
+    head: (name) => nodes.findLast((n) => n.listeners.contextmenu && n.children.some((c) => c.textContent === name)),
+    groupOf: (id) => JSON.parse(tabs.find((t) => t.id === id).vivExtData).group,
     stacks: () => {
       const all = {};
       for (const t of tabs) { const e = JSON.parse(t.vivExtData); if (e.group) (all[e.fixedGroupTitle ?? ''] ||= []).push(t.id); }
@@ -508,7 +528,7 @@ test('the Tidy button goes when a tab leaves the site, and comes back with it', 
   assert.equal(ui.tidy(), button, 'the same button is back');
 });
 
-test('a new tab is filed by the next Tidy, which makes only the stacks that change', async () => {
+test('a new tab is filed by the next Tidy in the stack that is there, which keeps its look and fold', async () => {
   const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example'), at(4, 'b.example'), at(5, 'c.example'), at(6, 'd.example')]);
   await ui.click(ui.tidy());
   await ui.settle();
@@ -516,10 +536,12 @@ test('a new tab is filed by the next Tidy, which makes only the stacks that chan
   assert.deepEqual(ui.topToBottom(), [2, 1, 4, 3, 6, 5]);
   await ui.openPage(7, 'https://b.example/7');
   ui.stacked.length = 0;
+  const kept = ui.groupOf(3);
   await ui.click(ui.tidy());
   await ui.settle();
   assert.deepEqual(ui.stacks(), { Other: [5, 6], A: [1, 2], B: [3, 4, 7] });
-  assert.deepEqual(ui.stacked, [[3, 4, 7]]);
+  assert.deepEqual(ui.stacked, []);
+  assert.equal(ui.groupOf(7), kept);
   assert.deepEqual(ui.topToBottom(), [7, 4, 3, 2, 1, 6, 5]);
 });
 
@@ -556,4 +578,47 @@ test('a new page stays in a stack you made, or beside its tab when nothing is ti
   const bare = await sidebar([at(1, 'a.example', { active: true }), at(2, 'b.example')]);
   await bare.openPage(9, 'https://new.test/');
   assert.deepEqual(bare.left(), [1, 9, 2]);
+});
+
+test('a page opened while Tidy runs ends on top too', async () => {
+  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example'), at(4, 'b.example')]);
+  await ui.click(ui.tidy());
+  await ui.settle();
+  await ui.openPage(5, 'https://b.example/5');
+  const run = ui.tidyTabs();
+  await ui.openPage(9, 'https://new.test/');
+  await run;
+  await ui.settle();
+  assert.equal(ui.topToBottom()[0], 9);
+  assert.equal(ui.groupOf(9), undefined);
+});
+
+test('a stack that cannot be named is undone, and the others are made', async () => {
+  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'a.example'), at(4, 'b.example'), at(5, 'b.example')], { refusesName: 'B' });
+  await ui.click(ui.tidy());
+  await ui.settle();
+  assert.deepEqual(ui.stacks(), { A: [1, 2, 3] });
+  assert.deepEqual(ui.toasts, ['Tidied 3 tabs into 1 stack']);
+  await ui.click(ui.tidy());
+  await ui.settle();
+  assert.deepEqual(ui.stacks(), { B: [4, 5], A: [1, 2, 3] });
+});
+
+test('in a tidied space a tab made beside another stays there: split view, New Tab in Stack, Separate From Pinned Tab', async () => {
+  const space = async () => {
+    const ui = await sidebar([{ id: 8, pin: true, url: 'https://docs.example/away' }, at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example')]);
+    await ui.click(ui.tidy());
+    await ui.settle();
+    return ui;
+  };
+  const split = await space();
+  await split.split(1);
+  assert.equal(split.left().indexOf('new'), split.left().indexOf(1) + 1);
+  const stack = await space();
+  await stack.menu(stack.head('A'), 'New Tab in Stack');
+  assert.equal(stack.groupOf('new'), stack.groupOf(1));
+  const pin = await space();
+  await pin.clickRow('pin');
+  await pin.menu(pin.row('pin'), 'Separate From Pinned Tab');
+  assert.equal(pin.left().indexOf('new'), pin.left().indexOf(8) + 1);
 });
