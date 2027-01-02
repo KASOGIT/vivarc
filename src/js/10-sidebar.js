@@ -1654,7 +1654,11 @@
     // Shown while it has something to group (render).
     const tidy = el("span", "vm-clear vm-tidy", "Tidy");
     tidy.title = "Stack tabs of the same site";
-    tidy.addEventListener("click", () => window.__vm.commandBar.tidy());
+    tidy.addEventListener("click", async () => {
+      tidy.hidden = true; // at once, or the second click of a double click would say "Nothing to tidy"
+      await window.__vm.commandBar.tidy();
+      refresh(false);
+    });
     divider.append(tidy, clear);
     dragging.target(divider, { accept: listable, place: () => [tabs, tabs.firstChild], onDrop: dropOnTop });
     const fresh = el("div", "vm-row vm-newtab");
