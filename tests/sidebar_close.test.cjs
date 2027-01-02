@@ -31,7 +31,7 @@ const PINNED = { id: '3', parentId: '2', index: 0, title: 'Docs', url: 'https://
 // the pinned link. Closing the active tab gives the focus to its neighbour, as Chromium does, and a tab that gets the
 // focus wakes up. group: the id of the stack the tab is in.
 async function sidebar(open, { spaces = [], asks, platform, refuses = false, refusesName } = {}) {
-  const named = !!refusesName;
+  const named = !!refusesName, targets = new Map();
   const nodes = [], timers = [], events = [], toasts = [], stacked = [], woken = [];
   const element = () => {
     const own = {
@@ -68,8 +68,8 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false, ref
       onCreated: { addListener: (fn) => created.add(fn) },
       move: async (ids, { index }) => {
         const moved = [].concat(ids).map((id) => tabs.find((t) => t.id === id));
-        assert.equal(index, -1, 'tabs only go last here');
-        tabs = [...tabs.filter((t) => !moved.includes(t)), ...moved];
+        const others = tabs.filter((t) => !moved.includes(t)), at = index < 0 ? others.length : index;
+        tabs = [...others.slice(0, at), ...moved, ...others.slice(at)];
         tabs.forEach((t, at) => { t.index = at; });
       },
       onUpdated: { addListener: (fn) => updated.add(fn), removeListener: (fn) => updated.delete(fn) },
@@ -150,7 +150,7 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false, ref
     config: { spaceFolderTitle: 'Vivarc' }, ready: Promise.resolve(true),
     store: { get: async (_key, fallback) => fallback, set: async () => {} },
     settings: loose({ get: (key) => key === 'closeAwayPin' }), peek: loose({ withoutPeekTabs: (list) => list, creatingTab: () => false, isPeekTab: () => false }), routes: loose({ external: () => false }), tilingOf: () => null,
-    dragEngine: () => loose({ active: () => false }), switchingSpace: false,
+    dragEngine: () => loose({ active: () => false, target: (node, target) => targets.set(node, target) }), switchingSpace: false,
     ...(platform ? { platform } : {}),
   });
   const context = vm.createContext({
@@ -208,6 +208,7 @@ async function sidebar(open, { spaces = [], asks, platform, refuses = false, ref
       for (let i = 0; i < 20; i += 1) await flush();
       await settle();
     },
+    dropPin: async (zone, id) => { await targets.get(row(id)).onDrop(zone, { type: 'bm', node: PINNED }); await settle(); },
     split: async (id) => { await window.__vm.commandBar.splitView(tabs.find((t) => t.id === id)); await settle(); },
     menu: async (node, label) => {
       for (const fn of node.listeners.contextmenu) fn({ target: node, stopPropagation() {}, preventDefault() {} });
@@ -621,6 +622,17 @@ test('in a tidied space a tab made beside another stays there: split view, New T
   await pin.clickRow('pin');
   await pin.menu(pin.row('pin'), 'Separate From Pinned Tab');
   assert.equal(pin.left().indexOf('new'), pin.left().indexOf(8) + 1);
+});
+
+test('in a tidied space a pin dropped among the open tabs stays where it was dropped', async () => {
+  const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example'), at(4, 'c.example')]);
+  await ui.click(ui.tidy());
+  await ui.settle();
+  assert.deepEqual(ui.stacks(), { Other: [3, 4], A: [1, 2] });
+  await ui.openPage(5, 'https://d.test/');
+  await ui.dropPin('after', 5);
+  assert.deepEqual(ui.topToBottom(), [5, 'new', 2, 1, 4, 3]);
+  assert.equal(ui.groupOf('new'), undefined);
 });
 
 test('a stack with a split view in it takes the new tabs, rather than a second one of that name', async () => {
