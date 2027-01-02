@@ -30,7 +30,7 @@ const PINNED = { id: '3', parentId: '2', index: 0, title: 'Docs', url: 'https://
 // The sidebar over a small browser. open: its tabs, {id, accessed, active, asleep, pin, url}; pin: the tab is the one of
 // the pinned link. Closing the active tab gives the focus to its neighbour, as Chromium does, and a tab that gets the
 // focus wakes up. group: the id of the stack the tab is in.
-async function sidebar(open, { spaces = [], asks, platform } = {}) {
+async function sidebar(open, { spaces = [], asks, platform, refuses = false } = {}) {
   const nodes = [], timers = [], events = [], toasts = [], stacked = [], woken = [];
   const element = () => {
     const own = {
@@ -104,6 +104,7 @@ async function sidebar(open, { spaces = [], asks, platform } = {}) {
   const page = (id) => { const { active, pinned, windowId } = tabs.find((t) => t.id === id); return { id, active, pinned, windowId }; };
   const vivaldi = loose({ prefs: loose({ get: async () => ({ value: plain(spaces) }) }),
     tabsPrivate: loose({ move: async ({ tabIds }) => {
+      if (refuses) return { success: false, message: 'refused' };
       stacked.push(plain(tabIds));
       await flush();
       for (const t of tabs) if (tabIds.includes(t.id)) t.vivExtData = JSON.stringify({ ...JSON.parse(t.vivExtData), group: `made${stacked.length}` });
@@ -124,7 +125,7 @@ async function sidebar(open, { spaces = [], asks, platform } = {}) {
     ...(platform ? { platform } : {}),
   });
   const context = vm.createContext({
-    window, chrome, vivaldi, URL, console: { log() {}, warn: (...args) => { throw new Error(args.join(' ')); } },
+    window, chrome, vivaldi, URL, console: { log() {}, warn: (...args) => { if (!refuses) throw new Error(args.join(' ')); } },
     document: loose({ createElement: element, querySelector: (s) => (s.startsWith('#tabs-container') ? container : null), readyState: 'complete', body: element() }),
     setTimeout: (fn) => timers.push(fn), clearTimeout: (id) => { delete timers[id - 1]; }, setInterval() {}, requestAnimationFrame() {},
     MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} }, BroadcastChannel: class { postMessage() {} },
@@ -440,6 +441,17 @@ test('a second click before the sidebar has read the tabs again stacks nothing t
   await ui.click(button);
   await ui.settle();
   assert.deepEqual(ui.stacked, [[1, 2], [3, 4]]);
+});
+
+test('the Tidy button goes as soon as it is clicked, and comes back when Vivaldi refuses the stack', async () => {
+  for (const refuses of [false, true]) {
+    const ui = await sidebar([at(1, 'a.example'), at(2, 'a.example')], { refuses });
+    const clicked = ui.click(ui.tidy());
+    assert.equal(ui.tidy(), undefined);
+    await clicked;
+    await ui.settle();
+    assert.equal(!!ui.tidy(), refuses);
+  }
 });
 
 test('Tidy Tabs in the command bar waits for the button\'s run', async () => {
