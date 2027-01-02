@@ -37,7 +37,7 @@ async function sidebar(open, { spaces = [], asks, platform } = {}) {
       className: '', textContent: '', title: '', hidden: false, children: [], listeners: {}, dataset: {},
       classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
       append(...added) { own.children.push(...added); },
-      replaceChildren(...added) { own.children = added; },
+      replaceChildren(...added) { own.children = added; for (const child of added) child.parentNode = node; },
       insertBefore(node, before) { own.children.splice(before ? own.children.indexOf(before) : own.children.length, 0, node); return node; },
       get firstChild() { return own.children[0] ?? null; },
       addEventListener(type, fn) { (own.listeners[type] ||= []).push(fn); },
@@ -147,7 +147,7 @@ async function sidebar(open, { spaces = [], asks, platform } = {}) {
     for (let i = 0; i < 10; i += 1) await flush();
   };
   const settle = async () => { for (let i = 0; i < 10; i += 1) { timers.splice(0).forEach((fn) => fn?.()); await flush(); } };
-  const tidy = () => [nodes.findLast((n) => has(n, 'vm-tidy'))].find((n) => n && !n.hidden); // each render makes the divider again here
+  const tidy = () => nodes.find((n) => has(n, 'vm-tidy') && !n.hidden);
   const buttons = (node) => node.children.filter((n) => has(n, 'vm-act'));
   return {
     row, click, buttons, woken, vivaldiClosed, settle, tidy, toasts, stacked,
@@ -163,6 +163,7 @@ async function sidebar(open, { spaces = [], asks, platform } = {}) {
       await settle();
     },
     clearTabs: async () => { on['vm-clear-tabs'](); for (let i = 0; i < 10; i += 1) await flush(); },
+    tidyTabs: () => window.__vm.tidyTabs(),
     closeTabs: (ids) => window.__vm.closeTabs(ids),
     closeDuplicates: () => window.__vm.closeDuplicateTabs(),
     listening: () => answers.size,
@@ -432,11 +433,29 @@ test('a double click on Tidy tidies once', async () => {
   assert.deepEqual(ui.toasts, ['Tidied 4 tabs into 2 stacks']);
 });
 
+test('a second click before the sidebar has read the tabs again stacks nothing twice', async () => {
+  const ui = await sidebar([at(1, 'a.example'), at(2, 'a.example'), at(3, 'b.example'), at(4, 'b.example')]);
+  const button = ui.tidy();
+  await ui.click(button);
+  await ui.click(button);
+  await ui.settle();
+  assert.deepEqual(ui.stacked, [[1, 2], [3, 4]]);
+});
+
+test('Tidy Tabs in the command bar waits for the button\'s run', async () => {
+  const ui = await sidebar([at(1, 'a.example'), at(2, 'a.example'), at(3, 'b.example'), at(4, 'b.example')]);
+  await Promise.all([ui.click(ui.tidy()), ui.tidyTabs()]);
+  await ui.settle();
+  assert.deepEqual(ui.stacked, [[1, 2], [3, 4]]);
+  assert.deepEqual(ui.toasts, ['Tidied 4 tabs into 2 stacks']);
+});
+
 test('the Tidy button goes when a tab leaves the site, and comes back with it', async () => {
   const ui = await sidebar([at(1, 'a.example', { active: true }), at(2, 'a.example'), at(3, 'b.example')]);
-  assert.ok(ui.tidy(), 'the button is shown');
+  const button = ui.tidy();
+  assert.ok(button, 'the button is shown');
   await ui.browse(2, 'https://c.example/');
   assert.equal(ui.tidy(), undefined);
   await ui.browse(2, 'https://a.example/again');
-  assert.ok(ui.tidy(), 'the button is back');
+  assert.equal(ui.tidy(), button, 'the same button is back');
 });
